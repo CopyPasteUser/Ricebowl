@@ -378,6 +378,11 @@ fn rice_style(recipe: &str) -> PanelStyle {
     style
 }
 
+/// Whether there still is a session that could be locked.
+pub fn compositor_alive() -> bool {
+    Connection::connect_to_env().is_ok()
+}
+
 pub fn run(args: &[String]) -> Result<(), String> {
     let parsed = parse_args(args)?;
     if parsed.check_only {

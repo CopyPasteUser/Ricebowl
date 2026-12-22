@@ -10,6 +10,7 @@ import ctypes
 import os
 import select
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -176,6 +177,10 @@ def _project_root() -> str:
     return str(Path(__file__).resolve().parents[2])
 
 
+def _guard_argv(argv: list[str]) -> list[str]:
+    return [sys.executable, "-I", "-c", _GUARD_CODE, _project_root(), *argv]
+
+
 def _become_subreaper() -> bool:
     try:
         return ctypes.CDLL(None, use_errno=True).prctl(_PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) == 0
@@ -267,7 +272,7 @@ def supervised_lock(argv: list[str], *, timeout: float = 20.0) -> None:
     reader, writer = os.pipe()
     try:
         guard = subprocess.Popen(
-            [sys.executable, "-I", "-c", _GUARD_CODE, _project_root(), *argv],
+            _guard_argv(argv),
             stdin=subprocess.DEVNULL, stdout=writer, stderr=subprocess.DEVNULL,
             start_new_session=True, close_fds=True)
     except OSError:
@@ -357,11 +362,18 @@ def native_lock_argv(
     return argv
 
 
-def _run_native_lock(native_bin: str, env: Mapping[str, str], *, timeout: float = 10.0) -> bool:
-    """Spawn ``riceplate-native --lock`` and wait for ``locked\\n`` on ready_fd."""
+def _run_native_lock(native_bin: str, env: Mapping[str, str], *, timeout: float = 10.0,
+                     fallback: str | None = None) -> bool:
+    """Spawn ``riceplate-native --lock`` and wait for ``locked\\n`` on ready_fd.
+
+    It watches itself and comes back after a crash; the command after ``--`` is
+    what it hands over to when it keeps crashing.
+    """
     r_fd, w_fd = os.pipe()
     try:
         argv = native_lock_argv(native_bin, env, ready_fd=w_fd)
+        if fallback:
+            argv += ["--", *_guard_argv([fallback, "-f"])]
         proc = subprocess.Popen(
             argv,
             stdin=subprocess.DEVNULL,
@@ -385,7 +397,10 @@ def _run_native_lock(native_bin: str, env: Mapping[str, str], *, timeout: float 
     if answer.strip() == b"locked":
         return True
     if proc.poll() is None:
-        proc.terminate()
+        try:  # the lock and the parent that watches it
+            os.killpg(proc.pid, signal.SIGTERM)
+        except OSError:
+            proc.terminate()
     return False
 
 
@@ -413,7 +428,7 @@ def lock_screen(
         raise ScreenLockError("swaylock is unavailable; screen not locked")
     try:
         if run is None:
-            if native and _run_native_lock(native, env):
+            if native and _run_native_lock(native, env, fallback=locker):
                 pass
             elif locker:
                 supervised_lock(swaylock_argv(locker, env))

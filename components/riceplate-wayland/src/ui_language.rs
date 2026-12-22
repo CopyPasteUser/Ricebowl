@@ -39,6 +39,7 @@ pub enum Language {
     Portuguese,
     Dutch,
     Polish,
+    Romanian,
 }
 
 impl Language {
@@ -61,6 +62,8 @@ impl Language {
             Self::Dutch
         } else if language.eq_ignore_ascii_case("pl") {
             Self::Polish
+        } else if language.eq_ignore_ascii_case("ro") {
+            Self::Romanian
         } else {
             Self::English
         }
@@ -96,6 +99,7 @@ impl Language {
             Self::Portuguese => portuguese_table().get(msgid).copied(),
             Self::Dutch => dutch_table().get(msgid).copied(),
             Self::Polish => polish_table().get(msgid).copied(),
+            Self::Romanian => romanian_table().get(msgid).copied(),
         }
     }
 
@@ -164,6 +168,13 @@ impl Language {
                 MONTHS_PL[m],
                 date.year()
             ),
+            Self::Romanian => format!(
+                "{}, {} {} {}",
+                WEEKDAYS_RO[wd],
+                date.day(),
+                MONTHS_RO[m],
+                date.year()
+            ),
         }
     }
 
@@ -187,6 +198,8 @@ impl Language {
             (Self::Dutch, true) => format!("{} {}", MONTHS_SHORT_NL[m], date.year()),
             (Self::Polish, false) => format!("{} {}", MONTHS_PL[m], date.year()),
             (Self::Polish, true) => format!("{} {}", MONTHS_SHORT_PL[m], date.year()),
+            (Self::Romanian, false) => format!("{} {}", MONTHS_RO[m], date.year()),
+            (Self::Romanian, true) => format!("{} {}", MONTHS_SHORT_RO[m], date.year()),
         }
     }
 
@@ -253,6 +266,13 @@ impl Language {
                 MONTHS_SHORT_PL[m],
                 date.year()
             ),
+            Self::Romanian => format!(
+                "{} {:02} {} {}",
+                WEEKDAYS_SHORT_RO[wd],
+                date.day(),
+                MONTHS_SHORT_RO[m],
+                date.year()
+            ),
         }
     }
 
@@ -267,6 +287,7 @@ impl Language {
             Self::Portuguese => WEEKDAYS_SHORT_PT,
             Self::Dutch => WEEKDAYS_SHORT_NL,
             Self::Polish => WEEKDAYS_SHORT_PL,
+            Self::Romanian => WEEKDAYS_SHORT_RO,
         }
     }
 
@@ -282,6 +303,7 @@ impl Language {
             Self::Portuguese => WEEKDAYS_SHORT_PT[index % 7],
             Self::Dutch => WEEKDAYS_SHORT_NL[index % 7],
             Self::Polish => WEEKDAYS_SHORT_PL[index % 7],
+            Self::Romanian => WEEKDAYS_SHORT_RO[index % 7],
         }
     }
 
@@ -300,6 +322,7 @@ impl Language {
             Self::Portuguese => MONTHS_SHORT_PT[idx],
             Self::Dutch => MONTHS_SHORT_NL[idx],
             Self::Polish => MONTHS_SHORT_PL[idx],
+            Self::Romanian => MONTHS_SHORT_RO[idx],
         }
     }
 }
@@ -598,6 +621,40 @@ const WEEKDAYS_PL: [&str; 7] = [
     "niedziela",
 ];
 const WEEKDAYS_SHORT_PL: [&str; 7] = ["pn", "wt", "śr", "cz", "pt", "so", "nd"];
+
+const MONTHS_RO: [&str; 12] = [
+    "ianuarie",
+    "februarie",
+    "martie",
+    "aprilie",
+    "mai",
+    "iunie",
+    "iulie",
+    "august",
+    "septembrie",
+    "octombrie",
+    "noiembrie",
+    "decembrie",
+];
+const MONTHS_SHORT_RO: [&str; 12] = [
+    "ian.", "feb.", "mar.", "apr.", "mai", "iun.", "iul.", "aug.", "sept.", "oct.", "nov.", "dec.",
+];
+const WEEKDAYS_RO: [&str; 7] = [
+    "luni",
+    "marți",
+    "miercuri",
+    "joi",
+    "vineri",
+    "sâmbătă",
+    "duminică",
+];
+const WEEKDAYS_SHORT_RO: [&str; 7] = ["lu", "ma", "mi", "jo", "vi", "sâ", "du"];
+
+/// Complete like the German catalog; in its own file for its size.
+fn romanian_table() -> &'static HashMap<&'static str, &'static str> {
+    static TABLE: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
+    TABLE.get_or_init(|| crate::ui_language_ro::CATALOG_RO.iter().copied().collect())
+}
 
 fn french_table() -> &'static HashMap<&'static str, &'static str> {
     static T: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
@@ -2183,6 +2240,14 @@ mod tests {
     /// an untranslated user-visible literal fails here without anyone having to
     /// remember to add it to a list. Reasons are per file:
     const REVIEWED_NO_UI_TEXT: &[(&str, &str)] = &[
+        (
+            "ui_language_ro.rs",
+            "the Romanian catalog itself, checked for completeness on its own",
+        ),
+        (
+            "crash_guard.rs",
+            "argument and log messages of a process without a window",
+        ),
         ("ui_language.rs", "the catalog itself"),
         ("night_shift.rs", "parses the fixed English status line printed by the Python CLI; no UI text"),
         ("recipe.rs", "recipe validation errors go to stderr / `de` CLI, never a shell surface"),
@@ -2193,7 +2258,7 @@ mod tests {
         ("icon_positions.rs", "private-file safety errors written to stderr"),
         ("output_watch.rs", "opt-in guard message on stderr"),
         ("supervisor.rs", "session supervisor IPC/wire errors, no shell surface"),
-        ("supervisor_watchers.rs", "UPower/UDisks2 watchers with own german bool localization"),
+        ("supervisor_watchers.rs", "UPower/UDisks2 messages, translated at the call site with Language::label"),
         ("installed_apps.rs", "XDG .desktop keys and category ids"),
         ("ricepop.rs", "fixed failure literals of the notification host; ricepop_text::ERRORS translates them and ricepop_text has its own coverage test"),
         ("style_art.rs", "private asset validation errors on stderr"),
@@ -2263,6 +2328,35 @@ mod tests {
                 "reviewed file {file} no longer exists"
             );
         }
+    }
+
+    /// English/German pairs given to `Language::label` or `ui` in the sources.
+    fn call_site_labels() -> Vec<(String, String)> {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut out = Vec::new();
+        for entry in std::fs::read_dir(dir).expect("src directory") {
+            let path = entry.expect("directory entry").path();
+            if path.extension().is_none_or(|kind| kind != "rs") || path.ends_with("ui_language.rs")
+            {
+                continue;
+            }
+            let source = std::fs::read_to_string(&path).expect("readable source");
+            let source = source.split("#[cfg(test)]\nmod tests").next().unwrap_or("");
+            for marker in [".label(", ".ui("] {
+                for call in source.split(marker).skip(1) {
+                    let call = call.trim_start();
+                    let Some(end) = call.starts_with('"').then(|| call.find(')')).flatten() else {
+                        continue;
+                    };
+                    let mut found = string_literals(&call[..end].replace('\n', " ")).into_iter();
+                    if let (Some(english), Some(german)) = (found.next(), found.next()) {
+                        out.push((english, german));
+                    }
+                }
+            }
+        }
+        assert!(out.len() > 60, "found only {} labels", out.len());
+        out
     }
 
     /// UI-looking literals in `sources` that are neither catalogued, German,
@@ -2480,6 +2574,38 @@ mod tests {
     }
 
     #[test]
+    fn romanian_covers_everything_the_german_catalog_does() {
+        let table = romanian_table();
+        assert_eq!(table.len(), crate::ui_language_ro::CATALOG_RO.len());
+        let holes = |s: &str| {
+            s.split('{')
+                .skip(1)
+                .map(|part| part.split('}').next().unwrap_or("").to_owned())
+                .collect::<Vec<_>>()
+        };
+        let mut missing: Vec<&str> = CATALOG
+            .iter()
+            .map(|(english, _)| *english)
+            .filter(|english| !table.contains_key(english))
+            .collect();
+        // Labels that carry their German text at the call site.
+        for (english, _) in call_site_labels() {
+            if !table.contains_key(english.as_str()) {
+                missing.push(Box::leak(english.into_boxed_str()));
+            }
+        }
+        assert!(missing.is_empty(), "no Romanian text: {missing:#?}");
+        for (english, romanian) in crate::ui_language_ro::CATALOG_RO {
+            assert!(!romanian.is_empty(), "{english:?}");
+            assert!(
+                !romanian.contains(['ş', 'ţ', 'Ş', 'Ţ']),
+                "cedilla in {romanian:?}"
+            );
+            assert_eq!(holes(english), holes(romanian), "{english:?}");
+        }
+    }
+
+    #[test]
     fn eu_languages_parse_dates_and_catalog() {
         let cases = [
             ("fr_FR.UTF-8", Language::French, "mardi", "décembre"),
@@ -2493,6 +2619,7 @@ mod tests {
             ),
             ("nl_NL.UTF-8", Language::Dutch, "dinsdag", "december"),
             ("pl_PL.UTF-8", Language::Polish, "wtorek", "grudnia"),
+            ("ro_RO.UTF-8", Language::Romanian, "marți", "decembrie"),
         ];
         let d = NaiveDate::from_ymd_opt(2026, 12, 1).unwrap();
         for (locale, expected_lang, wd, month) in cases {

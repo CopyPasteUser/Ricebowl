@@ -73,7 +73,6 @@ GERMAN: dict[str, str] = {
     "Mouse Properties": "Eigenschaften von Maus",
     "Power Options Properties": "Eigenschaften von Energieoptionen",
     "Settings": "Einstellungen",
-    "Windows Settings": "Windows-Einstellungen",
     "Dark mode": "Dunkelmodus",
     "Find a setting": "Einstellung suchen",
     "GPU mode enables smooth animations, Nvidia & Steam/Wine. Low-RAM saves ~40-60 MB RAM. Applies on next login.":
@@ -734,6 +733,8 @@ GERMAN: dict[str, str] = {
     "Save power options for next login": "Energieoptionen für die nächste Anmeldung speichern",
     "Unavailable: wlopm (screen power control) is not installed, so the screen is never turned off.":
         "Nicht verfügbar: wlopm (Bildschirmenergie) ist nicht installiert, der Bildschirm wird daher nie ausgeschaltet.",
+    "The saved energy settings are damaged and were ignored. Save them again in the settings under Power.":
+        "Die gespeicherten Energieeinstellungen sind beschädigt und wurden ignoriert. In den Einstellungen unter Energie bitte neu speichern.",
     "Energy profile": "Energieprofil",
     "Apply energy profile": "Energieprofil übernehmen",
     "Select a power profile first": "Wählen Sie zuerst ein Energieprofil",
@@ -1970,6 +1971,7 @@ GERMAN.update({  # Phantom settings pages
 # Reviewed literals in Control Panel sources that are never shown as UI text:
 # desktop-entry keys, toolkit names and internal integrity errors.
 NOT_UI = NOT_UI_BACKEND | frozenset({
+    "RiceBowl: energy policy ignored: {}",
     "Gtk", "HasAccelerometer", "Gdk", "Chrome", "Classic", "Meridian", "Monospace", "Sans", "Serif", "Campus-WiFi",
     "Up", "Down", "Return", "Escape", "Tab", "Space", "Right \u2318", "Right \u2303", "Left \u2303",
     "Right \u2325", "Left \u2325",
@@ -1993,9 +1995,12 @@ NOT_UI = NOT_UI_BACKEND | frozenset({
 
 _HOLE = re.compile(r"\{[A-Za-z0-9_]*\}")
 
-SUPPORTED_LANGUAGES = ("en", "de", "fr", "es", "it", "pt", "nl", "pl")
+SUPPORTED_LANGUAGES = ("en", "de", "ro", "fr", "es", "it", "pt", "nl", "pl")
+# These have only the most common words; everything else is shown in English.
+PARTIAL_LANGUAGES = frozenset(("fr", "es", "it", "pt", "nl", "pl"))
 
 GERMAN.update({
+    "partly English": "teilweise Englisch",
     "Default Apps": "Standardprogramme",
     "Web browser, mail, file manager, and terminal": "Webbrowser, E-Mail, Dateimanager und Terminal",
     "Desktop Rice": "Desktop-Rice",
@@ -2413,6 +2418,14 @@ CATALOGS: dict[str, dict[str, str]] = {
 }
 
 
+def catalog(lang: str) -> dict[str, str]:
+    """The texts of one language; empty for English and for an unknown one."""
+    if lang == "ro":  # as large as the German one: only read where it is used
+        from .ui_catalog_ro import ROMANIAN
+        return ROMANIAN
+    return CATALOGS.get(lang, {})
+
+
 def language(environ: Mapping[str, str] | None = None) -> str:
     """ISO-639-1 code in ``SUPPORTED_LANGUAGES`` from LC_ALL > LC_MESSAGES > LANGUAGE > LANG."""
     env = os.environ if environ is None else environ
@@ -2432,9 +2445,8 @@ _PREFIX_CACHE: dict[str, list[str]] = {}
 def _templates(lang: str = "de") -> list[tuple[re.Pattern[str], str]]:
     cached = _TEMPLATE_CACHE.get(lang)
     if cached is None:
-        catalog = CATALOGS.get(lang, {})
         built = []
-        for english, target in catalog.items():
+        for english, target in catalog(lang).items():
             if _HOLE.search(english):
                 parts = _HOLE.split(english)
                 pattern = "(.+?)".join(re.escape(part) for part in parts)
@@ -2447,8 +2459,7 @@ def _templates(lang: str = "de") -> list[tuple[re.Pattern[str], str]]:
 def _prefixes_for(lang: str) -> list[str]:
     cached = _PREFIX_CACHE.get(lang)
     if cached is None:
-        catalog = CATALOGS.get(lang, {})
-        cached = sorted((key for key in catalog if key.endswith((" ", ": "))), key=len, reverse=True)
+        cached = sorted((key for key in catalog(lang) if key.endswith((" ", ": "))), key=len, reverse=True)
         _PREFIX_CACHE[lang] = cached
     return cached
 
@@ -2458,21 +2469,21 @@ def translate(text: str, lang: str | None = None) -> str:
     if not isinstance(text, str) or not text:
         return text
     active = lang or language()
-    catalog = CATALOGS.get(active)
-    if catalog is None:
+    texts = catalog(active)
+    if not texts:
         return text
-    exact = catalog.get(text)
+    exact = texts.get(text)
     if exact is not None:
         return exact
     for pattern, target in _templates(active):
         match = pattern.match(text)
         if match:
-            values = iter(catalog.get(value, value) for value in match.groups())
+            values = iter(texts.get(value, value) for value in match.groups())
             return _HOLE.sub(lambda _hole: next(values, ""), target)
     for prefix in _prefixes_for(active):
         if text.startswith(prefix) and len(text) > len(prefix):
             rest = text[len(prefix):]
-            return catalog[prefix] + catalog.get(rest, rest)
+            return texts[prefix] + texts.get(rest, rest)
     return text
 
 
@@ -2486,7 +2497,7 @@ def translate_widget_tree(widget, Gtk, lang: str | None = None) -> None:
     untouched (they can be user data or ids read back by the page code).
     """
     active = lang or language()
-    if active not in CATALOGS or widget is None:
+    if not catalog(active) or widget is None:
         return
     stack = [widget]
     while stack:

@@ -182,6 +182,10 @@ class SelectionConflict(RecipeError):
     """Next-login selection changed since the caller last inspected it."""
 
 
+class SelectionDamaged(RecipeError):
+    """The saved selection is ours, but its content is no valid selection."""
+
+
 class SelectionStateConflict(SelectionConflict):
     """A guarded live switch lost a complete-state race before writing."""
 
@@ -1426,8 +1430,30 @@ def _read_selection(directory: Path) -> dict[str, Any] | None:
     try:
         data = json.loads(raw, object_pairs_hook=_object_without_duplicates)
     except (UnicodeError, ValueError, TypeError, RecursionError) as exc:
-        raise RecipeError("Invalid selected recipe state") from exc
-    return _validate_selection_state(data)
+        raise SelectionDamaged("Invalid selected recipe state") from exc
+    try:
+        return _validate_selection_state(data)
+    except RecipeError as exc:
+        raise SelectionDamaged(str(exc)) from exc
+
+
+def set_damaged_selection_aside() -> bool:
+    """Rename a selection with invalid content, so that a rice can be chosen again.
+
+    Every later choice reads the old state first and would fail on it forever.
+    The content stays beside it as ``.active-recipe.damaged``.
+    """
+    directory = _private_recipe_dir(create=False)
+    descriptor = os.open(directory / ".active-recipe.lock",
+                         os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, 0o600)
+    with os.fdopen(descriptor, "wb") as locked:
+        fcntl.flock(locked.fileno(), fcntl.LOCK_EX)
+        try:
+            _read_selection(directory)
+        except SelectionDamaged:
+            os.replace(directory / ".active-recipe", directory / ".active-recipe.damaged")
+            return True
+    return False
 
 
 def _validate_selection_state(data: Any) -> dict[str, Any]:

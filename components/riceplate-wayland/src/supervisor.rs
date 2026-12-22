@@ -11,7 +11,7 @@ use std::{
     fs::{self, OpenOptions},
     io::{Read, Write},
     os::unix::{
-        fs::{MetadataExt, OpenOptionsExt},
+        fs::{FileExt, MetadataExt, OpenOptionsExt},
         io::{AsRawFd, FromRawFd, OwnedFd, RawFd},
         net::{UnixListener, UnixStream},
         process::CommandExt,
@@ -23,11 +23,12 @@ use std::{
     time::{Duration, Instant},
 };
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::supervisor_watchers::{
-    self, reset_child_signals, BatteryWatchConfig, UdisksWatchConfig,
+use crate::{
+    child_lifetime, crash_guard,
+    supervisor_watchers::{self, reset_child_signals, BatteryWatchConfig, UdisksWatchConfig},
 };
 
 const MAX_PLAN_BYTES: u64 = 131_072;
@@ -81,7 +82,7 @@ fn should_restart_same_panel(restarts: u32, uptime: Duration) -> (bool, u32) {
     }
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct CommandSpec {
     pub argv: Vec<String>,
     #[serde(default)]
@@ -90,13 +91,13 @@ pub struct CommandSpec {
     pub cwd: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct AccessibilitySpec {
     pub argv: Vec<String>,
     pub busctl: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct OptionalServiceSpec {
     pub name: String,
     pub argv: Vec<String>,
@@ -107,14 +108,14 @@ pub struct OptionalServiceSpec {
     pub busctl: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct CleanupPath {
     pub path: String,
     #[serde(default)]
     pub require_managed_marker: bool,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct LivePlan {
     pub socket_path: String,
     pub active: String,
@@ -131,7 +132,7 @@ pub struct LivePlan {
     pub applications: BTreeMap<String, String>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct SupervisorPlan {
     pub version: u8,
     pub runtime_dir: String,
@@ -174,7 +175,13 @@ pub(crate) fn load_plan(path: &Path) -> Result<SupervisorPlan, String> {
     Ok(plan)
 }
 
+/// Start a part of the desktop itself. It ends with the supervisor, so that a
+/// supervisor that had to be started again never finds a second panel.
 fn spawn_spec(spec: &CommandSpec) -> Result<Child, String> {
+    spawn_command(spec, true)
+}
+
+fn spawn_command(spec: &CommandSpec, tied: bool) -> Result<Child, String> {
     let (prog, rest) = spec
         .argv
         .split_first()
@@ -188,7 +195,19 @@ fn spawn_spec(spec: &CommandSpec) -> Result<Child, String> {
         cmd.env(k, v);
     }
     unsafe { reset_child_signals(&mut cmd) };
+    if tied {
+        child_lifetime::die_with_parent(&mut cmd);
+    }
     cmd.spawn().map_err(|e| format!("spawn {prog}: {e}"))
+}
+
+/// The power key inhibitor belongs to the desktop. Every other one-shot child
+/// is the user's own program from autostart: it outlives a supervisor crash
+/// and is never started twice.
+fn is_inhibitor(spec: &CommandSpec) -> bool {
+    spec.argv
+        .first()
+        .is_some_and(|program| Path::new(program).file_name() == Some("systemd-inhibit".as_ref()))
 }
 
 fn stop_process(child: &mut Child) {
@@ -418,9 +437,19 @@ struct SupervisorState {
     live: Option<LivePlan>,
     fallback: bool,
     shutting_down: bool,
+    board: Option<fs::File>,
 }
 
 impl SupervisorState {
+    /// Keep the plan at what is on screen now: a restarted part, or a restarted
+    /// supervisor, must not bring back the rice from login.
+    fn publish(&mut self) {
+        self.plan.live = self.live.clone();
+        if let Some(board) = self.board.as_ref() {
+            write_board(board, &self.plan);
+        }
+    }
+
     fn status_json(&mut self) -> Value {
         let Some(live) = self.live.as_ref() else {
             return serde_json::json!({"version": LIVE_VERSION, "ok": false});
@@ -559,6 +588,7 @@ impl SupervisorState {
         for (k, v) in &spec.env {
             cmd.env(k, v);
         }
+        child_lifetime::die_with_parent(&mut cmd);
         if native {
             let mut fds = [0 as RawFd; 2];
             if unsafe { libc::pipe2(fds.as_mut_ptr(), libc::O_CLOEXEC) } != 0 {
@@ -681,6 +711,7 @@ impl SupervisorState {
                                 return serde_json::json!({"version": LIVE_VERSION, "ok": false, "error": {"code": "component_failed", "message": "Idle watcher exited immediately"}});
                             }
                             self.plan.idle_guard = Some(spec);
+                            self.publish();
                             if let Some(mut old) = self.idle_guard.replace(new_guard) {
                                 stop_process(&mut old);
                             }
@@ -719,6 +750,8 @@ impl SupervisorState {
                             if new_wp.try_wait().ok().flatten().is_some() {
                                 return serde_json::json!({"version": LIVE_VERSION, "ok": false, "error": {"code": "component_failed", "message": "Wallpaper renderer exited immediately"}});
                             }
+                            self.plan.wallpaper = Some(spec);
+                            self.publish();
                             if let Some(mut old) = self.wallpaper.replace(new_wp) {
                                 stop_process(&mut old);
                             }
@@ -838,6 +871,9 @@ impl SupervisorState {
                 live_mut.applications = apps;
             }
         }
+        self.plan.panel = panel_spec;
+        self.plan.wallpaper = Some(wp_spec);
+        self.publish();
         let mut st = self.status_json();
         st["changed"] = Value::Bool(true);
         st
@@ -863,6 +899,7 @@ impl SupervisorState {
                 path: dir.to_string(),
                 require_managed_marker: false,
             });
+            self.publish();
         }
         let Ok(mut cand) = spawn_spec(&spec) else {
             return false;
@@ -884,10 +921,75 @@ fn compositor_gone(live: Option<&LivePlan>) -> bool {
     !l.wayland_socket.is_empty() && UnixStream::connect(&l.wayland_socket).is_err()
 }
 
-pub fn run(plan_path: &Path) -> Result<i32, String> {
-    let plan = load_plan(plan_path)?;
-    let _ = fs::remove_file(plan_path);
+/// Memory the supervisor shares with its guard, for the plan as it is now.
+fn open_board() -> Option<fs::File> {
+    // SAFETY: a static name; the new descriptor is ours alone.
+    unsafe {
+        let fd = libc::memfd_create(c"ricebowl-supervisor-plan".as_ptr(), libc::MFD_CLOEXEC);
+        (fd >= 0).then(|| fs::File::from_raw_fd(fd))
+    }
+}
 
+fn write_board(board: &fs::File, plan: &SupervisorPlan) {
+    if let Ok(text) = serde_json::to_vec(plan) {
+        // A half-written plan is no JSON, and the guard then keeps its own.
+        let _ = board.set_len(0);
+        let _ = board.write_all_at(&text, 0);
+    }
+}
+
+fn read_board(board: &fs::File) -> Option<SupervisorPlan> {
+    let mut text = vec![0; usize::try_from(board.metadata().ok()?.len()).ok()?];
+    board.read_exact_at(&mut text, 0).ok()?;
+    serde_json::from_slice(&text).ok()
+}
+
+/// Supervise the session, and start over when the supervisor itself crashes:
+/// it is what labwc waits for, so its end is the end of every open window.
+pub fn run(plan_path: &Path) -> Result<i32, String> {
+    let mut plan = load_plan(plan_path)?;
+    let _ = fs::remove_file(plan_path);
+    let mask = block_signals()?;
+    let board = open_board();
+    let mut restarts = 0;
+    loop {
+        let started = Instant::now();
+        let forked = crash_guard::fork_child(|| {
+            let shared = board.as_ref().and_then(|file| file.try_clone().ok());
+            supervise(plan.clone(), &mask, shared).unwrap_or_else(|error| {
+                eprintln!("RiceBowl supervisor: {error}");
+                1
+            })
+        });
+        let Ok(pid) = forked else {
+            return supervise(plan, &mask, None);
+        };
+        let end = crash_guard::wait_forwarding(pid, &mask);
+        if let crash_guard::End::Code(code) = end {
+            if !end.crashed() {
+                return Ok(code);
+            }
+        }
+        note_session_event(&format!("supervisor crashed ({end:?})"));
+        if let Some(latest) = board.as_ref().and_then(read_board) {
+            plan = latest;
+        }
+        plan.one_shot_children.retain(is_inhibitor);
+        let (retry, next) = should_restart_same_panel(restarts, started.elapsed());
+        // The old parts of the desktop got SIGTERM with it; let them go first.
+        thread::sleep(PANEL_RESTART_BACKOFF);
+        if !retry || compositor_gone(plan.live.as_ref()) {
+            let runtime_dir = PathBuf::from(&plan.runtime_dir);
+            for entry in &plan.cleanup_paths {
+                cleanup_runtime_path(entry, &runtime_dir);
+            }
+            return Ok(1);
+        }
+        restarts = next;
+    }
+}
+
+fn block_signals() -> Result<libc::sigset_t, String> {
     let mut mask: libc::sigset_t = unsafe { std::mem::zeroed() };
     unsafe {
         libc::sigemptyset(&mut mask);
@@ -898,7 +1000,15 @@ pub fn run(plan_path: &Path) -> Result<i32, String> {
             return Err("sigprocmask failed".into());
         }
     }
-    let sfd_raw = unsafe { libc::signalfd(-1, &mask, libc::SFD_NONBLOCK | libc::SFD_CLOEXEC) };
+    Ok(mask)
+}
+
+fn supervise(
+    plan: SupervisorPlan,
+    mask: &libc::sigset_t,
+    board: Option<fs::File>,
+) -> Result<i32, String> {
+    let sfd_raw = unsafe { libc::signalfd(-1, mask, libc::SFD_NONBLOCK | libc::SFD_CLOEXEC) };
     if sfd_raw < 0 {
         return Err("signalfd failed".into());
     }
@@ -1004,7 +1114,7 @@ pub fn run(plan_path: &Path) -> Result<i32, String> {
     }
 
     for spec in &plan.one_shot_children {
-        if let Ok(child) = spawn_spec(spec) {
+        if let Ok(child) = spawn_command(spec, is_inhibitor(spec)) {
             background.push(child);
         }
     }
@@ -1029,8 +1139,11 @@ pub fn run(plan_path: &Path) -> Result<i32, String> {
         live: live_clone,
         fallback: false,
         shutting_down: false,
+        board,
     };
 
+    let mut wallpaper_started_at = Instant::now();
+    let mut wallpaper_restarts: u32 = 0;
     let mut auto_restore_attempted = false;
     let mut rescue_attempted = false;
     let mut exit_code = 0i32;
@@ -1132,6 +1245,25 @@ pub fn run(plan_path: &Path) -> Result<i32, String> {
             break;
         }
 
+        if let Some(status) = state.wallpaper.as_mut().and_then(|c| c.try_wait().ok()?) {
+            state.wallpaper = None;
+            if !compositor_gone(state.live.as_ref()) {
+                let (retry, next) =
+                    should_restart_same_panel(wallpaper_restarts, wallpaper_started_at.elapsed());
+                note_session_event(&format!("wallpaper exited ({status}), restart: {retry}"));
+                if retry {
+                    thread::sleep(PANEL_RESTART_BACKOFF);
+                    state.wallpaper = state
+                        .plan
+                        .wallpaper
+                        .as_ref()
+                        .and_then(|s| spawn_spec(s).ok());
+                    wallpaper_started_at = Instant::now();
+                    wallpaper_restarts = next;
+                    continue;
+                }
+            }
+        }
         for svc in &mut state.services {
             svc.check();
         }
@@ -1279,6 +1411,34 @@ mod tests {
         );
         assert!(!d1.exists());
         let _ = fs::remove_dir_all(&rt);
+    }
+
+    #[test]
+    fn a_restarted_supervisor_gets_the_plan_as_it_is_now() {
+        let spec = |program: &str| serde_json::json!({"argv": [program]});
+        let mut plan: SupervisorPlan = serde_json::from_value(serde_json::json!({
+            "version": 1, "runtime_dir": "/run/x", "panel": spec("panel-at-login"),
+            "wallpaper": spec("wall"), "cleanup_paths": [{"path": "/run/x/a"}],
+            "one_shot_children": [spec("/usr/bin/systemd-inhibit"), spec("user-program")],
+        }))
+        .unwrap();
+        let board = open_board().expect("memfd");
+        // Nothing published, or a crash in the middle of writing.
+        assert!(read_board(&board).is_none());
+        board.write_all_at(b"{\"version\":1,", 0).unwrap();
+        assert!(read_board(&board).is_none());
+
+        write_board(&board, &plan);
+        plan.panel.argv = vec!["panel-after-switch".into()];
+        plan.one_shot_children[1].argv[0] = "x".into(); // a shorter plan than before
+        write_board(&board, &plan);
+        let mut latest = read_board(&board).expect("published plan");
+        assert_eq!(latest.panel.argv, ["panel-after-switch"]);
+        assert_eq!(latest.cleanup_paths.len(), 1);
+
+        // The user's own programs still run and are not started twice.
+        latest.one_shot_children.retain(is_inhibitor);
+        assert_eq!(latest.one_shot_children.len(), 1);
     }
 
     #[test]

@@ -322,11 +322,20 @@ BANNERS = {
                      'auf ttys$(printf %03d "$(basename "$(tty)")" 2>/dev/null)',),
         "phantom": (f"PHANTOM // TERMINAL [Linux {_KERNEL}]", "Sitzung aktiv.", ""),
     },
+    "ro": {
+        "win10": (f"RiceBowl Cobalt [Version 10.0 · Linux {_KERNEL}]",
+                  "(c) RiceBowl. Toate drepturile rezervate.", ""),
+        "luna": (f"RiceBowl Luna [Version 5.1 · Linux {_KERNEL}]",
+                 "(C) Copyright RiceBowl.", ""),
+        "meridian": ('Ultima autentificare: $(LC_TIME=C date "+%d.%m. %H:%M:%S") '
+                     'pe ttys$(printf %03d "$(basename "$(tty)")" 2>/dev/null)',),
+        "phantom": (f"PHANTOM // TERMINAL [Linux {_KERNEL}]", "Sesiune activă.", ""),
+    },
 }
 
 
 def banner_snippet(look: str, lang: str | None = None) -> str:
-    """The rice's greeting in the desktop language (English unless German)."""
+    """The rice's greeting in the desktop language (English where it has none)."""
     if lang is None:
         from . import ui_catalog
         lang = ui_catalog.language()

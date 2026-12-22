@@ -272,7 +272,7 @@ const SETTINGS_PAGES: &[(&str, &str, &str)] = &[
     (
         "region",
         "Language & Region",
-        "locale german english sprache",
+        "locale german english romanian sprache",
     ),
     ("timezone", "Date & Time", "clock calendar uhr datum zeit"),
     (

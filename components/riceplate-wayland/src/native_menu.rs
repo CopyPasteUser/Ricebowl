@@ -563,6 +563,23 @@ impl MenuState {
                 return label;
             }
         }
+        let label = self.english_label(menu, action, logout_enabled);
+        // Only our own entries are translated, never an app or a file name.
+        let own = self.search_document(action).is_none()
+            && !self.apps.iter().any(|app| app.action == action);
+        if menu.start.is_some() && own {
+            self.language.tr(label)
+        } else {
+            label
+        }
+    }
+
+    fn english_label<'a>(
+        &'a self,
+        menu: &NativeMenu,
+        action: &'a str,
+        logout_enabled: bool,
+    ) -> &'a str {
         if menu.start.is_some() {
             // Short painted forms for the narrow 320px bridge raster; the full
             // action_label() names remain for search and AT-SPI.
@@ -5198,6 +5215,45 @@ mod tests {
             state.start_key(menu, StartKey::Escape);
         }
         assert!(!state.cascade_open(), "Escape leaves every cascade level");
+    }
+
+    #[test]
+    fn romanian_session_paints_every_start_menu_entry_in_romanian() {
+        let style = v13_luna();
+        let menu = style.menu.as_ref().unwrap();
+        let mut state = MenuState {
+            language: Language::Romanian,
+            ..MenuState::default()
+        };
+        for action in [
+            "applications",
+            "settings",
+            "help",
+            "run",
+            "documents",
+            "computer",
+            "pictures",
+            "music",
+            "notifications",
+            "recent-documents",
+            "printers",
+            "search",
+            "turn-off",
+            "log-off",
+        ] {
+            let english = state.english_label(menu, action, true).to_owned();
+            assert_ne!(state.visible_label(menu, action, true), english, "{action}");
+        }
+        assert_eq!(
+            state.visible_label(menu, "settings", true),
+            "Panou de control"
+        );
+        // Installed app names are never translated.
+        state.replace_apps(demo_apps(1));
+        assert_eq!(
+            state.visible_label(menu, "desktop:demo-0.desktop", true),
+            "Demo App 0"
+        );
     }
 
     #[test]

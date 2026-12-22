@@ -15,6 +15,7 @@ import json
 import os
 import shlex
 import stat
+import sys
 import tempfile
 from pathlib import Path
 
@@ -83,18 +84,27 @@ def migrate(stored: object) -> dict:
     return validate(result)
 
 
+UNREADABLE = ("The saved energy settings are damaged and were ignored. "
+              "Save them again in the settings under Power.")
+
+
+def _unusable(exc: Exception) -> tuple[dict, str]:
+    print(f"RiceBowl: energy policy ignored: {exc}", file=sys.stderr)
+    return dict(DEFAULTS), UNREADABLE
+
+
 def load() -> tuple[dict, str | None]:
-    """The saved policy, or the defaults plus a one-line reason when unusable."""
+    """The saved policy, or the defaults plus a plain sentence when unusable."""
     try:
         raw = preferences._checked_file(preferences._directory() / _FILE)
     except (OSError, preferences.PreferenceError) as exc:
-        return dict(DEFAULTS), f"energy policy ignored: {exc}"
+        return _unusable(exc)
     if raw is None:
         return dict(DEFAULTS), None
     try:
         return migrate(json.loads(raw)), None
     except (UnicodeError, ValueError, RecursionError) as exc:
-        return dict(DEFAULTS), f"energy policy ignored: {exc}"
+        return _unusable(exc)
 
 
 def save(changes: dict) -> dict:

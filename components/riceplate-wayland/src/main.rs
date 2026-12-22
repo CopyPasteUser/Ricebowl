@@ -32,6 +32,7 @@ mod calendar;
 mod child_lifetime;
 mod color_scheme;
 mod control_feedback;
+mod crash_guard;
 mod desktop_arrange;
 mod desktop_art;
 mod desktop_context;
@@ -129,6 +130,7 @@ mod text_render;
 mod touch_input;
 mod tray;
 mod ui_language;
+mod ui_language_ro;
 mod wallpaper_layer;
 mod widget_data;
 mod widget_prefs;
@@ -722,7 +724,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             return Ok(());
         }
         if flag == "--lock" {
-            lock_screen::run(rest)?;
+            crash_guard::run_lock(rest, lock_screen::run, lock_screen::compositor_alive)?;
             return Ok(());
         }
     }

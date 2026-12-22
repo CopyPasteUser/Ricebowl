@@ -15,32 +15,28 @@ use std::{
     thread,
 };
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::child_lifetime;
+use crate::{child_lifetime, ui_language::Language};
 
 pub const DRIVES_STATE_FILE: &str = "ricebowl-removable-drives.json";
 const MAX_DRIVES_STATE_BYTES: usize = 16 * 1024;
 const MAX_DRIVES_COUNT: usize = 16;
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct BatteryWatchConfig {
     pub gdbus: String,
     pub notify_send: String,
-    #[serde(default)]
-    pub german: bool,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct UdisksWatchConfig {
     pub gdbus: String,
     pub busctl: String,
     pub notify_send: String,
     pub opener_argv: Vec<String>,
     pub runtime_dir: String,
-    #[serde(default)]
-    pub german: bool,
 }
 
 /// Reset signal mask in child processes so a signalfd-blocking supervisor
@@ -90,7 +86,7 @@ impl BatteryTracker {
     pub fn step(
         &mut self,
         level: u32,
-        german: bool,
+        lang: Language,
     ) -> Option<(&'static str, &'static str, &'static str)> {
         if level <= 1 {
             self.highest = 0;
@@ -98,45 +94,30 @@ impl BatteryTracker {
         }
         if level > self.highest {
             let msg = match level {
-                3 => Some(if german {
-                    (
-                        "normal",
-                        "Akku schwach",
-                        "Arbeit speichern und Ladegerät anschließen.",
-                    )
-                } else {
-                    (
-                        "normal",
-                        "Battery low",
+                3 => Some((
+                    "normal",
+                    lang.label("Battery low", "Akku schwach"),
+                    lang.label(
                         "Save your work and plug in the charger.",
-                    )
-                }),
-                4 => Some(if german {
-                    (
-                        "critical",
-                        "Akku kritisch schwach",
-                        "Jetzt Ladegerät anschließen; der Computer schaltet sich bald aus.",
-                    )
-                } else {
-                    (
-                        "critical",
-                        "Battery critically low",
+                        "Arbeit speichern und Ladegerät anschließen.",
+                    ),
+                )),
+                4 => Some((
+                    "critical",
+                    lang.label("Battery critically low", "Akku kritisch schwach"),
+                    lang.label(
                         "Plug in the charger now; the computer may shut down soon.",
-                    )
-                }),
-                5 => Some(if german {
-                    (
-                        "critical",
-                        "Akku fast leer",
-                        "Der Computer hält gleich an; Arbeit jetzt speichern.",
-                    )
-                } else {
-                    (
-                        "critical",
-                        "Battery almost empty",
+                        "Jetzt Ladegerät anschließen; der Computer schaltet sich bald aus.",
+                    ),
+                )),
+                5 => Some((
+                    "critical",
+                    lang.label("Battery almost empty", "Akku fast leer"),
+                    lang.label(
                         "The computer is about to stop; save your work.",
-                    )
-                }),
+                        "Der Computer hält gleich an; Arbeit jetzt speichern.",
+                    ),
+                )),
                 _ => None,
             };
             if let Some(m) = msg {
@@ -149,6 +130,7 @@ impl BatteryTracker {
 }
 
 pub fn spawn_battery_watch(cfg: BatteryWatchConfig, child_pids: Arc<Mutex<Vec<u32>>>) {
+    let lang = crate::ui_language::session();
     thread::spawn(move || {
         let mut cmd = Command::new(&cfg.gdbus);
         cmd.args([
@@ -176,7 +158,7 @@ pub fn spawn_battery_watch(cfg: BatteryWatchConfig, child_pids: Arc<Mutex<Vec<u3
         let mut tracker = BatteryTracker::default();
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
             for level in parse_warning_levels(&line) {
-                if let Some((urgency, title, body)) = tracker.step(level, cfg.german) {
+                if let Some((urgency, title, body)) = tracker.step(level, lang) {
                     let mut n = Command::new(&cfg.notify_send);
                     n.args([
                         "--app-name=RiceBowl",
@@ -376,7 +358,7 @@ pub(crate) fn parse_udisks_signal(line: &str) -> Option<(String, String, bool)> 
     None
 }
 
-pub(crate) fn describe(bus: &dyn UdisksBus, path: &str, german: bool) -> Option<Volume> {
+pub(crate) fn describe(bus: &dyn UdisksBus, path: &str, lang: Language) -> Option<Volume> {
     let block = bus.get_all(path, "org.freedesktop.UDisks2.Block").ok()?;
     let usage = block.get("IdUsage").and_then(|v| v.as_str()).unwrap_or("");
     let hint_sys = block
@@ -418,10 +400,9 @@ pub(crate) fn describe(bus: &dyn UdisksBus, path: &str, german: bool) -> Option<
         id_label.to_string()
     } else if !model.is_empty() {
         model.to_string()
-    } else if german {
-        "Wechseldatenträger".to_string()
     } else {
-        "Removable drive".to_string()
+        lang.label("Removable drive", "Wechseldatenträger")
+            .to_string()
     };
     let size = block.get("Size").and_then(|v| v.as_u64()).unwrap_or(0);
     let mountpoints = fs_map
@@ -442,7 +423,7 @@ pub(crate) fn describe(bus: &dyn UdisksBus, path: &str, german: bool) -> Option<
     })
 }
 
-pub(crate) fn size_text(size: u64, german: bool) -> String {
+pub(crate) fn size_text(size: u64, lang: Language) -> String {
     if size == 0 {
         return String::new();
     }
@@ -455,7 +436,11 @@ pub(crate) fn size_text(size: u64, german: bool) -> String {
             } else {
                 format!("{val:.0}")
             };
-            let localized = if german { raw.replace('.', ",") } else { raw };
+            let localized = if lang == Language::English {
+                raw
+            } else {
+                raw.replace('.', ",")
+            };
             return format!("{localized} {unit}");
         }
         val /= 1000.0;
@@ -530,10 +515,10 @@ pub(crate) fn write_mounted_drives_state(
 pub(crate) fn open_volume(
     bus: &dyn UdisksBus,
     vol: &Volume,
-    german: bool,
+    lang: Language,
     opener: &dyn Fn(&str),
 ) -> Result<String, String> {
-    let current = describe(bus, &vol.path, german);
+    let current = describe(bus, &vol.path, lang);
     let mountpoints = current
         .as_ref()
         .map(|c| &c.mountpoints)
@@ -554,9 +539,9 @@ pub(crate) fn open_volume(
 pub(crate) fn eject_volume(
     bus: &dyn UdisksBus,
     vol: &Volume,
-    german: bool,
+    lang: Language,
 ) -> Result<String, String> {
-    if let Some(cur) = describe(bus, &vol.path, german) {
+    if let Some(cur) = describe(bus, &vol.path, lang) {
         if !cur.mountpoints.is_empty() {
             bus.call(&vol.path, "org.freedesktop.UDisks2.Filesystem", "Unmount")?;
         }
@@ -577,14 +562,14 @@ pub(crate) fn eject_volume(
             bus.call(&vol.drive, "org.freedesktop.UDisks2.Drive", "PowerOff")?;
         }
     }
-    Ok(if german {
-        format!("{} kann jetzt entfernt werden.", vol.label)
-    } else {
-        format!("{} can now be removed.", vol.label)
-    })
+    Ok(crate::ui_language::fill(
+        lang.label("{} can now be removed.", "{} kann jetzt entfernt werden."),
+        &[&vol.label],
+    ))
 }
 
 pub fn spawn_udisks_watch(cfg: UdisksWatchConfig, child_pids: Arc<Mutex<Vec<u32>>>) {
+    let lang = crate::ui_language::session();
     thread::spawn(move || {
         let bus = Arc::new(SystemBus {
             busctl: cfg.busctl.clone(),
@@ -592,7 +577,7 @@ pub fn spawn_udisks_watch(cfg: UdisksWatchConfig, child_pids: Arc<Mutex<Vec<u32>
         let runtime_dir = PathBuf::from(&cfg.runtime_dir);
         let mut mounted: HashMap<String, Volume> = HashMap::new();
         for path in bus.list_block_paths() {
-            if let Some(vol) = describe(bus.as_ref(), &path, cfg.german) {
+            if let Some(vol) = describe(bus.as_ref(), &path, lang) {
                 if !vol.mountpoints.is_empty() {
                     mounted.insert(path, vol);
                 }
@@ -637,7 +622,7 @@ pub fn spawn_udisks_watch(cfg: UdisksWatchConfig, child_pids: Arc<Mutex<Vec<u32>
                 }
             } else if kind == "changed" {
                 if let Some(vol) =
-                    describe(bus.as_ref(), &path, cfg.german).filter(|v| !v.mountpoints.is_empty())
+                    describe(bus.as_ref(), &path, lang).filter(|v| !v.mountpoints.is_empty())
                 {
                     if mounted.get(&path) != Some(&vol) {
                         mounted.insert(path, vol);
@@ -649,7 +634,7 @@ pub fn spawn_udisks_watch(cfg: UdisksWatchConfig, child_pids: Arc<Mutex<Vec<u32>
                     write_mounted_drives_state(&vols, &runtime_dir);
                 }
             } else if has_fs && !seen.contains(&path) {
-                if let Some(vol) = describe(bus.as_ref(), &path, cfg.german) {
+                if let Some(vol) = describe(bus.as_ref(), &path, lang) {
                     seen.insert(path.clone());
                     if !vol.mountpoints.is_empty() {
                         mounted.insert(path, vol.clone());
@@ -659,27 +644,16 @@ pub fn spawn_udisks_watch(cfg: UdisksWatchConfig, child_pids: Arc<Mutex<Vec<u32>
                     let bus_c = Arc::clone(&bus);
                     let cfg_c = cfg.clone();
                     thread::spawn(move || {
-                        let sz = size_text(vol.size, cfg_c.german);
+                        let sz = size_text(vol.size, lang);
                         let body = if sz.is_empty() {
                             vol.label.clone()
                         } else {
                             format!("{} ({sz})", vol.label)
                         };
-                        let title = if cfg_c.german {
-                            "Wechseldatenträger erkannt"
-                        } else {
-                            "Removable drive detected"
-                        };
-                        let act_open = if cfg_c.german {
-                            "open=Öffnen"
-                        } else {
-                            "open=Open"
-                        };
-                        let act_eject = if cfg_c.german {
-                            "eject=Auswerfen"
-                        } else {
-                            "eject=Eject"
-                        };
+                        let title =
+                            lang.label("Removable drive detected", "Wechseldatenträger erkannt");
+                        let act_open = format!("open={}", lang.label("Open", "Öffnen"));
+                        let act_eject = format!("eject={}", lang.label("Eject", "Auswerfen"));
                         let mut n = Command::new(&cfg_c.notify_send);
                         n.args([
                             "--app-name=RiceBowl",
@@ -697,7 +671,7 @@ pub fn spawn_udisks_watch(cfg: UdisksWatchConfig, child_pids: Arc<Mutex<Vec<u32>
                         };
                         let choice = String::from_utf8_lossy(&out.stdout).trim().to_string();
                         let res = if choice == "open" {
-                            open_volume(bus_c.as_ref(), &vol, cfg_c.german, &|point| {
+                            open_volume(bus_c.as_ref(), &vol, lang, &|point| {
                                 if let Some((prog, rest)) = cfg_c.opener_argv.split_first() {
                                     let mut o = Command::new(prog);
                                     o.args(rest).arg(point).stdin(Stdio::null());
@@ -712,15 +686,11 @@ pub fn spawn_udisks_watch(cfg: UdisksWatchConfig, child_pids: Arc<Mutex<Vec<u32>
                             })
                             .map(|_| None)
                         } else if choice == "eject" {
-                            eject_volume(bus_c.as_ref(), &vol, cfg_c.german).map(Some)
+                            eject_volume(bus_c.as_ref(), &vol, lang).map(Some)
                         } else {
                             Ok(None)
                         };
-                        let drive_title = if cfg_c.german {
-                            "Wechseldatenträger"
-                        } else {
-                            "Removable drive"
-                        };
+                        let drive_title = lang.label("Removable drive", "Wechseldatenträger");
                         match res {
                             Ok(Some(msg)) => {
                                 let mut s = Command::new(&cfg_c.notify_send);
@@ -735,17 +705,18 @@ pub fn spawn_udisks_watch(cfg: UdisksWatchConfig, child_pids: Arc<Mutex<Vec<u32>
                                 let _ = s.status();
                             }
                             Err(err) => {
-                                let msg = if cfg_c.german {
-                                    if choice == "open" {
-                                        format!("Öffnen fehlgeschlagen: {err}")
-                                    } else {
-                                        format!("Auswerfen fehlgeschlagen: {err}")
-                                    }
-                                } else if choice == "open" {
-                                    format!("Open failed: {err}")
+                                let template = if choice == "open" {
+                                    lang.label(
+                                        "Open failed: {error}",
+                                        "Öffnen fehlgeschlagen: {error}",
+                                    )
                                 } else {
-                                    format!("Eject failed: {err}")
+                                    lang.label(
+                                        "Eject failed: {error}",
+                                        "Auswerfen fehlgeschlagen: {error}",
+                                    )
                                 };
+                                let msg = crate::ui_language::fill(template, &[&err]);
                                 let mut s = Command::new(&cfg_c.notify_send);
                                 s.args([
                                     "--app-name=RiceBowl",
@@ -777,12 +748,15 @@ mod tests {
     #[test]
     fn battery_tracker_escalates_once_and_rearms() {
         let mut t = BatteryTracker::default();
-        assert_eq!(t.step(2, false), None);
-        assert_eq!(t.step(3, false).map(|m| m.0), Some("normal"));
-        assert_eq!(t.step(3, false), None);
-        assert_eq!(t.step(4, true).map(|m| m.1), Some("Akku kritisch schwach"));
-        assert_eq!(t.step(1, false), None);
-        assert_eq!(t.step(3, false).map(|m| m.0), Some("normal"));
+        assert_eq!(t.step(2, Language::English), None);
+        assert_eq!(t.step(3, Language::English).map(|m| m.0), Some("normal"));
+        assert_eq!(t.step(3, Language::English), None);
+        assert_eq!(
+            t.step(4, Language::German).map(|m| m.1),
+            Some("Akku kritisch schwach")
+        );
+        assert_eq!(t.step(1, Language::English), None);
+        assert_eq!(t.step(3, Language::English).map(|m| m.0), Some("normal"));
         assert_eq!(
             parse_warning_levels("('WarningLevel': <uint32 4>,)"),
             vec![4]
@@ -809,8 +783,8 @@ mod tests {
                 true
             ))
         );
-        assert_eq!(size_text(1_500_000_000, false), "1.5 GB");
-        assert_eq!(size_text(1_500_000_000, true), "1,5 GB");
+        assert_eq!(size_text(1_500_000_000, Language::English), "1.5 GB");
+        assert_eq!(size_text(1_500_000_000, Language::German), "1,5 GB");
     }
 
     struct FakeBus {
@@ -890,8 +864,18 @@ mod tests {
             fs,
             calls: Mutex::new(Vec::new()),
         };
-        assert!(describe(&bus, "/org/freedesktop/UDisks2/block_devices/sda1", false).is_none());
-        let vol = describe(&bus, "/org/freedesktop/UDisks2/block_devices/sdb1", false).unwrap();
+        assert!(describe(
+            &bus,
+            "/org/freedesktop/UDisks2/block_devices/sda1",
+            Language::English
+        )
+        .is_none());
+        let vol = describe(
+            &bus,
+            "/org/freedesktop/UDisks2/block_devices/sdb1",
+            Language::English,
+        )
+        .unwrap();
         assert_eq!(vol.label, "USBSTICK");
 
         let nanos = SystemTime::now()
@@ -904,7 +888,7 @@ mod tests {
         let text = fs::read_to_string(&written).unwrap();
         assert!(text.contains("\"USBSTICK\""));
         assert_eq!(
-            eject_volume(&bus, &vol, false).unwrap(),
+            eject_volume(&bus, &vol, Language::English).unwrap(),
             "USBSTICK can now be removed."
         );
         let _ = fs::remove_dir_all(&dir);

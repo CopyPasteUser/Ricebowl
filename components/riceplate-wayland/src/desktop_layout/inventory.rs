@@ -341,7 +341,8 @@ fn classify(name: &OsStr, info: &fs::Metadata) -> Kind {
 
 const MAX_LAUNCHER_BYTES: u64 = 16 * 1024;
 
-/// `Name=` of a `.desktop` launcher (`Name[de]=` in a German session), read
+/// `Name=` of a `.desktop` launcher (`Name[de]=` in a German session and
+/// `Name[ro]=` in a Romanian one), read
 /// without following a symlink and bounded in size. `None` for an unreadable
 /// or nameless file; control characters are replaced, length capped.
 pub fn launcher_name(path: &Path, language: crate::ui_language::Language) -> Option<String> {
@@ -355,7 +356,11 @@ pub fn launcher_name(path: &Path, language: crate::ui_language::Language) -> Opt
         .take(MAX_LAUNCHER_BYTES)
         .read_to_string(&mut data)
         .ok()?;
-    let german = language == crate::ui_language::Language::German;
+    let own_key = match language {
+        crate::ui_language::Language::German => Some("Name[de]="),
+        crate::ui_language::Language::Romanian => Some("Name[ro]="),
+        _ => None,
+    };
     let (mut plain, mut localized, mut in_entry) = (None, None, false);
     for line in data.lines() {
         let line = line.trim();
@@ -364,10 +369,8 @@ pub fn launcher_name(path: &Path, language: crate::ui_language::Language) -> Opt
         } else if in_entry {
             if let Some(value) = line.strip_prefix("Name=") {
                 plain.get_or_insert(value.trim());
-            } else if german {
-                if let Some(value) = line.strip_prefix("Name[de]=") {
-                    localized.get_or_insert(value.trim());
-                }
+            } else if let Some(value) = own_key.and_then(|key| line.strip_prefix(key)) {
+                localized.get_or_insert(value.trim());
             }
         }
     }
@@ -520,7 +523,7 @@ mod tests {
         let f = Fixture::new();
         fs::write(
             f.0.join("fx.desktop"),
-            "[Desktop Entry]\nType=Application\nName=Browser\nName[de]=Webbrowser\nIcon=fx\nExec=fx\n[Desktop Action x]\nName=Other\n",
+            "[Desktop Entry]\nType=Application\nName=Browser\nName[de]=Webbrowser\nName[ro]=Navigator\nIcon=fx\nExec=fx\n[Desktop Action x]\nName=Other\n",
         )
         .unwrap();
         fs::write(f.0.join("bare.desktop"), "[Desktop Entry]\nExec=x\n").unwrap();
@@ -532,6 +535,10 @@ mod tests {
         assert_eq!(
             launcher_name(&path, Language::German).as_deref(),
             Some("Webbrowser")
+        );
+        assert_eq!(
+            launcher_name(&path, Language::Romanian).as_deref(),
+            Some("Navigator")
         );
         assert_eq!(
             launcher_name(&f.0.join("bare.desktop"), Language::German),

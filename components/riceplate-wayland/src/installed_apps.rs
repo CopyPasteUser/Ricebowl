@@ -212,19 +212,21 @@ pub(crate) const SYSTEM_SETTINGS_ENTRY: &str = "ricebowl-system-settings.desktop
 fn system_settings_entry(program: &str, is_luna: bool) -> String {
     if is_luna {
         format!(
-            "[Desktop Entry]\nType=Application\nName=Control Panel\nName[de]=Systemsteuerung\n\
+            "[Desktop Entry]\nType=Application\nName=Control Panel\nName[de]=Systemsteuerung\nName[ro]=Panou de control\n\
              Comment=Change settings, themes, users, network, sound and more\n\
              Comment[de]=Einstellungen, Designs, Benutzer, Netzwerk, Ton und mehr ändern\n\
+             Comment[ro]=Schimbați setările, temele, utilizatorii, rețeaua, sunetul și altele\n\
              Exec={program} de settings\nIcon=ricebowl-settings\nCategories=Settings;\n\
-             Keywords=control panel;systemsteuerung;settings;preferences;einstellungen;systemeinstellungen;luna;\n\
+             Keywords=control panel;systemsteuerung;settings;preferences;einstellungen;systemeinstellungen;setari;setări;luna;\n\
              StartupWMClass=ricebowl-settings\nStartupNotify=false\n"
         )
     } else {
         format!(
-            "[Desktop Entry]\nType=Application\nName=System Settings\nName[de]=Systemeinstellungen\n\
+            "[Desktop Entry]\nType=Application\nName=System Settings\nName[de]=Systemeinstellungen\nName[ro]=Setări de sistem\n\
              Comment=Appearance, Dock, network, sound and more\nComment[de]=Erscheinungsbild, Dock, Netzwerk, Ton und mehr\n\
+             Comment[ro]=Aspect, Dock, rețea, sunet și altele\n\
              Exec={program} de settings\nIcon=ricebowl-settings\nCategories=Settings;\n\
-             Keywords=settings;preferences;einstellungen;control panel;systemsteuerung;\n\
+             Keywords=settings;preferences;einstellungen;setari;setări;control panel;systemsteuerung;\n\
              StartupWMClass=ricebowl-settings\nStartupNotify=false\n"
         )
     }
@@ -805,14 +807,14 @@ pub fn parse_launch_spec(path: &Path) -> Option<LaunchSpec> {
 /// dialog (M4-2). Returns `None` if absent, empty, or oversized.
 pub fn app_comment(path: &Path) -> Option<String> {
     let fields = desktop_entry_fields(path)?;
-    let comment = if crate::ui_language::session() == crate::ui_language::Language::German {
-        fields
+    let comment = match crate::ui_language::session() {
+        crate::ui_language::Language::German => fields
             .get("Comment[de]")
-            .or_else(|| fields.get("Comment[de_DE]"))
-            .or_else(|| fields.get("Comment"))
-    } else {
-        fields.get("Comment")
-    };
+            .or_else(|| fields.get("Comment[de_DE]")),
+        crate::ui_language::Language::Romanian => fields.get("Comment[ro]"),
+        _ => None,
+    }
+    .or_else(|| fields.get("Comment"));
     comment
         .map(|s| s.trim())
         .filter(|s| !s.is_empty() && !s.chars().any(char::is_control))

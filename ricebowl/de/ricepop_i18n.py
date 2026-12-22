@@ -104,10 +104,15 @@ def language(env: Mapping[str, str] | None = None) -> str:
         first = raw.split(":", 1)[0]
         if len(first) > 96 or not _LOCALE.fullmatch(first):
             return "en"
-        return "de" if first.split("_", 1)[0].split("-", 1)[0].lower() == "de" else "en"
+        code = first.split("_", 1)[0].split("-", 1)[0].lower()
+        return code if code in ("de", "ro") else "en"
     return "en"
 
 
 def text(key: str, **fields: object) -> str:
-    catalog = _DE if language() == "de" else _EN
-    return catalog[key].format(**fields)
+    active = language()
+    template = _DE[key] if active == "de" else _EN[key]
+    if active == "ro":
+        from .ui_catalog_ro import ROMANIAN
+        template = ROMANIAN[template]
+    return template.format(**fields)

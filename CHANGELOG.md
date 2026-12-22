@@ -23,6 +23,18 @@
   starting the portal services. Measured in an empty test session: Phantom 109 to
   73 MB, Cobalt 96 to 66 MB, Luna 96 to 60 MB, Meridian 131 to 68 MB.
 
+- **Romanian** is complete, like English and German: panels, menus, settings,
+  notifications and lock screen. The language list now says which languages are
+  only partly translated (French, Spanish, Italian, Portuguese, Dutch, Polish).
+- **Crashes stay small:** the lock screen, the panel, the wallpaper and the
+  supervisor of the session come back by themselves, usually within a second.
+  The session and all open windows stay. If the lock screen keeps crashing,
+  `swaylock` takes over, so the screen never opens without the password.
+- Damaged settings are reported in one plain sentence, and a damaged choice of
+  rice starts one of the four rices instead of an emergency view.
+- labwc 0.7.x crashes when a menu or panel is open and no screen is on. The fix is
+  in `packaging/labwc/`; `scripts/build_labwc.sh` builds labwc with it.
+
 ## 1.0.0 — first stable release (22 December 2026)
 
 Released by decision of the owner after a month of daily use on one laptop.

@@ -7,8 +7,8 @@ notice, the display-scale hint, the low-battery warning, the removable-drive
 and Print Screen balloons. Same rules as the other catalogs:
 
 * the English source text is the message id (gettext style);
-* German when LC_ALL > LC_MESSAGES > LANGUAGE > LANG selects ``de``, English
-  for every other locale, no system locale is changed;
+* German when LC_ALL > LC_MESSAGES > LANGUAGE > LANG selects ``de``; every other
+  language reads its texts from ``ui_catalog``; no system locale is changed;
 * an id with holes (``{name}``) is a template; anything that is not a known id
   or template (a device label, an exception text) passes through unchanged;
 * technical logs (stderr lines, exception texts, journal) stay English and are
@@ -53,7 +53,10 @@ GERMAN: dict[str, str] = {
         "wlopm ist nicht installiert.",
     "Power button and lid are handled by the system defaults: systemd-inhibit is not installed.":
         "Netztaste und Deckel folgen den Systemvorgaben: systemd-inhibit ist nicht installiert.",
-    "energy policy ignored: {}": "Energieeinstellungen wurden ignoriert: {}",
+    "The saved energy settings are damaged and were ignored. "
+    "Save them again in the settings under Power.":
+        "Die gespeicherten Energieeinstellungen sind beschädigt und wurden ignoriert. "
+        "In den Einstellungen unter Energie bitte neu speichern.",
     # --- display scale hint (session.py)
     "Small text on this screen?": "Text auf diesem Bildschirm zu klein?",
     "{name} is a high-density panel. Try a {scale}x scale in Control Panel > Display; "
@@ -131,9 +134,12 @@ def language(environ: Mapping[str, str] | None = None) -> str:
 
 
 def tr(text: str, environ: Mapping[str, str] | None = None) -> str:
-    """German text for an English id or an already filled template, else unchanged."""
-    if not isinstance(text, str) or not text or language(environ) != "de":
+    """Localized text for an English id or an already filled template, else unchanged."""
+    if not isinstance(text, str) or not text:
         return text
+    active = language(environ)
+    if active != "de":
+        return ui_catalog.translate(text, active)
     exact = GERMAN.get(text)
     if exact is not None:
         return exact
@@ -147,10 +153,11 @@ def tr(text: str, environ: Mapping[str, str] | None = None) -> str:
 
 def trf(template: str, environ: Mapping[str, str] | None = None, **values: object) -> str:
     """Translate a ``{name}`` template, then fill it (values are never translated)."""
-    text = GERMAN.get(template) if language(environ) == "de" else None
+    active = language(environ)
+    text = (GERMAN if active == "de" else ui_catalog.catalog(active)).get(template)
     return (text or template).format(**values)
 
 
 def decimal(text: str, environ: Mapping[str, str] | None = None) -> str:
     """Decimal separator of the session language ("12.5" -> "12,5" in German)."""
-    return text.replace(".", ",") if language(environ) == "de" else text
+    return text if language(environ) == "en" else text.replace(".", ",")

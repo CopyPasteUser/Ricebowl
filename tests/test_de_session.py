@@ -229,20 +229,30 @@ class WaylandSessionTests(unittest.TestCase):
         selection.chmod(0o600)
         preferences.chmod(0o600)
         original = (selection.read_bytes(), preferences.read_bytes())
+        def native_which(name):
+            return "/usr/bin/riceplate-native" if name == "riceplate-native" else self.which(name)
+
         warnings = io.StringIO()
 
         with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(config)}), \
              mock.patch("sys.stderr", warnings), \
              self.assertRaises(_ExecCalled) as caught:
-            session.start(environment=self.env, which=self.which, execute=_record_exec)
+            session.start(panel="native", environment=self.env, which=native_which,
+                          execute=_record_exec)
 
         self.assertEqual(caught.exception.program, "/usr/bin/labwc")
-        self.assertNotIn("RICEBOWL_DE_RECIPE", caught.exception.env)
+        # One of the finished rices, never the plain fallback panel.
+        self.assertEqual(caught.exception.env["RICEBOWL_DE_RECIPE"], "xp-luna-columns")
         self.assertNotIn("RICEBOWL_DE_SCREEN_READER", caught.exception.env)
-        self.assertNotIn("GTK_THEME", caught.exception.env)
         self.assertIn("ignoring invalid saved recipe selection", warnings.getvalue())
         self.assertIn("ignoring unsafe RiceSpice preferences", warnings.getvalue())
-        self.assertEqual((selection.read_bytes(), preferences.read_bytes()), original)
+        # The content is kept, but no longer in the way of the next choice.
+        damaged = selection.with_name(".active-recipe.damaged")
+        self.assertEqual((damaged.read_bytes(), preferences.read_bytes()), original)
+        self.assertFalse(selection.exists())
+        with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(config)}):
+            recipes.change_selection("phantom")
+            self.assertEqual(recipes.selected_recipe(), "phantom")
 
     def test_missing_tool_fails_before_starting_compositor(self):
         with self.assertRaisesRegex(session.SessionError, "Missing Wayland preview dependencies: waybar"):

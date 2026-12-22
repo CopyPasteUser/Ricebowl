@@ -165,8 +165,7 @@ def test_tr_follows_the_session_language(env, expected):
 
 def test_unknown_text_passes_through_unchanged():
     assert session_text.tr("Kingston DataTraveler", DE) == "Kingston DataTraveler"
-    assert session_text.tr("energy policy ignored: boom", DE) == (
-        "Energieeinstellungen wurden ignoriert: boom")
+    assert session_text.tr(energy_policy.UNREADABLE, DE).startswith("Die gespeicherten Energie")
 
 
 def test_setup_notice_translates_display_text_but_not_the_state_key():
@@ -198,7 +197,7 @@ def test_every_notice_the_session_can_raise_has_german_text():
     notices = [*applet_notices, drive_notice, *energy, inhibit,
                "Low-battery warnings are unavailable: install libglib2.0-bin (gdbus) and "
                "libnotify-bin (notify-send).",
-               "energy policy ignored: unreadable"]
+               energy_policy.UNREADABLE]
     assert len(notices) >= 7
     for line in notices:
         german = session_text.tr(line, DE)

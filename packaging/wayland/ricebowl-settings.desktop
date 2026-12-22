@@ -2,8 +2,10 @@
 Type=Application
 Name=System Settings
 Name[de]=Systemeinstellungen
+Name[ro]=Setări de sistem
 Comment=Configure RiceBowl desktop, display, network, power and appearance
 Comment[de]=RiceBowl-Desktop, Anzeige, Netzwerk, Energie und Darstellung einrichten
+Comment[ro]=Configurați desktopul RiceBowl, ecranul, rețeaua, alimentarea și aspectul
 Exec=/usr/lib/ricebowl-wayland/bin/ricebowl de settings
 Icon=ricebowl-settings
 Terminal=false

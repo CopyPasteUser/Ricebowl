@@ -684,9 +684,8 @@ def plan_and_handover(
             one_shots.append({"argv": inhibit_argv, "env": {}})
         if prob:
             notices.append(prob)
-        german_ui = session_text.tr("Battery low") != "Battery low"
         if which("gdbus") and which("notify-send"):
-            b_watch = {"gdbus": which("gdbus"), "notify_send": which("notify-send"), "german": german_ui}
+            b_watch = {"gdbus": which("gdbus"), "notify_send": which("notify-send")}
         else:
             notices.append("Low-battery warnings are unavailable: install libglib2.0-bin (gdbus) and libnotify-bin (notify-send).")
         start_drives, drive_notice = session_services.drive_watch(which)
@@ -701,7 +700,6 @@ def plan_and_handover(
                 "notify_send": which("notify-send"),
                 "opener_argv": opener,
                 "runtime_dir": env["XDG_RUNTIME_DIR"],
-                "german": german_ui,
             }
         elif drive_notice:
             notices.append(drive_notice)

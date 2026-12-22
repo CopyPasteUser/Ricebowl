@@ -240,7 +240,7 @@ _PROFILE_KIND_WORDS = {
 
 def _profile_kind(kind: str) -> str:
     """A saved profile's NetworkManager type as a word a person reads (not the nmcli id)."""
-    if ui_catalog.language() != "de":
+    if ui_catalog.language() == "en":
         return kind  # English keeps the type id exactly as the service reported it
     return _(_PROFILE_KIND_WORDS.get(kind, kind))
 
@@ -4524,7 +4524,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         if not self.luna:
             self._text("When the computer is idle", css="ricespice-section")
         if problem:
-            self._text(problem + ". Showing defaults.", css="ricespice-note")
+            self._text(problem, css="ricespice-note")
         minutes = ((0, "Never"), (300, "5 minutes"), (600, "10 minutes"), (900, "15 minutes"),
                    (1800, "30 minutes"))
         standby = ((0, "Never"), (900, "15 minutes"), (1800, "30 minutes"), (3600, "1 hour"))
@@ -4648,7 +4648,10 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             lang_combo = self.Gtk.ComboBoxText()
             lang_combo.get_accessible().set_name("Session interface language")
             for code in language_prefs.SUPPORTED:
-                lang_combo.append(code, _(language_prefs.LANGUAGE_LABELS[code]))
+                name = _(language_prefs.LANGUAGE_LABELS[code])
+                if code in ui_catalog.PARTIAL_LANGUAGES:
+                    name += " ({})".format(_("partly English"))
+                lang_combo.append(code, name)
             lang_combo.set_active_id(language_prefs.load())
             self.content.pack_start(lang_combo, False, False, 0)
 
@@ -4727,7 +4730,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             "pt": "pt (Português)", "nl": "nl (Nederlands)", "pl": "pl (Polski)",
             "ch": "ch (Schweiz)", "at": "at (Österreich)", "be": "be (Belgique/België)",
             "se": "se (Svenska)", "no": "no (Norsk)", "dk": "dk (Dansk)",
-            "fi": "fi (Suomi)", "cz": "cz (Čeština)",
+            "fi": "fi (Suomi)", "cz": "cz (Čeština)", "ro": "ro (Română)",
         }
         for code in choices:
             combo.append(code, eu_names.get(code, code))

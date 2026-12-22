@@ -175,10 +175,13 @@ pub fn host_unavailable_retrying(lang: Language) -> &'static str {
 }
 
 pub fn page_status(lang: Language, first: usize, last: usize, total: usize) -> String {
-    match lang {
-        Language::German => format!("Benachrichtigungen {first} bis {last} von {total}"),
-        _ => format!("Showing notifications {first} to {last} of {total}"),
-    }
+    crate::ui_language::fill(
+        lang.label(
+            "Showing notifications {} to {} of {}",
+            "Benachrichtigungen {} bis {} von {}",
+        ),
+        &[&first, &last, &total],
+    )
 }
 
 pub fn loading_name(lang: Language) -> &'static str {
@@ -201,10 +204,13 @@ pub fn next_page(lang: Language) -> &'static str {
 }
 
 pub fn view_row(lang: Language, app: &str, summary: &str) -> String {
-    match lang {
-        Language::German => format!("Benachrichtigung von {app} anzeigen: {summary}"),
-        _ => format!("View notification from {app}: {summary}"),
-    }
+    crate::ui_language::fill(
+        lang.label(
+            "View notification from {}: {}",
+            "Benachrichtigung von {} anzeigen: {}",
+        ),
+        &[&app, &summary],
+    )
 }
 
 pub fn back_name(lang: Language, detail: bool) -> &'static str {
@@ -293,13 +299,10 @@ const ERRORS: &[(&str, &str)] = &[
 /// The displayed form of a fixed inbox failure text. An unknown text is
 /// returned unchanged (English) rather than hidden.
 pub fn error(lang: Language, message: &'static str) -> &'static str {
-    if lang == Language::English {
-        return message;
-    }
     ERRORS
         .iter()
         .find(|(english, _)| *english == message)
-        .map_or(message, |(_, german)| german)
+        .map_or(message, |(english, german)| lang.label(english, german))
 }
 
 #[cfg(test)]

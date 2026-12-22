@@ -415,7 +415,9 @@ def start(
     config = resources() / "labwc"
     if not launcher.is_file() or not (config / "rc.xml").is_file():
         raise SessionError("Incomplete RiceBowl installation; reinstall the current checkout.")
-    from .recipes import RecipeError, load, native_token, selected_recipe
+    from .recipes import (
+        RecipeError, SelectionDamaged, load, native_token, selected_recipe, set_damaged_selection_aside,
+    )
     explicit_recipe = recipe is not None
     loaded_recipe = None
     use_saved_selection = True
@@ -445,19 +447,26 @@ def start(
             recipe = selected_recipe()
         except RecipeError as error:
             print(f"RiceBowl: ignoring invalid saved recipe selection: {error}", file=sys.stderr)
-        else:
-            if recipe is None and default_luna_applies(panel, nested):
-                # First login: no selection exists yet. A saved choice (even
-                # "classic"), a damaged selection and Waybar keep their rules.
-                recipe = FIRST_LOGIN_RECIPE
+            if isinstance(error, SelectionDamaged):
+                try:
+                    set_damaged_selection_aside()
+                except (OSError, RecipeError) as exc:
+                    print(f"RiceBowl: damaged recipe selection stays in place: {exc}",
+                          file=sys.stderr)
+        if recipe is None and default_luna_applies(panel, nested):
+            # First login, or a selection nobody can read: one of the finished
+            # rices. A saved choice (even "classic") and Waybar keep their rules.
+            recipe = FIRST_LOGIN_RECIPE
     if recipe is not None:
         try:
             loaded_recipe = load(recipe)  # Fail closed for explicitly chosen recipes.
         except RecipeError as error:
             if explicit_recipe:
                 raise
-            print(f"RiceBowl: saved recipe unavailable, using classic: {error}", file=sys.stderr)
-            recipe = None
+            recipe = FIRST_LOGIN_RECIPE if default_luna_applies(panel, nested) else None
+            print(f"RiceBowl: saved recipe unavailable, using {recipe or 'classic'}: {error}",
+                  file=sys.stderr)
+            loaded_recipe = load(recipe) if recipe else None
         else:
             recipe = native_token(recipe)  # Rust consumes the same validated private file.
 

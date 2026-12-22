@@ -91,7 +91,7 @@ class Win10SettingsView:
         self._win10_sync_nav("home")
         self._state("")
         self.window.set_title(_("Settings"))
-        title = Gtk.Label(label=_("Windows Settings"))
+        title = Gtk.Label(label=_("Settings"))
         title.get_style_context().add_class("win10-home-title")
         self.content.pack_start(title, False, False, 0)
         search = self._win10_search_entry()

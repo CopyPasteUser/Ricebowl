@@ -3,6 +3,8 @@
 import os
 import signal
 import subprocess
+import sys
+import time
 import unittest
 from unittest import mock
 
@@ -11,6 +13,42 @@ from ricebowl.de import lock
 KILLED = signal.SIGKILL  # raw wait status of a signal death is the signal number
 CLEAN = 0
 ABORT = 1 << 8  # exit(1)
+
+
+def native_lock(tmp_path, script, *, fallback="/usr/bin/swaylock"):
+    """Run the native lock's launcher against a stand-in program."""
+    program = tmp_path / "riceplate-native"
+    program.write_text("#!/bin/bash\n" + script)
+    program.chmod(0o755)
+    return lock._run_native_lock(str(program), {**os.environ, "OUT": str(tmp_path / "out")},
+                                 timeout=1.0, fallback=fallback)
+
+
+def test_native_lock_gets_the_other_locker_as_its_last_resort(tmp_path):
+    script = 'printf "%s\\n" "$@" > "$OUT"\nwhile [ "$1" != --ready-fd ]; do shift; done\n' \
+             'eval "echo locked >&$2"\n'
+    assert native_lock(tmp_path, script)
+    args = (tmp_path / "out").read_text().splitlines()
+    own, last_resort = args[:args.index("--")], args[args.index("--") + 1:]
+    assert "--lock" in own and last_resort[0] == sys.executable
+    assert last_resort[-2:] == ["/usr/bin/swaylock", "-f"]
+    assert native_lock(tmp_path, script, fallback=None)
+    assert "--" not in (tmp_path / "out").read_text().splitlines()
+
+
+def test_unconfirmed_native_lock_is_stopped_with_the_process_it_watches(tmp_path):
+    assert not native_lock(tmp_path, 'sleep 60 & echo $! > "$OUT"\nwait\n')
+    child = int((tmp_path / "out").read_text())
+    for _ in range(100):
+        try:
+            state = open(f"/proc/{child}/stat").read().rsplit(") ", 1)[1][0]
+        except FileNotFoundError:
+            break
+        if state == "Z":
+            break
+        time.sleep(0.02)
+    else:
+        raise AssertionError("the watched process still runs")
 
 
 def run_guard(launches, batches, *, step=1.0, lingering=()):

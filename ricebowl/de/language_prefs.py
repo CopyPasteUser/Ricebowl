@@ -8,12 +8,13 @@ import tempfile
 from collections.abc import Mapping, MutableMapping
 from pathlib import Path
 
-SUPPORTED = ("auto", "en", "de", "fr", "es", "it", "pt", "nl", "pl")
+SUPPORTED = ("auto", "en", "de", "ro", "fr", "es", "it", "pt", "nl", "pl")
 
 LANGUAGE_LABELS: dict[str, str] = {
     "auto": "Automatic (system locale)",
     "en": "English",
     "de": "Deutsch",
+    "ro": "Română",
     "fr": "Français",
     "es": "Español",
     "it": "Italiano",
@@ -25,6 +26,7 @@ LANGUAGE_LABELS: dict[str, str] = {
 _LOCALE_MAP: dict[str, str] = {
     "en": "en_US.UTF-8",
     "de": "de_DE.UTF-8",
+    "ro": "ro_RO.UTF-8",
     "fr": "fr_FR.UTF-8",
     "es": "es_ES.UTF-8",
     "it": "it_IT.UTF-8",
