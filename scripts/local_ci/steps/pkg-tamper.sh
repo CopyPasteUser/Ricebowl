@@ -4,10 +4,10 @@
 # Environment (set by scripts/local_ci.py): RUNNER_TEMP, GITHUB_SHA, TMPDIR, LCI_* ; cwd = fresh clone.
 set -eu
 artifact="$PWD/dist/riceplate-native-preview"
-source_core="$artifact/ricebowl-wayland-core_0.1.0~preview2_all.deb"
-session="$artifact/ricebowl-wayland-session_0.1.0~preview3_all.deb"
-native="$artifact/ricebowl-riceplate-native_0.1.0~preview2_amd64.deb"
-desktop="$artifact/ricebowl-wayland-desktop_0.1.0~preview3_amd64.deb"
+source_core="$artifact/ricebowl-wayland-core_1.0.0_all.deb"
+session="$artifact/ricebowl-wayland-session_1.0.0_all.deb"
+native="$artifact/ricebowl-riceplate-native_1.0.0_amd64.deb"
+desktop="$artifact/ricebowl-wayland-desktop_1.0.0_amd64.deb"
 isolated=$(mktemp -d -t ricebowl-core-tamper-XXXXXXXX)
 trap 'rm -rf -- "$isolated"' EXIT
 dpkg-deb --raw-extract "$source_core" "$isolated/stage"

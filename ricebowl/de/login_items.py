@@ -8,6 +8,7 @@ removed again; entries made by other programs are only enabled or disabled.
 """
 from __future__ import annotations
 
+import gettext
 import os
 import re
 import shutil
@@ -48,6 +49,21 @@ def _user_switch_off(entry: dict[str, str]) -> bool:
             or entry.get("X-GNOME-Autostart-enabled", "").lower() == "false")
 
 
+def _name(entry: dict[str, str], env: Mapping[str, str], file: str) -> str:
+    """The entry's name in the session language: from the entry or its gettext domain."""
+    locale = (env.get("LC_ALL") or env.get("LC_MESSAGES") or env.get("LANG") or "").partition(".")[0]
+    name = entry.get("Name") or file[:-8]
+    found = entry.get(f"Name[{locale}]") or entry.get(f"Name[{locale.partition('_')[0]}]")
+    domain = entry.get("X-Ubuntu-Gettext-Domain") or entry.get("X-GNOME-Gettext-Domain")
+    if found or not domain or not locale:
+        return found or name
+    for folder in (None, "/usr/share/locale-langpack"):
+        text = gettext.translation(domain, folder, [locale], fallback=True).gettext(name)
+        if text != name:
+            return text
+    return name
+
+
 def list_items(env: Mapping[str, str], which=shutil.which) -> list[Item]:
     desktops = [d for d in env.get("XDG_CURRENT_DESKTOP", "").split(":") if d]
     chosen: dict[str, Path] = {}
@@ -72,7 +88,7 @@ def list_items(env: Mapping[str, str], which=shutil.which) -> list[Item]:
             if note is None:
                 argv = autostart.exec_argv(entry.get("Exec", ""))
                 note = autostart.duplicate_of_session(argv) if argv else "unparsable Exec"
-        items.append(Item(file, entry.get("Name", file[:-8]), entry.get("Exec", ""), enabled,
+        items.append(Item(file, _name(entry, env, file), entry.get("Exec", ""), enabled,
                           file.startswith(PREFIX), note))
     return items
 

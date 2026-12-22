@@ -1,11 +1,11 @@
 Package: ricebowl-wayland-core
-Version: 0.1.0~preview2
+Version: 1.0.0
 Section: x11
 Priority: optional
 Architecture: all
 Maintainer: CopyPasteUser
 Depends: python3 (>= 3.12), python3-gi, gir1.2-gtk-3.0, python3-pil, librsvg2-common
-Description: Standalone RiceBowl Wayland application and Creator preview
+Description: Standalone RiceBowl Wayland application and Creator
  Installs the versioned Python Wayland supervisor, RiceSpice, Creator,
  recipes and bundled appearance data under /usr/lib/ricebowl-wayland.
  Provides a separate ricebowl-wayland-app command and does not change

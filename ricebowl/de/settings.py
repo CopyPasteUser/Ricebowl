@@ -22,10 +22,10 @@ from . import media
 
 from . import settings_instance
 from . import touch_settings
-from . import audio_devices, clip, night_shift, rice_sounds, system_sounds, daily_settings, default_apps, keyboard_layout, language_prefs, display_presets, energy_policy, display_restore, network_enrollment, ricepop_i18n
+from . import audio_devices, clip, night_shift, rice_sounds, system_sounds, daily_settings, default_apps, keyboard_layout, language_prefs, display_power, display_presets, energy_policy, display_restore, network_details, network_enrollment, ricepop_i18n
 from . import notifications, preferences, recipes, luna_hotkeys, luna_panel_settings, luna_taskbar_settings
 from . import settings_backend as backend, wayland_displays, wallpaper_prefs, live, daily_tools
-from . import input_method, lock, lock_scene, login_items, meridian_appearance, profile_picture, meridian_settings, ten_settings, ten_settings_view, phantom_settings_view, ui_catalog, desktop_shortcuts, renderer_prefs, rice_switcher, luna_quick_launch, wallpaper_gallery_view
+from . import bluetooth_pairing, input_method, lock, lock_scene, login_items, meridian_appearance, profile_picture, meridian_settings, ten_settings, ten_settings_view, phantom_settings_view, ui_catalog, desktop_shortcuts, renderer_prefs, rice_switcher, luna_quick_launch, wallpaper_gallery_view
 from . import luna_control_panel as cpl
 from .ui_catalog import translate as _
 
@@ -285,7 +285,8 @@ LUNA_SEARCH_HINTS = {
     "users": "account password user name login",
     "updates": "apt upgrade software packages",
     "printers": "printer print cups fax default",
-    "defaults": "default programs standardprogramme browser mail e-mail file manager terminal mimeapps",
+    "defaults": "default programs standardprogramme browser mail e-mail file manager terminal mimeapps "
+                "startup autostart login",
     "help": "support start menu search keyboard shortcuts how do i about",
 }
 
@@ -354,6 +355,43 @@ CSS = b"""
 
 # Applied only to Phantom (Noir-Comic). Other rices retain their existing appearance.
 PHANTOM_CSS = b"""
+messagedialog, messagedialog .background, .phantom-dialog, .phantom-dialog > box {
+  background: #0a0a0c; color: #ffffff;
+  font-family: "Inter", "Liberation Sans", sans-serif; font-size: 13px;
+}
+.phantom-dialog { border: 2px solid #d90416; }
+messagedialog label, .phantom-dialog label { color: #ffffff; }
+messagedialog button, .phantom-dialog button {
+  background: #2a2a38; color: #ffffff; text-shadow: none;
+  font-family: "Anton", "Inter Display", "Inter", sans-serif;
+  letter-spacing: 0.03em; font-size: 14px;
+  border: 1.5px solid #c8c8d8; border-radius: 0; padding: 7px 14px; margin: 4px;
+}
+messagedialog button:hover, messagedialog button:focus,
+.phantom-dialog button:hover, .phantom-dialog button:focus {
+  background: #d90416; border-color: #ffffff;
+}
+.phantom-dialog button:disabled { background: #1c1c24; color: #8a8a96; border-color: #3d3d4a; }
+.phantom-dialog button:disabled label { color: #8a8a96; }
+.phantom-dialog entry {
+  background: #141418; color: #ffffff; caret-color: #ffffff;
+  border: 2px solid #ffffff; border-radius: 0; box-shadow: none; min-height: 32px;
+}
+.phantom-dialog entry:focus { border-color: #d90416; }
+.phantom-dialog entry:disabled { color: #8a8a96; border-color: #5a5a64; }
+.phantom-dialog radio, .phantom-dialog check {
+  background: #ffffff; border: 2px solid #ffffff; color: #d90416; box-shadow: none;
+}
+.phantom-dialog radio, .phantom-dialog check, .ricespice-phantom check {
+  -gtk-icon-source: none; min-width: 14px; min-height: 14px;
+}
+.phantom-dialog radio { border-radius: 9px; }
+.phantom-dialog radio:checked, .phantom-dialog check:checked, .ricespice-phantom check:checked {
+  background: #d90416; color: #ffffff; border-color: #ffffff;
+}
+.phantom-dialog check:checked, .ricespice-phantom check:checked {
+  -gtk-icon-source: -gtk-icontheme("object-select-symbolic");
+}
 .ricespice-phantom.ricespice-window,
 .ricespice-phantom.ricespice-window > box {
   background: #0a0a0c; color: #ffffff;
@@ -903,6 +941,81 @@ def recipes_default_luna(environ) -> str | None:
     if environ.get("RICEBOWL_DE_PANEL") == "native" and environ.get("RICEBOWL_DE_NESTED") == "0":
         return "xp-luna-columns"
     return None
+
+
+class _PairingPrompt:
+    """The dialog for a Bluetooth PIN or code; called from the pairing worker."""
+
+    def __init__(self, page, name: str):
+        self.page, self.name, self.dialog = page, name, None
+
+    def ask(self, question) -> None:
+        self.page.GLib.idle_add(self._open, question)
+
+    def close(self) -> None:
+        self.page.GLib.idle_add(self._drop)
+
+    def _drop(self):
+        dialog, self.dialog = self.dialog, None
+        if dialog is not None:
+            dialog.destroy()
+        return False
+
+    def _open(self, question):
+        Gtk = self.page.Gtk
+        self._drop()
+        if self.page.closed:
+            question.answer(None)
+            return False
+        self.dialog = dialog = self.page._dialog(title=_("Pair {}").format(self.name),
+                                          transient_for=self.page.window,
+                                          modal=True)
+        dialog.set_default_size(380, -1)
+        dialog.add_button(_("Cancel"), Gtk.ResponseType.CANCEL)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=14)
+        dialog.get_content_area().add(box)
+        box.add(self.page._label({
+            "pin": "Enter the PIN of the device. It is often on the device or in its manual.",
+            "passkey": "Enter the number that the device shows.",
+            "confirm": "Does the device show the same number?",
+            "allow": "The device wants to pair with this computer. Allow it?",
+            "show": "Type this number on the device, then press Enter there."}[question.kind]))
+        entry = None
+        if question.kind in ("pin", "passkey"):
+            entry = Gtk.Entry(activates_default=True, max_length=16 if question.kind == "pin" else 6)
+            entry.get_accessible().set_name(_("PIN or code"))
+            box.add(entry)
+        elif question.code:
+            code = Gtk.Label(selectable=True)
+            code.set_markup(f'<span size="xx-large" weight="bold">'
+                            f"{self.page.GLib.markup_escape_text(question.code)}</span>")
+            box.add(code)
+        if question.kind != "show":
+            accept = dialog.add_button(
+                _("Pair" if entry is not None else "Allow" if question.kind == "allow" else "Yes"),
+                Gtk.ResponseType.OK)
+            dialog.set_default_response(Gtk.ResponseType.OK)
+            if entry is not None:
+                def check(_entry):
+                    accept.set_sensitive(bluetooth_pairing.valid_answer(
+                        question.kind, entry.get_text()))
+
+                entry.connect("changed", check)
+                check(entry)
+
+        def answered(_dialog, response):
+            value = None
+            if response == Gtk.ResponseType.OK:
+                value = entry.get_text() if entry is not None else True
+            if self.dialog is dialog:
+                self._drop()
+            question.answer(value)
+
+        dialog.connect("response", answered)
+        dialog.show_all()
+        if entry is not None:
+            entry.grab_focus()
+        return False
 
 
 class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_view.Win10SettingsView, rice_switcher.RiceSwitcherView,
@@ -2069,6 +2182,13 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         add.connect("clicked", add_folder)
         box.pack_start(add, False, False, 0)
         return box
+
+    def _dialog(self, **properties):
+        """A dialog in the look of the current settings view."""
+        dialog = self.Gtk.Dialog(**properties)
+        if self.phantom:
+            dialog.get_style_context().add_class("phantom-dialog")
+        return dialog
 
     def _background(self, work: Callable[[], object], done: Callable[[object], None]):
         if self.closed:
@@ -3265,7 +3385,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                      sheet="above")
 
         def present(results):
-            snapshot, profiles = results
+            snapshot, profiles, wired = results
             if isinstance(snapshot, Exception):
                 self._text("Wi-Fi radio/scan unavailable: " + str(snapshot),
                            css="ricespice-note")
@@ -3370,7 +3490,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                     def connect_password(target=ssid):
                         if not confirm_switch(target):
                             return
-                        dialog = self.Gtk.Dialog(title="Wi-Fi password",
+                        dialog = self._dialog(title="Wi-Fi password",
                                                  transient_for=self.window,
                                                  flags=self.Gtk.DialogFlags.MODAL)
                         dialog.add_buttons("Cancel", self.Gtk.ResponseType.CANCEL,
@@ -3401,6 +3521,13 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                                                    connect_password, parent=ctl)
                     if ctl is not None:
                         password_button.set_label(_("Password…"))
+
+            if enabled:
+                hidden = self._button("Connect to a hidden network…", self._hidden_wifi,
+                                      parent=net_card)
+                if net_card is not None:
+                    net_card.remove(hidden)
+                    self._meridian_row(net_card, "Hidden network", hidden)
 
             if self.cards:
                 enterprise = self._meridian_card("Enterprise Wi-Fi and VPN enrollment")
@@ -3460,6 +3587,18 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                                           parent=ctl)
                     if ctl is not None:
                         secure.set_label(_("802.1X…"))
+                extra = ctl
+                if extra is None:
+                    extra = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
+                    self.content.pack_start(extra, False, False, 0)
+                if profile["kind"] not in VPN_PROFILE_KINDS:
+                    info = self._button("Address and DNS…",
+                                        lambda item=profile: self._network_details(item),
+                                        parent=extra)
+                    info.get_accessible().set_name(f"{info.get_label()} {profile['name']}")
+                drop = self._button("Forget…", lambda item=profile: self._forget_network(item),
+                                    parent=extra)
+                drop.get_accessible().set_name(f"{drop.get_label()} {profile['name']}")
 
             # VPN gets a section of its own (owner, 19.12.): NetworkManager VPN and
             # WireGuard profiles, their real state, connect/disconnect and import.
@@ -3475,6 +3614,9 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                            "WireGuard (.conf) file to add one.", css="ricespice-note")
             self._button("Import OpenVPN / WireGuard profile…", self._import_vpn)
             self._text("Saved Ethernet and Wi-Fi profiles", css="ricespice-section")
+            if not isinstance(wired, Exception):
+                for device, state in wired:
+                    self._text(_("Ethernet {}: {}").format(device, _(state)))
             self._text("Connecting may interrupt an active network or tunnel. "
                        "An imported profile is not activated automatically.",
                        css="ricespice-note")
@@ -3506,14 +3648,136 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                     return exc
 
             return (safe(lambda: backend.wifi_snapshot(rescan=rescan)),
-                    safe(backend.connection_profiles))
+                    safe(backend.connection_profiles),
+                    safe(network_details.wired_devices))
 
         self._background(collect, present)
 
+    def _hidden_wifi(self):
+        Gtk = self.Gtk
+        dialog = self._dialog(title=_("Connect to a hidden network"), transient_for=self.window,
+                            modal=True)
+        dialog.add_buttons(_("Cancel"), Gtk.ResponseType.CANCEL,
+                           _("Connect"), Gtk.ResponseType.OK)
+        grid = Gtk.Grid(column_spacing=12, row_spacing=10, margin=14)
+        dialog.get_content_area().add(grid)
+        entries = []
+        for row, (label, limit) in enumerate(((_("Network name"), 32),
+                                              (_("Password (empty for an open network)"), 63))):
+            entry = Gtk.Entry(hexpand=True)
+            entry.set_max_length(limit)
+            entry.set_activates_default(True)
+            entry.get_accessible().set_name(label)
+            grid.attach(self._label(label), 0, row, 1, 1)
+            grid.attach(entry, 1, row, 1, 1)
+            entries.append(entry)
+        entries[1].set_visibility(False)
+        entries[1].set_input_purpose(Gtk.InputPurpose.PASSWORD)
+        dialog.set_default_response(Gtk.ResponseType.OK)
+        dialog.show_all()
+        approved = dialog.run() == Gtk.ResponseType.OK
+        name, password = (entry.get_text() for entry in entries)
+        entries[1].set_text("")
+        dialog.destroy()
+        if approved:
+            self._background(lambda: network_details.connect_hidden(name, password),
+                             lambda _result: self.show_page("network"))
+
+    def _forget_network(self, profile):
+        dialog = self.Gtk.MessageDialog(
+            transient_for=self.window, modal=True, message_type=self.Gtk.MessageType.QUESTION,
+            buttons=self.Gtk.ButtonsType.YES_NO,
+            text=_("Forget {}? The saved password and settings are removed.").format(
+                profile["name"])
+            + (" " + _("You will be disconnected.") if profile["active"] else ""))
+        approved = dialog.run() == self.Gtk.ResponseType.YES
+        dialog.destroy()
+        if approved:
+            self._background(
+                lambda: network_details.forget(profile["uuid"], name=profile["name"]),
+                lambda _result: self.show_page("network"))
+
+    def _network_details(self, profile):
+        self._background(lambda: network_details.details(profile["uuid"]),
+                         self._show_network_details)
+
+    def _show_network_details(self, found):
+        Gtk = self.Gtk
+        dialog = self._dialog(title=_("Address and DNS: {}").format(found.name),
+                            transient_for=self.window, modal=True)
+        dialog.add_button(_("Cancel" if found.editable else "Close"), Gtk.ResponseType.CANCEL)
+        if found.editable:
+            dialog.add_button(_("Apply"), Gtk.ResponseType.OK)
+            dialog.set_default_response(Gtk.ResponseType.OK)
+        grid = Gtk.Grid(column_spacing=12, row_spacing=8, margin=14)
+        dialog.get_content_area().add(grid)
+        row = 0
+        for label, value in found.current:
+            shown = self._label(value)
+            shown.set_selectable(True)
+            grid.attach(self._label(label), 0, row, 1, 1)
+            grid.attach(shown, 1, row, 1, 1)
+            row += 1
+        if not found.active:
+            grid.attach(self._label("Not connected; no address in use."), 0, row, 2, 1)
+            row += 1
+        if not found.editable:
+            grid.attach(self._label("This connection uses settings that only the network "
+                                    "editor can change."), 0, row, 2, 1)
+            dialog.show_all()
+            dialog.run()
+            dialog.destroy()
+            return
+        now = found.settings
+        automatic = Gtk.RadioButton.new_with_label_from_widget(None, _("Address automatic (DHCP)"))
+        manual = Gtk.RadioButton.new_with_label_from_widget(automatic, _("Fixed address"))
+        manual.set_active(now.manual)
+        grid.attach(automatic, 0, row, 2, 1)
+        grid.attach(manual, 0, row + 1, 2, 1)
+        row += 2
+        entries = {}
+        for key, label, value, hint in (
+                ("address", "Address with prefix", now.address, "192.168.1.20/24"),
+                ("gateway", "Gateway", now.gateway, "192.168.1.1"),
+                ("dns", "DNS servers", ", ".join(now.dns), _("automatic"))):
+            entry = Gtk.Entry(hexpand=True)
+            entry.set_max_length(300)
+            entry.set_text(value)
+            entry.set_placeholder_text(hint)
+            entry.set_activates_default(True)
+            entry.get_accessible().set_name(_(label))
+            grid.attach(self._label(label), 0, row, 1, 1)
+            grid.attach(entry, 1, row, 1, 1)
+            entries[key] = entry
+            row += 1
+
+        def follow(_widget=None):
+            for key in ("address", "gateway"):
+                entries[key].set_sensitive(manual.get_active())
+
+        manual.connect("toggled", follow)
+        follow()
+        problem = self._label("")
+        grid.attach(problem, 0, row, 2, 1)
+        dialog.show_all()
+        (manual if now.manual else automatic).grab_focus()
+        wanted = None
+        while wanted is None and dialog.run() == Gtk.ResponseType.OK:
+            try:
+                wanted = network_details.parse_settings(
+                    manual=manual.get_active(),
+                    **{key: entry.get_text() for key, entry in entries.items()})
+            except backend.SettingsError as exc:
+                problem.set_text(_(str(exc)))
+        dialog.destroy()
+        if wanted is not None and wanted != now:
+            self._background(lambda: network_details.apply(found.uuid, wanted, expected=now),
+                             lambda _result: self.show_page("network"))
+
     def _new_enterprise_wifi(self):
         Gtk = self.Gtk
-        dialog = Gtk.Dialog(title="Add enterprise Wi-Fi", transient_for=self.window,
-                            flags=Gtk.DialogFlags.MODAL)
+        dialog = self._dialog(title="Add enterprise Wi-Fi", transient_for=self.window,
+                            modal=True)
         dialog.add_buttons("Cancel", Gtk.ResponseType.CANCEL,
                            "Save profile", Gtk.ResponseType.OK)
         grid = Gtk.Grid(column_spacing=12, row_spacing=10, margin=14)
@@ -3568,8 +3832,8 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
 
     def _prompt_enterprise_password(self, profile):
         Gtk = self.Gtk
-        dialog = Gtk.Dialog(title="Enterprise Wi-Fi password", transient_for=self.window,
-                            flags=Gtk.DialogFlags.MODAL)
+        dialog = self._dialog(title="Enterprise Wi-Fi password", transient_for=self.window,
+                            modal=True)
         dialog.add_buttons("Cancel", Gtk.ResponseType.CANCEL,
                            "Connect", Gtk.ResponseType.OK)
         dialog.get_content_area().add(self._label("Password for " + profile["name"] +
@@ -4106,6 +4370,12 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         if bar is not None:
             bar.set_value(0.0)
 
+    def _pair_bluetooth(self, device, adapter):
+        prompt = _PairingPrompt(self, device["label"])
+        self._background(
+            lambda: backend.pair_bluetooth(device["address"], prompt, adapter=adapter),
+            lambda _result: self.show_page("bluetooth"))
+
     def _bluetooth(self):
         self._button("Refresh Bluetooth devices", lambda: self.show_page("bluetooth"),
                      sheet="above")
@@ -4168,9 +4438,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                         pair_btn = self.Gtk.Button(label=_("Pair and connect"))
                         pair_btn.connect(
                             "clicked",
-                            lambda _w, d=device: self._background(
-                                lambda: backend.pair_bluetooth(d["address"]),
-                                lambda _result: self.show_page("bluetooth")))
+                            lambda _w, d=device: self._pair_bluetooth(d, inventory["adapter"]))
                         row.pack_start(pair_btn, False, False, 0)
                     self.content.pack_start(row, False, False, 0)
             self._show_content()
@@ -4241,9 +4509,8 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                     controls.pack_start(forget, False, False, 0)
                 else:
                     pair = self.Gtk.Button(label=_("Pair and connect"))
-                    pair.connect("clicked", lambda _w, d=device: self._background(
-                        lambda: backend.pair_bluetooth(d["address"]),
-                        lambda _r: self.show_page("bluetooth")))
+                    pair.connect("clicked", lambda _w, d=device: self._pair_bluetooth(
+                        d, inventory["adapter"]))
                     controls.pack_start(pair, False, False, 0)
                 self._meridian_row(devices_card, device["label"], controls, subtitle=state)
             self._show_content()
@@ -4526,6 +4793,54 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                    "session unless you already start it from Startup applications.",
                    css="ricespice-note")
 
+    def _startup_programs(self):
+        """The user's real autostart entries, one check box each (Luna and Phantom)."""
+        env = dict(os.environ)
+        self._text("Programs that start at login", css="ricespice-section")
+        try:
+            items = login_items.list_items(env)
+        except OSError as exc:
+            self._text(f"Startup programs unavailable: {exc}", css="ricespice-note")
+            return
+        # Entries of other desktops are switched on but can never start here: only counted.
+        foreign = [item for item in items if item.note is not None and not item.removable]
+        items = [item for item in items if item not in foreign]
+        if not items:
+            self._text("Nothing starts automatically when you log in.", css="ricespice-note")
+        for item in items:
+            row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
+            check = self.Gtk.CheckButton(label=item.name)
+            check.get_child().set_property("ellipsize", 3)  # Pango: at the end
+            check.set_tooltip_text(item.command)
+            check.set_active(item.enabled)
+            check.connect("toggled", lambda box, file=item.file: self._background(
+                lambda: login_items.set_enabled(env, file, box.get_active()),
+                lambda _r: self._state("Startup program saved")))
+            row.pack_start(check, True, True, 0)
+            if item.removable:
+                drop = self._button("Remove", lambda file=item.file: self._background(
+                    lambda: login_items.remove_item(env, file),
+                    lambda _r: self.show_page("defaults")), parent=row)
+                drop.get_accessible().set_name(f"{drop.get_label()} {item.name}")
+            self.content.pack_start(row, False, False, 0)
+            if item.enabled and item.note is not None:
+                self._text(f"{_('Will not start')}: {_(item.note)}", css="ricespice-note")
+        if foreign:
+            self._text(_("{} more entries belong to other desktops or are already part of "
+                         "RiceBowl; they do not start here.").format(len(foreign)),
+                       css="ricespice-note")
+        row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
+        name = self.Gtk.Entry(placeholder_text=_("Name"), width_chars=14)
+        name.get_accessible().set_name(_("Startup program name"))
+        command = self.Gtk.Entry(placeholder_text=_("Command, e.g. foot"))
+        command.get_accessible().set_name(_("Startup program command"))
+        row.pack_start(name, False, False, 0)
+        row.pack_start(command, True, True, 0)
+        self._button("Add", lambda: self._background(
+            lambda: login_items.add_item(env, name.get_text(), command.get_text()),
+            lambda _r: self.show_page("defaults")), parent=row)
+        self.content.pack_start(row, False, False, 0)
+
     def _defaults(self):
         self._button("Refresh", lambda: self.show_page("defaults"), sheet="above")
         self._text("Choose which installed program opens web links, e-mail, folders and "
@@ -4589,6 +4904,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                     for combo, candidates, current in role_combos
                 ],
             )
+            self._startup_programs()
             self._show_content()
 
         self._background(default_apps.snapshot, present)
@@ -5061,7 +5377,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                 control.pack_start(gone, False, False, 0)
             control.pack_start(switch, False, False, 0)
             note = item.command if item.note is None or not item.enabled else (
-                f"{item.command}  ·  {_('Will not start')}: {item.note}")
+                f"{item.command}  ·  {_('Will not start')}: {_(item.note)}")
             self._meridian_row(card, item.name, control, subtitle=note)
         name_entry = self.Gtk.Entry()
         name_entry.set_placeholder_text(_("Name"))
@@ -5610,7 +5926,15 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                     lambda _result: self._state("External editor launched")))
             return
 
-        def present(outputs):
+        def load():
+            outputs = wayland_displays.inventory()
+            try:
+                return outputs, display_power.connectors()
+            except (OSError, RuntimeError, ValueError):
+                return outputs, ()
+
+        def present(found):
+            outputs, connectors = found
             try:
                 saved = display_presets.load()
             except (OSError, ValueError) as exc:
@@ -5747,6 +6071,9 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                 arrange.pack_start(side_btn, False, False, 0)
                 arrange.pack_start(stack_btn, False, False, 0)
                 self.content.pack_start(arrange, False, False, 2)
+
+            if len(connectors) >= 2:
+                self._monitor_use(connectors)
 
             rot_labels = (
                 ("normal", _("Landscape (0°)")),
@@ -6043,8 +6370,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                        css="ricespice-note")
             if saved is not None:
                 self._button("Save current layout as preset", lambda: self._background(
-                    lambda: display_presets.save(display_presets.from_outputs(
-                        wayland_displays.inventory()), expected=saved),
+                    lambda: display_power.save_layout(expected=saved),
                     lambda _result: self.show_page("displays")))
                 if saved:
                     auto_trial = display_presets.auto_trial_enabled()
@@ -6077,14 +6403,60 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                                                  position=(choice["x"], choice["y"])),
                                              lambda change: self._display_confirmation(change)))
                     self._button("Forget saved monitor layout", lambda: self._background(
-                        lambda: display_presets.save([], expected=saved),
+                        lambda: display_power.forget_layout(expected=saved),
                         lambda _result: self.show_page("displays")))
                 else:
                     self._text("No monitor layout has been saved.", css="ricespice-note")
             self._state(f"{len(outputs)} active monitor(s) detected")
             self._show_content()
 
-        self._background(wayland_displays.inventory, present)
+        self._background(load, present)
+
+    def _monitor_use(self, connectors):
+        """Which connected monitors are on, and which one carries the panel."""
+        active = {item.name for item in connectors if item.enabled}
+        self._text("Monitors in use", css="ricespice-section")
+        self._text("One monitor always stays on. A change is undone after 18 seconds "
+                   "unless you confirm it.", css="ricespice-note")
+
+        def attempt(wanted):
+            self._background(lambda: display_power.begin(wanted), self._display_confirmation)
+
+        for item in connectors:
+            row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+            title = f"{item.name} · {item.description}" if item.description else item.name
+            label = self._label(title + " · " + (_("On") if item.enabled else _("Off")))
+            row.pack_start(label, True, True, 0)
+            others = active - {item.name}
+            switch = self.Gtk.Button(label=_("Turn off") if item.enabled else _("Turn on"))
+            switch.get_accessible().set_name(f"{switch.get_label()}: {item.name}")
+            switch.set_sensitive(bool(others) or not item.enabled)
+            switch.connect("clicked", lambda _w, name=item.name, on=item.enabled:
+                           attempt(active - {name} if on else active | {name}))
+            only = self.Gtk.Button(label=_("Use only this one"))
+            only.get_accessible().set_name(f"{only.get_label()}: {item.name}")
+            only.set_sensitive(active != {item.name})
+            only.connect("clicked", lambda _w, name=item.name: attempt({name}))
+            row.pack_end(only, False, False, 0)
+            row.pack_end(switch, False, False, 0)
+            self.content.pack_start(row, False, False, 2)
+
+        self._text("Main monitor", css="ricespice-section")
+        self._text("The taskbar menu, the desktop icons and new notifications appear there "
+                   "while it is connected.", css="ricespice-note")
+        chosen = display_power.primary()
+        combo = self.Gtk.ComboBoxText()
+        combo.get_accessible().set_name(_("Main monitor"))
+        combo.append("", _("Decide automatically"))
+        for item in connectors:
+            combo.append(item.name, item.name)
+        if chosen and chosen not in {item.name for item in connectors}:
+            combo.append(chosen, _("{} (not connected)").format(chosen))
+        combo.set_active_id(chosen or "")
+        combo.connect("changed", lambda widget: self._background(
+            lambda name=widget.get_active_id() or None: display_power.set_primary(name),
+            lambda _result: self._state("Main monitor changed")))
+        self.content.pack_start(combo, False, False, 0)
 
     def _display_confirmation(self, change):
         self._state("Monitor trial started. Confirm before the 18-second timeout.")
@@ -6109,9 +6481,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                 def _persist_layout():
                     try:
                         current_saved = display_presets.load()
-                        display_presets.save(
-                            display_presets.from_outputs(wayland_displays.inventory()),
-                            expected=current_saved)
+                        display_power.save_layout(expected=current_saved)
                         return True
                     except (OSError, ValueError, RuntimeError):
                         return False

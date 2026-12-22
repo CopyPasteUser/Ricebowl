@@ -1,6 +1,8 @@
 # RiceBowl 1.0 — honest release gates
 
-RiceBowl 0.10 is an **opt-in preview** of the labwc/Wayland desktop. The old
+**1.0.0 was released on 22 December 2026 by decision of the owner.** The section
+[Owner decision](#owner-decision-for-100-22-december-2026) says what that rests on and
+which boxes below stay open. RiceBowl is an opt-in labwc/Wayland desktop. The old
 XFCE/X11 rices were removed in commit `45cda0d0`; where a gate below still
 names XFCE, it means the desktop that was installed before RiceBowl. This file
 is a release checklist, not proof of physical-device compatibility.
@@ -28,7 +30,7 @@ the sign-off guard and its tests are deliberately unchanged.
   executables, separates nested, full and native-login prerequisites and
   fails when a required program is missing. Availability is not proof of
   successful login or working hardware.
-- [x] Python package and CLI version agree at the current 0.10.0 baseline.
+- [x] Python package and CLI version agree at 1.0.0.
 - [x] A source archive job is defined for `v1.0.0-rc.N` / `v1.0.0` tags.
 - [x] A stable 1.0 tag is blocked by default until real-device acceptance is
   explicitly documented in `.github/release-signoff-1.0.json`.
@@ -105,7 +107,10 @@ the sign-off guard and its tests are deliberately unchanged.
 - [ ] Verify successful ScreenCast Start, PipeWire node/FD, consent UX and
   actual frame delivery on a GPU-backed Wayland session; also Flatpak sandbox,
   permissions, denial and multi-monitor behavior on real hardware.
-- [ ] Installation, upgrade, uninstall and rollback pass from clean systems.
+- [x] Installation, upgrade, rollback and purge of the four 1.0.0 packages pass
+  in a private dpkg root (`scripts/smoke_package_lifecycle.sh`), without
+  touching the user's files. Distribution dependencies are not resolved there.
+- [ ] The same with `apt` on a freshly installed Mint 22 machine.
 - [ ] Native RicePlate/RiceSpice/RicePop feature parity and mockup-to-rice
   authoring gates from `ROADMAP.md` are satisfied.
 - [x] Panel-only v1 recipes can be validated, imported and exported offline
@@ -149,8 +154,9 @@ For Wayland DE changes, apply the [parallel integration contract](docs/de-integr
 - [ ] XWayland, Flatpak portals, clipboard, polkit, screen capture and input.
 - [ ] Taskbar, tray, network, audio, Bluetooth, power, lock, suspend and
   multi-monitor/hotplug behavior with honest unavailable/error states.
-- [ ] Two compositionally distinct rice authoring demonstrations, including
-  offline import, preview, apply and restore.
+- [x] Two compositionally distinct rice authoring demonstrations, including
+  offline import, preview, apply and restore: Heritage Composer and Orbit
+  Composer in `scripts/smoke_sg4_imported_rices_labwc.sh` (headless labwc).
 - [ ] Measured cold start, settled PSS/RSS, idle CPU/wakeups, mixed-DPI and
   long-running memory behavior on actual devices.
 
@@ -178,7 +184,7 @@ forks cannot run the signing job. The native preview package and source commit
 can then be independently checked with:
 
 ```sh
-gh attestation verify ricebowl-riceplate-native_0.1.0~preview2_amd64.deb \
+gh attestation verify ricebowl-riceplate-native_1.0.0_amd64.deb \
   --repo CopyPasteUser/Ricebowl
 ```
 

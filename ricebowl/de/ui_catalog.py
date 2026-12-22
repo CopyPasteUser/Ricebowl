@@ -26,7 +26,7 @@ _SAME = frozenset({
     "Apps", "Magenta", "Gold", "Widgets",
     "Downloads",
     "Bluetooth", "Finder", "Internet", "Terminal", "Status", "OK", "Monospace", "Sans", "Serif",
-    "RiceSpice", "Gtk", "Gdk", "Chrome", "Classic", "Campus-WiFi", "Standardprogramme",
+    "RiceSpice", "Gtk", "Gdk", "Chrome", "Classic", "Campus-WiFi", "Gateway", "Standardprogramme",
     "Input", "Audio", "Display", "Desktop", "Position", "Name", "Orange", "Night Shift", "Mission Control", "Launchpad", "Balance", "Internet & System", "Updates", "E-Mail", "Sound", "Pause", "IBus",
     "Ethernet", "VPN", "WireGuard", "Hardware", "Dock", "System", "Trackpad", "Kernel", "Linux",
     "Launchpad", "Mission Control", "Windows 10",
@@ -959,6 +959,117 @@ GERMAN: dict[str, str] = {
     "Rotated 270°": "Um 270° gedreht",
     "Arrange side by side": "Nebeneinander anordnen",
     "Arrange stacked": "Übereinander anordnen",
+    "Monitors in use": "Verwendete Bildschirme",
+    "One monitor always stays on. A change is undone after 18 seconds unless you confirm it.":
+        "Ein Bildschirm bleibt immer an. Eine Änderung wird nach 18 Sekunden zurückgenommen, wenn Sie sie nicht bestätigen.",
+    "Turn off": "Ausschalten",
+    "Turn on": "Einschalten",
+    "Use only this one": "Nur diesen verwenden",
+    "Main monitor": "Hauptbildschirm",
+    "The taskbar menu, the desktop icons and new notifications appear there while it is connected.":
+        "Startmenü, Schreibtischsymbole und neue Benachrichtigungen erscheinen dort, solange er angeschlossen ist.",
+    "Decide automatically": "Automatisch entscheiden",
+    "{} (not connected)": "{} (nicht angeschlossen)",
+    "Main monitor changed": "Hauptbildschirm geändert",
+    "{} more entries belong to other desktops or are already part of RiceBowl; they do not start here.":
+        "{} weitere Einträge gehören zu anderen Desktops oder sind in RiceBowl schon enthalten; sie starten hier nicht.",
+    "Startup programs unavailable: {}": "Autostart nicht verfügbar: {}",
+    "{} duplicates a RiceBowl session service": "{} ist in RiceBowl schon enthalten",
+    "not an application": "kein Programm",
+    "OnlyShowIn excludes this desktop": "nicht für diesen Desktop gedacht",
+    "NotShowIn excludes this desktop": "für diesen Desktop ausgeschlossen",
+    "no Exec": "kein Befehl angegeben",
+    "unparsable Exec": "Befehl nicht lesbar",
+    "TryExec not found": "Programm nicht installiert",
+    "needs a terminal (Terminal=true)": "braucht ein Terminal",
+    "Programs that start at login": "Programme, die beim Anmelden starten",
+    "Startup": "Autostart",
+    "Startup program saved": "Autostart gespeichert",
+    "Startup program name": "Name des Autostart-Programms",
+    "Startup program command": "Befehl des Autostart-Programms",
+    "Nothing starts automatically when you log in.":
+        "Beim Anmelden startet nichts automatisch.",
+    "Will not start": "Startet nicht",
+    "Pair {}": "{} koppeln",
+    "Yes": "Ja",
+    "Pair": "Koppeln",
+    "Allow": "Zulassen",
+    "PIN or code": "PIN oder Code",
+    "Enter the PIN of the device. It is often on the device or in its manual.":
+        "Geben Sie die PIN des Geräts ein. Sie steht oft auf dem Gerät oder in der Anleitung.",
+    "Enter the number that the device shows.": "Geben Sie die Zahl ein, die das Gerät anzeigt.",
+    "Does the device show the same number?": "Zeigt das Gerät dieselbe Zahl?",
+    "The device wants to pair with this computer. Allow it?":
+        "Das Gerät möchte sich mit diesem Computer koppeln. Zulassen?",
+    "Type this number on the device, then press Enter there.":
+        "Tippen Sie diese Zahl auf dem Gerät ein und drücken Sie dort die Eingabetaste.",
+    "The device did not accept the code; try again":
+        "Das Gerät hat den Code nicht angenommen; versuchen Sie es erneut",
+    "The device refused to pair": "Das Gerät hat die Kopplung abgelehnt",
+    "Pairing was cancelled": "Die Kopplung wurde abgebrochen",
+    "Nobody confirmed the pairing in time; try again":
+        "Die Kopplung wurde nicht rechtzeitig bestätigt; versuchen Sie es erneut",
+    "The device does not answer; put it in pairing mode and try again":
+        "Das Gerät antwortet nicht; schalten Sie es in den Kopplungsmodus und versuchen Sie es erneut",
+    "Another pairing is still running; try again in a moment":
+        "Eine andere Kopplung läuft noch; versuchen Sie es gleich noch einmal",
+    "Bluetooth pairing could not be confirmed; refresh":
+        "Die Bluetooth-Kopplung konnte nicht bestätigt werden; aktualisieren Sie die Seite",
+    "Connect to a hidden network…": "Mit verborgenem Netzwerk verbinden…",
+    "Connect to a hidden network": "Mit verborgenem Netzwerk verbinden",
+    "Hidden network": "Verborgenes Netzwerk",
+    "Network name": "Netzwerkname",
+    "Password (empty for an open network)": "Kennwort (leer bei offenem Netzwerk)",
+    "Address and DNS…": "Adresse und DNS…",
+    "Address and DNS: {}": "Adresse und DNS: {}",
+    "Forget…": "Entfernen…",
+    "Forget {}? The saved password and settings are removed.":
+        "{} entfernen? Das gespeicherte Kennwort und die Einstellungen werden gelöscht.",
+    "You will be disconnected.": "Die Verbindung wird getrennt.",
+    "Ethernet {}: {}": "Kabelnetzwerk {}: {}",
+    "No cable connected": "Kein Kabel angeschlossen",
+    "Not managed here": "Wird hier nicht verwaltet",
+    "Connecting…": "Verbindung wird hergestellt…",
+    "State unknown": "Status unbekannt",
+    "IPv4 address": "IPv4-Adresse",
+    "IPv6 address": "IPv6-Adresse",
+    "IPv6 gateway": "IPv6-Gateway",
+    "IPv6 DNS servers": "IPv6-DNS-Server",
+    "Close": "Schließen",
+    "DNS servers": "DNS-Server",
+    "Hardware address": "Hardwareadresse",
+    "Speed": "Geschwindigkeit",
+    "Address automatic (DHCP)": "Adresse automatisch (DHCP)",
+    "Fixed address": "Feste Adresse",
+    "Address with prefix": "Adresse mit Präfix",
+    "automatic": "automatisch",
+    "Not connected; no address in use.": "Nicht verbunden; keine Adresse in Verwendung.",
+    "This connection uses settings that only the network editor can change.":
+        "Diese Verbindung hat Einstellungen, die nur der Netzwerkeditor ändern kann.",
+    "Enter the exact network name (up to 32 characters)":
+        "Geben Sie den genauen Netzwerknamen ein (höchstens 32 Zeichen)",
+    "The Wi-Fi password must contain 8 to 63 characters":
+        "Das WLAN-Kennwort muss 8 bis 63 Zeichen lang sein",
+    "Turn Wi-Fi on first": "Schalten Sie zuerst das WLAN ein",
+    "Could not join this network; check its name and password":
+        "Verbindung nicht möglich; prüfen Sie Netzwerknamen und Kennwort",
+    "The saved network could not be removed":
+        "Das gespeicherte Netzwerk konnte nicht entfernt werden",
+    "Enter DNS servers as addresses, for example 9.9.9.9":
+        "Geben Sie DNS-Server als Adressen ein, zum Beispiel 9.9.9.9",
+    "Enter up to six different DNS servers": "Geben Sie höchstens sechs verschiedene DNS-Server ein",
+    "Enter the address with its prefix, for example 192.168.1.20/24":
+        "Geben Sie die Adresse mit Präfix ein, zum Beispiel 192.168.1.20/24",
+    "This address cannot be used for a computer":
+        "Diese Adresse kann kein Computer verwenden",
+    "Enter the gateway as an address, for example 192.168.1.1":
+        "Geben Sie das Gateway als Adresse ein, zum Beispiel 192.168.1.1",
+    "The gateway must be another address in the same network":
+        "Das Gateway muss eine andere Adresse im selben Netz sein",
+    "The network did not come up with these settings; the old ones are back":
+        "Mit diesen Einstellungen kam keine Verbindung zustande; die alten gelten wieder",
+    "The new network settings failed and the old ones could not be restored; check this connection":
+        "Die neuen Netzwerkeinstellungen sind fehlgeschlagen und die alten ließen sich nicht wiederherstellen; prüfen Sie diese Verbindung",
     "Unable to load Luna icon {}": "Luna-Symbol {} konnte nicht geladen werden",
     "Desktop wallpaper": "Desktop-Hintergrundbild",
     "Choose a bundled original wallpaper or your own image file. Changes apply immediately to this RiceBowl session and are remembered for future logins.":

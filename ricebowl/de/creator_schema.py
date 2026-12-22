@@ -39,13 +39,12 @@ def _color() -> dict[str, Any]:
 
 
 def _content_addressed(prefix: str, *, luna: bool = False,
-                       luna_font: bool = False) -> dict[str, Any]:
+                       fonts: tuple[str, ...] = ()) -> dict[str, Any]:
     length = len(prefix) + 1 + 64
     choices: list[dict[str, Any]] = [{"const": "builtin"}]
     if luna:
         choices.append({"const": "builtin-luna"})
-    if luna_font:
-        choices.append({"const": "builtin-luna-ui"})
+    choices.extend({"const": name} for name in fonts)
     choices.append({"type": "string", "minLength": length, "maxLength": length,
                     "pattern": f"^{prefix}-[0-9a-f]{{64}}"})
     return {"anyOf": choices}
@@ -206,7 +205,8 @@ def _properties(schema_version: int) -> dict[str, dict[str, Any]]:
         properties["/appearance/font_weight"] = {"enum": ["regular", "bold"]}
         properties["/appearance/item_spacing"] = _integer(0, 16)
     if schema_version >= 11:
-        font = _content_addressed("font", luna_font=schema_version >= 12)
+        font = _content_addressed("font", fonts=tuple(sorted(
+            recipes.builtin_fonts(schema_version) - {"builtin"})))
         icon = _content_addressed("icon", luna=schema_version >= 12)
         properties["/artwork/font"] = font
         # Desktop action IDs and importable artwork slots are separate:

@@ -9,7 +9,7 @@
 One shell on top of [labwc](https://github.com/labwc/labwc). Each *rice* brings its own
 taskbar or dock, Start menu, dialogs, cursors, wallpapers and settings.
 
-**Preview 0.10** · not a finished 1.0
+**Version 1.0**
 
 [Rices](#four-rices) · [Apps](#the-riceware-apps) · [Install](#install) ·
 [Status](#status-and-limits) · [Roadmap](ROADMAP.md)
@@ -46,8 +46,9 @@ headless session. Files, apps, networks and devices in them are examples.
 - **Real system state.** Wi‑Fi, Bluetooth, sound, brightness, night light, battery,
   notifications and removable drives are wired to the actual Linux services. If something is
   unavailable or fails, the control says so.
-- **Settings included.** Displays, sound, network, input, power, users, updates, default apps,
-  wallpapers and widgets, in English and German.
+- **Settings included.** Displays (including external only and the main screen), sound, Wi‑Fi and
+  wired networks with IP and DNS, Bluetooth pairing with a PIN, input, power, users, updates,
+  default apps, startup programs, wallpapers and widgets, in English and German.
 - **Rices are data, not code.** A rice is a validated recipe plus original assets.
   [Rice Creator](docs/creator-authoring-contract.md) previews and checks a recipe before you
   apply it; [this guide](docs/mockup-to-rice.md) leads from a mockup to a working rice.
@@ -81,16 +82,17 @@ your current desktop.
 
 ## Status and limits
 
-**0.10 is a preview.** It is used daily on one laptop and covered by automated tests, but it
-is not signed off across hardware. Still open before 1.0:
+**1.0 is the first stable release.** The owner has used RiceBowl every day for a month on one
+laptop (ThinkPad X1 Yoga, Linux Mint 22) and accepted it for 1.0. Automated tests cover the rest.
+Please read "stable" with these limits in mind:
 
-- Sign-off on real devices: login and crash recovery, suspend, several monitors, screen sharing.
-- Clean install, upgrade, uninstall and rollback on a fresh system.
-- Some settings: turning monitors on and off, forgetting a Wi‑Fi network, hidden networks,
-  IP and DNS details, Bluetooth pairing with a PIN.
+- One laptop is not every laptop. Other graphics cards, touch screens and docks are untested.
+- The newest settings (several monitors, Bluetooth PIN, hidden networks, IP and DNS) were tested
+  against simulated screens and services, not yet with many real devices.
+- Mirroring one screen to another is not possible with labwc alone.
 
-The full lists are in the [roadmap](ROADMAP.md#7-10-hardening) and the
-[1.0 release gates](RELEASE_1_0_GATES.md).
+What was checked, and how, is in the [release gates](RELEASE_1_0_GATES.md); open work is in the
+[roadmap](ROADMAP.md).
 
 Some limits come from the platform. labwc owns window management, so window buttons cannot move
 to the left in Meridian, and apps that draw their own title bars keep them. GTK and Qt apps get

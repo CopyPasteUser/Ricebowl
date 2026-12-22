@@ -57,8 +57,12 @@ class Win10SettingsView:
             return
         self._win10_nav_category.set_text(_(category.title))
         for key, button in self.nav_buttons.items():
-            button.set_no_show_all(key not in category.pages)
-            button.set_visible(key in category.pages)
+            listed = key in category.pages
+            button.set_no_show_all(not listed)
+            if listed:
+                button.show_all()  # its icon and title were skipped while it was hidden
+            else:
+                button.hide()
 
     # ---- home and search -------------------------------------------------
 

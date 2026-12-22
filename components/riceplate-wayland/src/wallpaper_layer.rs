@@ -396,7 +396,9 @@ impl WallpaperApp {
         entry
             .viewport
             .set_destination(entry.width as i32, entry.height as i32);
-        let _ = self.buffer.attach_to(surface);
+        // One immutable picture serves every monitor. `Buffer::attach_to` refuses
+        // a buffer another monitor still shows and left the second one black.
+        surface.attach(Some(self.buffer.wl_buffer()), 0, 0);
         surface.damage_buffer(0, 0, BUFFER_WIDTH as i32, BUFFER_HEIGHT as i32);
         surface.commit();
     }

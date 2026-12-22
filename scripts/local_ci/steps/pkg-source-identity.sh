@@ -5,7 +5,7 @@
 # Environment (set by scripts/local_ci.py): RUNNER_TEMP, GITHUB_SHA, TMPDIR, LCI_* ; cwd = fresh clone.
 set -eu
 directory=dist/riceplate-native-preview
-package="$directory/ricebowl-riceplate-native_0.1.0~preview2_amd64.deb"
+package="$directory/ricebowl-riceplate-native_1.0.0_amd64.deb"
 test -f "$package"
 (cd "$directory" && sha256sum -c SHA256SUMS)
 test "$(dpkg-deb -f "$package" X-RiceBowl-Source-Commit)" = "$GITHUB_SHA"

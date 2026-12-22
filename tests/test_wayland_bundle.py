@@ -45,7 +45,7 @@ class WaylandBundleTests(unittest.TestCase):
             self.assertEqual(run("dpkg-deb", "-f", str(first), "Architecture").stdout.strip(),
                              "all")
             self.assertEqual(run("dpkg-deb", "-f", str(first), "Version").stdout.strip(),
-                             "0.1.0~preview2")
+                             "1.0.0")
             self.assertIn("python3-gi", run("dpkg-deb", "-f", str(first), "Depends").stdout)
             extracted = root / "extracted"
             self.assertEqual(run("dpkg-deb", "-x", str(first), str(extracted)).returncode, 0)
@@ -63,7 +63,7 @@ class WaylandBundleTests(unittest.TestCase):
             self.assertTrue(buildinfo.is_file())
             lines = buildinfo.read_text(encoding="utf-8").splitlines()
             self.assertIn("format=1", lines)
-            self.assertIn("version=0.1.0~preview2", lines)
+            self.assertIn("version=1.0.0", lines)
             self.assertIn("source_date_epoch=1704067200", lines)
             commit = subprocess.check_output(
                 ["git", "-C", str(ROOT), "rev-parse", "HEAD"],
@@ -135,7 +135,7 @@ class WaylandBundleTests(unittest.TestCase):
                 self.assertEqual((session / "usr/share/wayland-sessions/ricebowl.desktop").read_bytes(),
                                  expected_desktop)
                 self.assertEqual(run("dpkg-deb", "-f", str(Path(temporary) / "desktop.deb"),
-                                     "Version").stdout.strip(), "0.1.0~preview3")
+                                     "Version").stdout.strip(), "1.0.0")
                 self.assertNotIn("# uncommitted", run(
                     "dpkg-deb", "-f", str(Path(temporary) / "desktop.deb"),
                     "Description").stdout)
@@ -175,7 +175,7 @@ class WaylandBundleTests(unittest.TestCase):
             native_digest = hashlib.sha256(
                 (fixture / "usr/bin/riceplate-native").read_bytes()).hexdigest()
             (fixture / "DEBIAN/control").write_text(
-                "Package: ricebowl-riceplate-native\nVersion: 0.1.0~preview2\n"
+                "Package: ricebowl-riceplate-native\nVersion: 1.0.0\n"
                 "Architecture: amd64\nMaintainer: RiceBowl QA\n"
                 f"X-RiceBowl-Source-Commit: {source_commit}\n"
                 f"X-RiceBowl-Native-SHA256: {native_digest}\n"
@@ -276,11 +276,11 @@ class WaylandBundleTests(unittest.TestCase):
             desktop_control = desktop_stage / "DEBIAN/control"
             original_control = desktop_control.read_text(encoding="utf-8")
             for required, impostor, diagnostic in (
-                ("ricebowl-wayland-core (= 0.1.0~preview2)",
-                 "notricebowl-wayland-core (= 0.1.0~preview2)",
+                ("ricebowl-wayland-core (= 1.0.0)",
+                 "notricebowl-wayland-core (= 1.0.0)",
                  "pin exactly this core"),
-                ("ricebowl-riceplate-native (>= 0.1.0~preview2)",
-                 "impostor-ricebowl-riceplate-native (>= 0.1.0~preview2)",
+                ("ricebowl-riceplate-native (>= 1.0.0)",
+                 "impostor-ricebowl-riceplate-native (>= 1.0.0)",
                  "exact versioned dependency"),
             ):
                 with self.subTest(impostor=impostor):
@@ -413,13 +413,13 @@ class WaylandBundleTests(unittest.TestCase):
             self.assertEqual(run("dpkg-deb", "-f", str(first), "Package").stdout.strip(),
                              "ricebowl-wayland-desktop")
             self.assertEqual(run("dpkg-deb", "-f", str(first), "Version").stdout.strip(),
-                             "0.1.0~preview3")
+                             "1.0.0")
             dependencies = run("dpkg-deb", "-f", str(first), "Depends").stdout
             for name in ("ricebowl-wayland-core", "ricebowl-wayland-session",
                          "ricebowl-riceplate-native"):
                 self.assertIn(name, dependencies)
-            self.assertIn("ricebowl-wayland-core (= 0.1.0~preview2)", dependencies)
-            self.assertIn("ricebowl-riceplate-native (>= 0.1.0~preview2)", dependencies)
+            self.assertIn("ricebowl-wayland-core (= 1.0.0)", dependencies)
+            self.assertIn("ricebowl-riceplate-native (>= 1.0.0)", dependencies)
             archive = run("dpkg-deb", "--contents", str(first)).stdout
             self.assertNotIn("postinst", archive)
             self.assertNotIn("usr/bin/", archive)

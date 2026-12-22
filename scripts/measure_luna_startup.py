@@ -8,8 +8,8 @@ headless backend and the pixman renderer, then records
 
 * ``labwc_socket_s``   session start -> labwc's Wayland socket exists
 * ``panel_ipc_s``      session start -> RicePlate's private Luna IPC socket exists
-* ``panel_pixels_s``   session start -> a screenshot shows the painted taskbar
-                       (blue strip at the bottom edge; needs grim)
+* ``panel_pixels_s``   session start -> the first screenshot in which the
+                       primary bar already has its settled look (needs grim)
 * idle CPU            CPU time of every process in the session tree over a
                        window that starts ``--settle`` seconds after panel-ready
 * settled PSS         proportional set size (smaps_rollup) of those processes,
@@ -57,7 +57,7 @@ LABEL = ("HEADLESS measurement (wlroots headless backend, pixman software render
          "owner's laptop and must not be quoted as laptop performance.")
 CLK_TCK = os.sysconf("SC_CLK_TCK")
 REQUIRED = ("dbus-run-session", "labwc", "waybar", "foot", "fuzzel", "swaylock")
-READY_TIMEOUT_S = 60.0
+READY_TIMEOUT_S = 25.0
 POLL_S = 0.02
 PIXEL_POLL_S = 0.1
 # Luna taskbar blue; the check is a loose "mostly blue" test on a strip, not an exact colour.
@@ -255,6 +255,40 @@ def taskbar_painted(env: dict[str, str], size: tuple[int, int] | None,
     return blue * 10 >= w * h * 8
 
 
+def bar_strip(env: dict[str, str], size: tuple[int, int] | None, recipe: str) -> bytes | None:
+    """The pixels behind the rice's primary bar right now (top for Meridian and Phantom)."""
+    if size is None:
+        return None
+    width, height = size
+    top = 4 if recipe in ("meridian", "phantom") else height - 12
+    left = 0 if recipe == "phantom" else width // 4  # its bar is see-through in the middle
+    try:
+        done = subprocess.run(["grim", "-g", f"{left},{top} {width // 2}x8", "-t", "ppm", "-"],
+                              capture_output=True, timeout=5, env=env, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode != 0 or not done.stdout.startswith(b"P6"):
+        return None
+    return done.stdout.split(b"\n", 3)[-1]
+
+
+def same_strip(first: bytes, second: bytes) -> bool:
+    """Equal apart from a clock or an indicator: 80 % of the sampled bytes agree."""
+    if len(first) != len(second) or not first:
+        return False
+    pairs = list(zip(first[::7], second[::7]))
+    return sum(abs(a - b) <= 12 for a, b in pairs) * 10 >= len(pairs) * 8
+
+
+def painted_since(strips: list[tuple[float, bytes]]) -> float | None:
+    """When the bar first looked as it still does, once it has been steady for 5 captures."""
+    if len(strips) < 6 or same_strip(strips[0][1], strips[-1][1]):
+        return None
+    if not all(same_strip(strip, strips[-1][1]) for _, strip in strips[-5:]):
+        return None
+    return next(when for when, strip in strips if same_strip(strip, strips[-1][1]))
+
+
 def output_size(env: dict[str, str]) -> tuple[int, int] | None:
     text = run_text(["wlr-randr"], env=env)
     for line in (text or "").splitlines():
@@ -332,6 +366,7 @@ def one_run(index: int, args: argparse.Namespace, release_dir: Path, keep: Path 
         have_grim = bool(shutil.which("grim"))
         size: tuple[int, int] | None = None
         next_pixel = 0.0
+        strips: list[tuple[float, bytes]] = []
         deadline = started + READY_TIMEOUT_S
         while time.monotonic() < deadline and process.poll() is None:
             now = time.monotonic() - started
@@ -343,8 +378,11 @@ def one_run(index: int, args: argparse.Namespace, release_dir: Path, keep: Path 
                     and now >= next_pixel):
                 next_pixel = now + PIXEL_POLL_S
                 size = size or output_size(wl_env)
-                if taskbar_painted(wl_env, size, args.recipe):
-                    record["panel_pixels_s"] = round(time.monotonic() - started, 3)
+                strip = bar_strip(wl_env, size, args.recipe)
+                if strip is not None:
+                    strips.append((time.monotonic() - started, strip))
+                    if (painted := painted_since(strips)) is not None:
+                        record["panel_pixels_s"] = round(painted, 3)
             if "panel_ipc_s" in record and ("panel_pixels_s" in record or not have_grim):
                 break
             time.sleep(POLL_S)
@@ -469,7 +507,7 @@ def main(argv: list[str] | None = None) -> int:
             "session_start": "monotonic clock just before the launcher process is spawned",
             "labwc_socket_s": "wayland-0 socket exists in XDG_RUNTIME_DIR",
             "panel_ipc_s": "RicePlate Luna private IPC socket exists",
-            "panel_pixels_s": "first grim capture of the bottom strip that is mostly taskbar blue "
+            "panel_pixels_s": "first grim capture in which the primary bar already has its settled look "
                               "(polled every 0.1 s, so +/- 0.1 s plus grim's own latency)",
             "process_set": "every process that is a descendant of the launcher process, shares its "
                            "session id, or has this run's private XDG_RUNTIME_DIR in its "

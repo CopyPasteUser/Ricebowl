@@ -691,25 +691,13 @@ def scan_bluetooth(seconds: int = 6) -> dict[str, Any]:
     return bluetooth_snapshot()
 
 
-def pair_bluetooth(address: str) -> dict[str, Any]:
-    """Pair, trust and connect a discovered Bluetooth device via bluetoothctl."""
+def pair_bluetooth(address: str, prompt=None, *, adapter: str | None = None) -> dict[str, Any]:
+    """Pair, trust and connect a discovered device; ``prompt`` shows PIN questions."""
     if type(address) is not str or not _BT_ADDR.fullmatch(address):
         raise SettingsError("Invalid Bluetooth device address")
-    binary = shutil.which("bluetoothctl")
-    if not binary:
-        raise SettingsError("bluetoothctl is not installed")
-    for verb in ("pair", "trust", "connect"):
-        try:
-            proc = subprocess.run((binary, verb, address),
-                                  stdin=subprocess.DEVNULL, capture_output=True,
-                                  text=True, timeout=20, check=False)
-        except (OSError, subprocess.TimeoutExpired) as exc:
-            raise SettingsError(f"Bluetooth {verb} timed out") from exc
-        if proc.returncode != 0 and verb == "pair":
-            detail = (proc.stderr or proc.stdout or "").strip()
-            if authorization.is_authorization_denial(detail):
-                raise SettingsDenied()
-            raise SettingsError("Bluetooth pairing failed; make sure the device is in pairing mode")
+    from . import bluetooth_pairing
+
+    bluetooth_pairing.pair(address, prompt, adapter=adapter)
     return bluetooth_snapshot()
 
 

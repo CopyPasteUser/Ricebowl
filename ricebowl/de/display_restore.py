@@ -22,7 +22,7 @@ if not __package__:  # Independent worker launched from an installed checkout.
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from ricebowl import display_guard as guard
-from ricebowl.de import display_presets, wayland_displays
+from ricebowl.de import display_power, display_presets, wayland_displays
 
 
 def _by_name(entries: list[dict]) -> dict[str, dict]:
@@ -76,13 +76,18 @@ def apply_at_login(environ=None) -> LoginResult:
         return LoginResult("unavailable", f"saved monitor layout unreadable: {exc}")
     if not saved:
         return LoginResult("none")
+    switched_off: tuple[str, ...] = ()
+    try:
+        switched_off = display_power.apply_off_at_login(saved, environ)
+    except (OSError, RuntimeError, ValueError):
+        pass  # every monitor stays on; the layout check below decides the rest
     try:
         outputs = wayland_displays.inventory(environ)
     except (OSError, RuntimeError, ValueError) as exc:
         return LoginResult("unavailable", str(exc))
     baseline = display_presets.from_outputs(outputs)
     if _by_name(saved) == _by_name(baseline):
-        return LoginResult("already")
+        return LoginResult("applied" if switched_off else "already")
     try:
         plan(saved, outputs)
     except ValueError as exc:

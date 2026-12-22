@@ -13,17 +13,17 @@ export LC_ALL=C
 cargo build --release --locked --manifest-path components/riceplate-wayland/Cargo.toml
 target="$PWD/dist/sg6"
 mkdir -p "$target"
-bash scripts/build_wayland_core_deb.sh "$target/ricebowl-wayland-core_0.1.0~preview2_all.deb"
-sh scripts/build_wayland_session_deb.sh "$target/ricebowl-wayland-session_0.1.0~preview3_all.deb"
+bash scripts/build_wayland_core_deb.sh "$target/ricebowl-wayland-core_1.0.0_all.deb"
+sh scripts/build_wayland_session_deb.sh "$target/ricebowl-wayland-session_1.0.0_all.deb"
 sh scripts/build_riceplate_native_deb.sh \
   "$PWD/components/riceplate-wayland/target/release/riceplate-native" \
-  "$target/ricebowl-riceplate-native_0.1.0~preview2_amd64.deb"
-sh scripts/build_wayland_desktop_deb.sh "$target/ricebowl-wayland-desktop_0.1.0~preview3_amd64.deb"
+  "$target/ricebowl-riceplate-native_1.0.0_amd64.deb"
+sh scripts/build_wayland_desktop_deb.sh "$target/ricebowl-wayland-desktop_1.0.0_amd64.deb"
 bash scripts/verify_wayland_package_set.sh \
-  "$target/ricebowl-wayland-core_0.1.0~preview2_all.deb" \
-  "$target/ricebowl-wayland-session_0.1.0~preview3_all.deb" \
-  "$target/ricebowl-riceplate-native_0.1.0~preview2_amd64.deb" \
-  "$target/ricebowl-wayland-desktop_0.1.0~preview3_amd64.deb"
+  "$target/ricebowl-wayland-core_1.0.0_all.deb" \
+  "$target/ricebowl-wayland-session_1.0.0_all.deb" \
+  "$target/ricebowl-riceplate-native_1.0.0_amd64.deb" \
+  "$target/ricebowl-wayland-desktop_1.0.0_amd64.deb"
 /usr/bin/python3 scripts/verify_sg6_cross_runner.py record \
   --directory "$target" --source-sha "$GITHUB_SHA" \
   --worker "$WORKER" --output "$target/receipt.json"

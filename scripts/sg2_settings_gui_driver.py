@@ -163,6 +163,8 @@ def app(page: str, luna: bool, state: str) -> None:
         mock.patch.object(settings.wayland_displays, "_in_session", return_value=True),
         mock.patch.object(settings.wayland_displays, "inventory", return_value=(
             Output("HDMI-A-1", "1920x1080@60.000Hz", ("1920x1080@60.000Hz",), 1.0),)),
+        mock.patch.object(settings.display_power, "connectors", return_value=()),
+        mock.patch.object(settings.network_details, "wired_devices", return_value=()),
         mock.patch.object(settings.display_presets, "load", fake.preset_load),
         mock.patch.object(settings.display_presets, "save", fake.preset_save),
         mock.patch.object(settings.display_presets, "auto_trial_enabled", return_value=False),

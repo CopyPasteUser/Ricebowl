@@ -61,6 +61,8 @@ pub enum Request {
     Finder,
     SuperTap,
     SuperCancel,
+    /// The owner chose another main monitor in the settings.
+    ReloadOutputs,
 }
 
 impl Request {
@@ -101,6 +103,7 @@ impl Request {
             "finder" => Some(Self::Finder),
             "super-tap" => Some(Self::SuperTap),
             "super-cancel" => Some(Self::SuperCancel),
+            "reload-outputs" => Some(Self::ReloadOutputs),
             _ => None,
         }
     }
@@ -141,6 +144,7 @@ impl Request {
             Self::Finder => b"finder",
             Self::SuperTap => b"super-tap",
             Self::SuperCancel => b"super-cancel",
+            Self::ReloadOutputs => b"reload-outputs",
         }
     }
     pub fn decode(raw: &[u8]) -> Option<Self> {

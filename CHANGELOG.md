@@ -1,5 +1,36 @@
 # RiceBowl changelog
 
+## 1.0.0 — first stable release (22 December 2026)
+
+Released by decision of the owner after a month of daily use on one laptop.
+What was and was not checked is listed in [RELEASE_1_0_GATES.md](RELEASE_1_0_GATES.md).
+
+New settings, in all four rices:
+
+- **Displays:** turn a monitor on or off, use only the external one, choose the
+  main screen. A change is undone by itself if you do not confirm it.
+- **Network:** forget a saved Wi-Fi network, join a hidden one, see and change
+  IP address and DNS, state of the wired connection.
+- **Bluetooth:** pair devices that ask for a PIN or a confirmation.
+- **Startup programs** can now be switched on and off in Luna and Phantom too.
+
+Fixed:
+
+- **Login:** the installed session skipped startup programs, the low-battery
+  warning, removable-drive messages, the power-key handling and the password
+  prompt for administrator tasks. One switch for the password prompt had turned
+  off all of them, and without that switch the login failed.
+- **Several monitors:** no more black wallpaper or doubled panels after a screen
+  is connected or removed.
+- **Win10 settings:** page names in the sidebar no longer vanish.
+- **Making rices:** rices with the bundled Meridian font can be exported, own
+  rices get title bars in their own colours, and labels on desktop icons stay
+  readable with dark text colours.
+- X11 docks and compositors in the autostart folder are no longer started on top
+  of the rice.
+
+All packages now carry the version 1.0.0.
+
 ## 0.10.0 — four rices on Wayland, preview (22 December 2026)
 
 A preview, not 1.0: `.github/release-signoff-1.0.json` is still `pending`.

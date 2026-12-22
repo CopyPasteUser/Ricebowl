@@ -11,10 +11,10 @@ docker run --rm --pull=missing \
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -qq
     apt-get install -y --no-install-recommends \
-      /packages/ricebowl-wayland-core_0.1.0~preview2_all.deb \
-      /packages/ricebowl-wayland-session_0.1.0~preview3_all.deb \
-      /packages/ricebowl-riceplate-native_0.1.0~preview2_amd64.deb \
-      /packages/ricebowl-wayland-desktop_0.1.0~preview3_amd64.deb
+      /packages/ricebowl-wayland-core_1.0.0_all.deb \
+      /packages/ricebowl-wayland-session_1.0.0_all.deb \
+      /packages/ricebowl-riceplate-native_1.0.0_amd64.deb \
+      /packages/ricebowl-wayland-desktop_1.0.0_amd64.deb
     dpkg-query -W ricebowl-wayland-desktop | grep -q "^ricebowl-wayland-desktop[[:space:]]"
     /usr/bin/ricebowl-wayland-app de --help >/dev/null
     test -x /usr/lib/ricebowl-wayland/bin/ricebowl
@@ -26,10 +26,10 @@ docker run --rm --pull=missing \
     mkdir -p /root/.config/ricebowl
     printf "%s\n" user-state > /root/.config/ricebowl/upgrade-preservation-marker
     apt-get install -y --no-install-recommends --reinstall \
-      /packages/ricebowl-wayland-core_0.1.0~preview2_all.deb \
-      /packages/ricebowl-wayland-session_0.1.0~preview3_all.deb \
-      /packages/ricebowl-riceplate-native_0.1.0~preview2_amd64.deb \
-      /packages/ricebowl-wayland-desktop_0.1.0~preview3_amd64.deb
+      /packages/ricebowl-wayland-core_1.0.0_all.deb \
+      /packages/ricebowl-wayland-session_1.0.0_all.deb \
+      /packages/ricebowl-riceplate-native_1.0.0_amd64.deb \
+      /packages/ricebowl-wayland-desktop_1.0.0_amd64.deb
     test "$(cat /root/.config/ricebowl/upgrade-preservation-marker)" = user-state
     /usr/bin/ricebowl-wayland-app de --help >/dev/null
     apt-get purge -y ricebowl-wayland-desktop ricebowl-wayland-core \

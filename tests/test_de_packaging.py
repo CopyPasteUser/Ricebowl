@@ -98,7 +98,7 @@ class SessionPackageTests(unittest.TestCase):
                 self.assertIn(name, contents)
             self.assertEqual(subprocess.check_output(
                 ["dpkg-deb", "--field", str(package), "Version"],
-                text=True, timeout=10).strip(), "0.1.0~preview3")
+                text=True, timeout=10).strip(), "1.0.0")
             result = subprocess.run(["sh", str(script), str(package)], text=True,
                                     capture_output=True, timeout=30, check=False)
             self.assertNotEqual(result.returncode, 0)
@@ -187,7 +187,7 @@ class SessionPackageTests(unittest.TestCase):
         self.assertIn("X-RiceBowl-Native-SHA256", attest)
         self.assertIn("cmp \"$directory/riceplate-native\"", attest)
         self.assertIn("uses: actions/attest@v4", attest)
-        self.assertIn("ricebowl-riceplate-native_0.1.0~preview2_amd64.deb", attest)
+        self.assertIn("ricebowl-riceplate-native_1.0.0_amd64.deb", attest)
 
 
 if __name__ == "__main__":

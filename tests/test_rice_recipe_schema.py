@@ -46,6 +46,11 @@ def test_schema_is_well_formed_json():
     assert SCHEMA["properties"]["schema_version"] == {"type": "integer", "minimum": 1, "maximum": 14}
 
 
+def test_catalog_lists_every_shell_profile():
+    catalog = json.loads((ROOT / "docs/component-catalog.json").read_text(encoding="utf-8"))
+    assert set(catalog["shell_profiles"]) == recipes.SHELL_PROFILES
+
+
 def test_enums_match_recipes_constants():
     assert set(DEFS["bundledWallpaper"]["enum"]) == recipes.WALLPAPERS
     widget = DEFS["desktopWidget"]["oneOf"]

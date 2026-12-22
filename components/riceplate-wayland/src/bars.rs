@@ -12,9 +12,7 @@ use smithay_client_toolkit::{
         protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1::ZwlrLayerSurfaceV1,
     },
     shell::{
-        wlr_layer::{
-            Anchor, KeyboardInteractivity, Layer, LayerShell, LayerSurface, LayerSurfaceData,
-        },
+        wlr_layer::{Anchor, KeyboardInteractivity, Layer, LayerSurface, LayerSurfaceData},
         WaylandSurface,
     },
     shm::slot::SlotPool,
@@ -22,6 +20,7 @@ use smithay_client_toolkit::{
 
 use crate::{
     frame_scheduler::FrameGate,
+    output_home::HomeShell,
     panel_layers::PanelMirror,
     recipe::{BarEdge, BarOutputPolicy, BarSpec},
 };
@@ -117,7 +116,7 @@ pub struct ExtraBar {
 
 impl ExtraBar {
     pub fn create<D>(
-        layer_shell: &LayerShell,
+        layer_shell: &HomeShell,
         compositor: &CompositorState,
         qh: &QueueHandle<D>,
         bar_index: usize,
@@ -163,7 +162,7 @@ impl ExtraBar {
 
     pub fn create_mirror<D>(
         &self,
-        layer_shell: &LayerShell,
+        layer_shell: &HomeShell,
         compositor: &CompositorState,
         qh: &QueueHandle<D>,
         output: wl_output::WlOutput,

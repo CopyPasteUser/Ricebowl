@@ -660,8 +660,11 @@ def plan_and_handover(
     one_shots: list[dict[str, Any]] = []
     b_watch = None
     u_watch = None
-    if not nested and env.get("RICEBOWL_DISABLE_POLKIT_AGENT") != "1":
-        agents = session_services.polkit_agents(which)
+    if not nested:
+        # The switch is about the password prompt only: everything below it
+        # (warnings, power key, drives, autostart) belongs to every login.
+        agents = ([] if env.get("RICEBOWL_DISABLE_POLKIT_AGENT") == "1"
+                  else session_services.polkit_agents(which))
         if agents:
             opt_specs.append({
                 "name": "polkit authentication agent",
@@ -675,6 +678,7 @@ def plan_and_handover(
         svcs, notices = session_services.plan(which, native_luna=(env.get("RICEBOWL_DE_LEGACY_APPLETS") != "1"))
         for lbl, argv in svcs:
             opt_specs.append({"name": lbl, "argv": argv, "fallbacks": []})
+        policy, _problem = energy_policy.load()  # reported by the idle guard above
         inhibit_argv, prob = energy_policy.inhibitor_argv(policy, systemd_inhibit=which("systemd-inhibit"))
         if inhibit_argv:
             one_shots.append({"argv": inhibit_argv, "env": {}})

@@ -92,6 +92,7 @@ mod night_light;
 mod night_shift;
 mod osd;
 mod output_handoff;
+mod output_home;
 mod output_watch;
 mod overlay_renderer;
 mod panel_chrome;
@@ -669,7 +670,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     // Explicit test entrypoint for CI and packagers; no Wayland connection.
     if matches!(arguments.as_slice(), [arg] if arg == "--version") {
-        println!("riceplate-native 0.1.0 (experimental)");
+        println!("riceplate-native {}", env!("CARGO_PKG_VERSION"));
         return Ok(());
     }
     if matches!(arguments.as_slice(), [arg] if arg == "--clear-luna-recents") {
@@ -1084,7 +1085,15 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut event_loop: EventLoop<RicePlate> = EventLoop::try_new()?;
     WaylandSource::new(conn.clone(), event_queue).insert(event_loop.handle())?;
     let compositor = CompositorState::bind(&globals, &qh)?;
-    let layer_shell = LayerShell::bind(&globals, &qh)?;
+    let preferred_output = output_home::preferred();
+    let home_index = preferred_output
+        .as_deref()
+        .and_then(|name| output_home::find(&conn, &globals, name));
+    let outputs = OutputState::new(&globals, &qh);
+    let layer_shell = output_home::HomeShell::new(
+        LayerShell::bind(&globals, &qh)?,
+        home_index.and_then(|index| outputs.outputs().nth(index)),
+    );
     let shm = Shm::bind(&globals, &qh)?;
     let toplevel_manager: Option<ZwlrForeignToplevelManagerV1> = globals.bind(&qh, 1..=3, ()).ok();
     let text_input_manager: Option<ZwpTextInputManagerV3> = globals.bind(&qh, 1..=2, ()).ok();
@@ -1486,7 +1495,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         compositor,
         layer_shell,
         registry: RegistryState::new(&globals),
-        outputs: OutputState::new(&globals, &qh),
+        outputs,
         seats: SeatState::new(&globals, &qh),
         text_input_manager,
         native_ime: None,
@@ -1655,6 +1664,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         menu_focus_dismissed_at: None,
         search_focus_dismissed_at: None,
         seat_assignments: seat_routing::SeatAssignments::default(),
+        output_restart: output_home::Restart::new(Instant::now()),
+        inherited_children: output_home::inherited_children(),
         primary_output: None,
         primary_output_seen: false,
         primary_output_handoff: output_handoff::PrimaryOutputHandoff::default(),
@@ -2338,6 +2349,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             }
         });
     }
+    let mut restart_in_place = false;
     while !app.closed {
         // Calloop sleeps on Wayland's fd and wakes at the next minute,
         // so the clock updates without any resident 1 Hz poll/frame loop.
@@ -2365,6 +2377,8 @@ fn main() -> Result<(), Box<dyn Error>> {
                 .map(|at| at.saturating_duration_since(Instant::now())),
             app.menu_focus_deadline
                 .map(|at| at.saturating_duration_since(Instant::now())),
+            app.output_restart
+                .timeout(Instant::now(), app.outputs.outputs().next().is_some()),
             app.primary_output_handoff
                 .deadline()
                 .map(|at| at.saturating_duration_since(Instant::now())),
@@ -2542,6 +2556,15 @@ fn main() -> Result<(), Box<dyn Error>> {
         if app.primary_output_handoff.take_due(Instant::now()) && app.primary_output.is_none() {
             app.sync_mirrors(&qh);
         }
+        if app
+            .output_restart
+            .is_due(Instant::now(), app.outputs.outputs().next().is_some())
+            && app.ready_fd.is_none()
+        {
+            restart_in_place = true;
+            break;
+        }
+        output_home::reap(&mut app.inherited_children);
         app.reap_file_launches_if_due();
         app.reap_app_launches(&qh);
         app.reap_helper_launches();
@@ -2708,6 +2731,16 @@ fn main() -> Result<(), Box<dyn Error>> {
     // Drop all reactor registrations before the owned inotify descriptor.
     drop(event_loop);
     app.file_watcher = None;
+    if restart_in_place {
+        eprintln!("RicePlate: monitors changed; starting the shell again in place");
+        let restart = std::mem::replace(
+            &mut app.output_restart,
+            output_home::Restart::new(Instant::now()),
+        );
+        // Ends helpers and releases the command socket like a normal exit.
+        drop(app);
+        return Err(restart.exec().into());
+    }
     Ok(())
 }
 
@@ -3412,7 +3445,7 @@ impl MenuLayer {
 
 struct RicePlate {
     compositor: CompositorState,
-    layer_shell: LayerShell,
+    layer_shell: output_home::HomeShell,
     registry: RegistryState,
     outputs: OutputState,
     seats: SeatState,
@@ -3609,6 +3642,8 @@ struct RicePlate {
     /// The same for the Win10 search flyout.
     search_focus_dismissed_at: Option<Instant>,
     seat_assignments: seat_routing::SeatAssignments<wl_seat::WlSeat>,
+    output_restart: output_home::Restart,
+    inherited_children: Vec<libc::pid_t>,
     primary_output: Option<wl_output::WlOutput>,
     primary_output_seen: bool,
     primary_output_handoff: output_handoff::PrimaryOutputHandoff,
@@ -3730,7 +3765,7 @@ struct RicePlate {
 }
 
 fn new_file_layer(
-    shell: &LayerShell,
+    shell: &output_home::HomeShell,
     compositor: &CompositorState,
     qh: &QueueHandle<RicePlate>,
     entry: desktop_layout::inventory::Entry,
@@ -11362,6 +11397,10 @@ impl RicePlate {
         request: luna_desktop_ipc::Request,
         qh: &QueueHandle<Self>,
     ) {
+        if request == luna_desktop_ipc::Request::ReloadOutputs {
+            self.output_restart.request(Instant::now());
+            return;
+        }
         if request == luna_desktop_ipc::Request::Refresh {
             // Also sent by `ricebowl de desktop-icon` after the owner picked a picture.
             self.desktop_icon_overrides = desktop_icons::load();
@@ -11582,7 +11621,8 @@ impl RicePlate {
             | Request::Finder
             | Request::NotifCenter
             | Request::SuperTap
-            | Request::SuperCancel => {}
+            | Request::SuperCancel
+            | Request::ReloadOutputs => {}
             Request::Arrange => {
                 self.arrange_desktop_icons(desktop_context::ArrangeBy::Name, qh);
             }
@@ -26171,7 +26211,7 @@ fn trace_desktop(message: std::fmt::Arguments<'_>) {
 }
 
 fn new_desktop_canvas(
-    layer_shell: &LayerShell,
+    layer_shell: &output_home::HomeShell,
     compositor: &CompositorState,
     viewporter: Option<&WpViewporter>,
     qh: &QueueHandle<RicePlate>,
@@ -26775,7 +26815,12 @@ fn paint_icon(
             style,
         );
     }
-    let label_color = if style.has(Feature::MeridianDesktop) || style.has(Feature::PhantomDesktop) {
+    // The plate is dark in every rice, so a rice with a light panel and dark text
+    // must not draw its panel text colour here.
+    let label_color = if style.has(Feature::MeridianDesktop)
+        || style.has(Feature::PhantomDesktop)
+        || desktop_art::is_dark(foreground)
+    {
         0xffff_ffff
     } else {
         foreground
@@ -27069,62 +27114,33 @@ fn paint_file_icon(
         phantom_chrome::paint_icon_label(canvas, (w, h), &entry.label, selected, style);
         return;
     }
-    let (fill, title) = match entry.kind {
-        desktop_layout::inventory::Kind::Directory => (0xffe3_b751, ui_language::t("Folder")),
-        desktop_layout::inventory::Kind::File => (0xffec_eee8, ui_language::t("File")),
-        desktop_layout::inventory::Kind::DesktopFile => (0xffb8_c8d8, ui_language::t("App?")),
-        desktop_layout::inventory::Kind::Symlink => (0xff8a_98a9, ui_language::t("Link")),
-    };
-    if style.has(Feature::MeridianDesktop) {
-        // Big Sur flavoured, caption-free artwork (original shapes).
-        if entry.kind == desktop_layout::inventory::Kind::DesktopFile
-            && paint_launcher_icon(canvas, w, entry)
-        {
-            // Real installed app icon painted.
-        } else if entry.kind == desktop_layout::inventory::Kind::DesktopFile {
-            fill_rounded_rect(canvas, w, h, 28, 8, 48, 44, 10, 0xff2b_7bd8);
-            fill_rounded_rect(canvas, w, h, 34, 14, 36, 32, 6, 0xffe8_f4ff);
-        } else if entry.kind == desktop_layout::inventory::Kind::Directory {
-            fill_rounded_rect(canvas, w, h, 28, 9, 30, 14, 4, 0xffd9_a43a);
-            fill_rounded_rect(canvas, w, h, 26, 16, 52, 35, 6, 0xffe9_b23f);
-            fill_rounded_rect(canvas, w, h, 26, 19, 52, 32, 6, 0xfff5_c95c);
-            fill_rect(canvas, w, h, 30, 22, 44, 2, 0xfffa_dd8a);
-        } else {
-            fill_rounded_rect(canvas, w, h, 33, 5, 38, 47, 4, 0xffc4_ccd6);
-            fill_rounded_rect(canvas, w, h, 34, 6, 36, 45, 3, 0xfffa_fbfc);
-            fill_rect(canvas, w, h, 58, 6, 12, 12, 0xffd5_dae0);
-            fill_rect(canvas, w, h, 58, 6, 1, 12, 0xffc4_ccd6);
-            fill_rect(canvas, w, h, 58, 17, 12, 1, 0xffc4_ccd6);
-            for (dy, len) in [(24_u32, 26_u32), (30, 26), (36, 26), (42, 16)] {
-                fill_rect(canvas, w, h, 39, dy, len, 2, 0xffb8_c0cc);
-            }
-            if entry.kind == desktop_layout::inventory::Kind::Symlink {
-                fill_rounded_rect(canvas, w, h, 26, 36, 18, 16, 4, 0xff2b_6ef2);
-                fill_rect(canvas, w, h, 31, 43, 8, 2, 0xffff_ffff);
-                fill_rect(canvas, w, h, 36, 40, 2, 8, 0xffff_ffff);
-            }
-        }
+    // Caption-free artwork (original shapes): the label plate below names the entry.
+    if entry.kind == desktop_layout::inventory::Kind::DesktopFile
+        && paint_launcher_icon(canvas, w, entry)
+    {
+        // Real installed app icon painted.
+    } else if entry.kind == desktop_layout::inventory::Kind::DesktopFile {
+        fill_rounded_rect(canvas, w, h, 28, 8, 48, 44, 10, 0xff2b_7bd8);
+        fill_rounded_rect(canvas, w, h, 34, 14, 36, 32, 6, 0xffe8_f4ff);
+    } else if entry.kind == desktop_layout::inventory::Kind::Directory {
+        fill_rounded_rect(canvas, w, h, 28, 9, 30, 14, 4, 0xffd9_a43a);
+        fill_rounded_rect(canvas, w, h, 26, 16, 52, 35, 6, 0xffe9_b23f);
+        fill_rounded_rect(canvas, w, h, 26, 19, 52, 32, 6, 0xfff5_c95c);
+        fill_rect(canvas, w, h, 30, 22, 44, 2, 0xfffa_dd8a);
     } else {
-        fill_rounded_rect(canvas, w, h, 27, 8, 50, 43, 3, 0xff4b_5b70);
-        if entry.kind == desktop_layout::inventory::Kind::Directory {
-            fill_rect(canvas, w, h, 30, 6, 26, 9, 0xffff_da73);
+        fill_rounded_rect(canvas, w, h, 33, 5, 38, 47, 4, 0xffc4_ccd6);
+        fill_rounded_rect(canvas, w, h, 34, 6, 36, 45, 3, 0xfffa_fbfc);
+        fill_rect(canvas, w, h, 58, 6, 12, 12, 0xffd5_dae0);
+        fill_rect(canvas, w, h, 58, 6, 1, 12, 0xffc4_ccd6);
+        fill_rect(canvas, w, h, 58, 17, 12, 1, 0xffc4_ccd6);
+        for (dy, len) in [(24_u32, 26_u32), (30, 26), (36, 26), (42, 16)] {
+            fill_rect(canvas, w, h, 39, dy, len, 2, 0xffb8_c0cc);
         }
-        fill_rounded_rect(canvas, w, h, 30, 12, 44, 35, 3, fill);
-        if entry.kind != desktop_layout::inventory::Kind::Directory {
-            for dy in [21, 27, 33] {
-                fill_rect(canvas, w, h, 37, dy, 27, 2, 0xff8a_98a9);
-            }
+        if entry.kind == desktop_layout::inventory::Kind::Symlink {
+            fill_rounded_rect(canvas, w, h, 26, 36, 18, 16, 4, 0xff2b_6ef2);
+            fill_rect(canvas, w, h, 31, 43, 8, 2, 0xffff_ffff);
+            fill_rect(canvas, w, h, 36, 40, 2, 8, 0xffff_ffff);
         }
-        draw_rice_text(
-            canvas,
-            w,
-            h,
-            52_u32.saturating_sub(rice_text_width(title, style) / 2),
-            47,
-            title,
-            style.foreground,
-            style,
-        );
     }
     if selected {
         fill_rounded_rect(canvas, w, h, 1, 59, 102, 26, 4, 0xff22_5ec3);
@@ -27423,7 +27439,10 @@ impl LayerShellHandler for RicePlate {
             self.tooltip = None;
             self.tooltip_target = None;
         } else if layer.wl_surface() == self.layer.wl_surface() {
-            self.closed = true;
+            // An unplugged monitor takes the main panel with it.
+            if !self.output_restart.request(Instant::now()) {
+                self.closed = true;
+            }
         } else if let Some(index) = self
             .mirrors
             .iter()
@@ -28545,7 +28564,15 @@ impl OutputHandler for RicePlate {
     fn output_state(&mut self) -> &mut OutputState {
         &mut self.outputs
     }
-    fn new_output(&mut self, _: &Connection, qh: &QueueHandle<Self>, _: wl_output::WlOutput) {
+    fn new_output(&mut self, _: &Connection, qh: &QueueHandle<Self>, output: wl_output::WlOutput) {
+        let now = Instant::now();
+        if self.layer_shell.home.is_none() && self.output_restart.past_start(now) {
+            // The chosen main monitor was just connected.
+            let name = self.outputs.info(&output).and_then(|info| info.name);
+            if name.is_some() && name == output_home::preferred() {
+                self.output_restart.request(now);
+            }
+        }
         self.reflow_icons();
         self.sync_mirrors(qh);
     }
@@ -28620,8 +28647,22 @@ impl OutputHandler for RicePlate {
         if close_calendar {
             self.set_calendar_visible(false, qh);
         }
-        if self.primary_output.as_ref() == Some(&output) {
+        if self.outputs.outputs().all(|other| other == output) {
+            let name = self.outputs.info(&output).and_then(|info| info.name);
+            output_home::rescue_after_unplug(name);
+        }
+        if self.layer_shell.home.as_ref() == Some(&output) {
+            self.layer_shell.home = None;
+        }
+        // The panel usually leaves the monitor just before it disappears.
+        if self.primary_output_seen
+            && self
+                .primary_output
+                .as_ref()
+                .is_none_or(|main| main == &output)
+        {
             self.primary_output = None;
+            self.output_restart.request(Instant::now());
         }
         for icon in &mut self.icon_layers {
             if icon.output.as_ref() == Some(&output) {

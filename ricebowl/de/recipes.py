@@ -261,15 +261,21 @@ class Artwork:
     icons: tuple[str, str, str]
 
 
+def builtin_fonts(schema_version: int) -> frozenset[str]:
+    """Interface fonts that ship with RiceBowl; every other font is an asset."""
+    if schema_version >= 14:
+        return frozenset(("builtin", "builtin-luna-ui", "builtin-meridian-ui"))
+    if schema_version >= 12:
+        return frozenset(("builtin", "builtin-luna-ui"))
+    return frozenset(("builtin",))
+
+
 def _parse_artwork(raw: Any, *, schema_version: int = 11) -> Artwork:
     from .style_assets import FONT_ID, ICON_ID, ICON_ACTIONS
     data = _strict_keys(raw, {"font", "icons"}, "Artwork")
     names = _strict_keys(data["icons"], set(ICON_ACTIONS), "Desktop icon art")
     font = data["font"]
-    built_in_fonts = ({"builtin", "builtin-luna-ui", "builtin-meridian-ui"}
-                      if schema_version >= 14 else
-                      {"builtin", "builtin-luna-ui"} if schema_version >= 12 else {"builtin"})
-    if type(font) is not str or not (font in built_in_fonts or FONT_ID.fullmatch(font)):
+    if type(font) is not str or not (font in builtin_fonts(schema_version) or FONT_ID.fullmatch(font)):
         raise RecipeError("Font must name a builtin or content-addressed TrueType asset")
     icons = tuple(names[key] for key in ICON_ACTIONS)
     builtins = {"builtin", "builtin-luna"} if schema_version >= 12 else {"builtin"}
@@ -881,10 +887,11 @@ def _parse_desktop_icons(value: Any) -> tuple[DesktopIcon, ...]:
     for raw in value:
         icon = _strict_keys(raw, {"label", "action", "x", "y"}, "Desktop icon")
         if (not _safe_label(icon["label"], 12)
-                or type(icon["action"]) is not str or icon["action"] not in ICON_ACTIONS
-                or type(icon["x"]) is not int or not 0 <= icon["x"] <= 4096
+                or type(icon["action"]) is not str or icon["action"] not in ICON_ACTIONS):
+            raise RecipeError("Unsupported desktop icon action or label")
+        if (type(icon["x"]) is not int or not 0 <= icon["x"] <= 4096
                 or type(icon["y"]) is not int or not 72 <= icon["y"] <= 4096):
-            raise RecipeError("Unsupported desktop icon action, label or position")
+            raise RecipeError("Desktop icon position must be x 0-4096 and y 72-4096")
         item = DesktopIcon(icon["label"], icon["action"], icon["x"], icon["y"])
         if any(abs(other.x - item.x) < ICON_WIDTH
                and abs(other.y - item.y) < ICON_HEIGHT for other in result):

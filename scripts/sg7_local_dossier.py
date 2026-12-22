@@ -41,10 +41,10 @@ RECEIPT_LIMIT = 4 << 20
 COMPARISON_LIMIT = 64 << 10
 SIGNOFF_LIMIT = 64 << 10
 SG6_PACKAGES = (
-    "ricebowl-wayland-core_0.1.0~preview2_all.deb",
-    "ricebowl-wayland-session_0.1.0~preview3_all.deb",
-    "ricebowl-riceplate-native_0.1.0~preview2_amd64.deb",
-    "ricebowl-wayland-desktop_0.1.0~preview3_amd64.deb",
+    "ricebowl-wayland-core_1.0.0_all.deb",
+    "ricebowl-wayland-session_1.0.0_all.deb",
+    "ricebowl-riceplate-native_1.0.0_amd64.deb",
+    "ricebowl-wayland-desktop_1.0.0_amd64.deb",
 )
 
 # SG7 acceptance area -> local CI steps that replace the hosted job step(s).

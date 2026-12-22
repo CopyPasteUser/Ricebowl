@@ -471,7 +471,7 @@ jobs:
           set -eu
           sh -n scripts/build_riceplate_native_deb.sh
           binary="$PWD/components/riceplate-wayland/target/release/riceplate-native"
-          output="$PWD/dist/riceplate-native-preview/ricebowl-riceplate-native_0.1.0~preview2_amd64.deb"
+          output="$PWD/dist/riceplate-native-preview/ricebowl-riceplate-native_1.0.0_amd64.deb"
           sh scripts/build_riceplate_native_deb.sh "$binary" "$output"
           second="$RUNNER_TEMP/riceplate-reproducibility.deb"
           sh scripts/build_riceplate_native_deb.sh "$binary" "$second"
@@ -490,15 +490,15 @@ jobs:
         run: |
           set -eu
           artifact="$PWD/dist/riceplate-native-preview"
-          session="$artifact/ricebowl-wayland-session_0.1.0~preview3_all.deb"
+          session="$artifact/ricebowl-wayland-session_1.0.0_all.deb"
           sh scripts/build_wayland_session_deb.sh "$session"
           sh scripts/build_wayland_session_deb.sh "$RUNNER_TEMP/ricebowl-session-rebuilt.deb"
           cmp "$session" "$RUNNER_TEMP/ricebowl-session-rebuilt.deb"
-          test "$(dpkg-deb --field "$session" Version)" = '0.1.0~preview3'
+          test "$(dpkg-deb --field "$session" Version)" = '1.0.0'
           private_root="$RUNNER_TEMP/ricebowl-wayland-login-pair"
           mkdir -p "$private_root"
           dpkg-deb --extract "$session" "$private_root"
-          dpkg-deb --extract "$artifact/ricebowl-riceplate-native_0.1.0~preview2_amd64.deb" "$private_root"
+          dpkg-deb --extract "$artifact/ricebowl-riceplate-native_1.0.0_amd64.deb" "$private_root"
           test -x "$private_root/usr/bin/riceplate-native"
           test -x "$private_root/usr/bin/ricebowl-wayland-session"
           grep -Fxq 'Exec=/usr/bin/ricebowl-wayland-session --native' \
@@ -512,8 +512,8 @@ jobs:
         run: |
           set -eu
           artifact="$PWD/dist/riceplate-native-preview"
-          core="$artifact/ricebowl-wayland-core_0.1.0~preview2_all.deb"
-          bundle="$artifact/ricebowl-wayland-desktop_0.1.0~preview3_amd64.deb"
+          core="$artifact/ricebowl-wayland-core_1.0.0_all.deb"
+          bundle="$artifact/ricebowl-wayland-desktop_1.0.0_amd64.deb"
           bash scripts/build_wayland_core_deb.sh "$core"
           bash scripts/build_wayland_core_deb.sh "$RUNNER_TEMP/ricebowl-core-rebuild.deb"
           cmp "$core" "$RUNNER_TEMP/ricebowl-core-rebuild.deb"
@@ -536,10 +536,10 @@ jobs:
           set -eu
           artifact="$PWD/dist/riceplate-native-preview"
           bash scripts/verify_wayland_package_set.sh \
-            "$artifact/ricebowl-wayland-core_0.1.0~preview2_all.deb" \
-            "$artifact/ricebowl-wayland-session_0.1.0~preview3_all.deb" \
-            "$artifact/ricebowl-riceplate-native_0.1.0~preview2_amd64.deb" \
-            "$artifact/ricebowl-wayland-desktop_0.1.0~preview3_amd64.deb"
+            "$artifact/ricebowl-wayland-core_1.0.0_all.deb" \
+            "$artifact/ricebowl-wayland-session_1.0.0_all.deb" \
+            "$artifact/ricebowl-riceplate-native_1.0.0_amd64.deb" \
+            "$artifact/ricebowl-wayland-desktop_1.0.0_amd64.deb"
       - name: Rebuild all four packages from clean tracked source
         timeout-minutes: 7
         run: |
@@ -548,19 +548,19 @@ jobs:
           /usr/bin/python3 -m unittest tests.test_wayland_clean_rebuild -v
           artifact="$PWD/dist/riceplate-native-preview"
           bash scripts/verify_wayland_clean_rebuild.sh \
-            "$artifact/ricebowl-wayland-core_0.1.0~preview2_all.deb" \
-            "$artifact/ricebowl-wayland-session_0.1.0~preview3_all.deb" \
-            "$artifact/ricebowl-riceplate-native_0.1.0~preview2_amd64.deb" \
-            "$artifact/ricebowl-wayland-desktop_0.1.0~preview3_amd64.deb"
+            "$artifact/ricebowl-wayland-core_1.0.0_all.deb" \
+            "$artifact/ricebowl-wayland-session_1.0.0_all.deb" \
+            "$artifact/ricebowl-riceplate-native_1.0.0_amd64.deb" \
+            "$artifact/ricebowl-wayland-desktop_1.0.0_amd64.deb"
       - name: Reject source-stamped but payload-tampered core package
         timeout-minutes: 7
         run: |
           set -eu
           artifact="$PWD/dist/riceplate-native-preview"
-          source_core="$artifact/ricebowl-wayland-core_0.1.0~preview2_all.deb"
-          session="$artifact/ricebowl-wayland-session_0.1.0~preview3_all.deb"
-          native="$artifact/ricebowl-riceplate-native_0.1.0~preview2_amd64.deb"
-          desktop="$artifact/ricebowl-wayland-desktop_0.1.0~preview3_amd64.deb"
+          source_core="$artifact/ricebowl-wayland-core_1.0.0_all.deb"
+          session="$artifact/ricebowl-wayland-session_1.0.0_all.deb"
+          native="$artifact/ricebowl-riceplate-native_1.0.0_amd64.deb"
+          desktop="$artifact/ricebowl-wayland-desktop_1.0.0_amd64.deb"
           isolated=$(mktemp -d -t ricebowl-core-tamper-XXXXXXXX)
           trap 'rm -rf -- "$isolated"' EXIT
           dpkg-deb --raw-extract "$source_core" "$isolated/stage"
@@ -598,10 +598,10 @@ jobs:
               export DEBIAN_FRONTEND=noninteractive
               apt-get update -qq
               apt-get install -y --no-install-recommends \
-                /packages/ricebowl-wayland-core_0.1.0~preview2_all.deb \
-                /packages/ricebowl-wayland-session_0.1.0~preview3_all.deb \
-                /packages/ricebowl-riceplate-native_0.1.0~preview2_amd64.deb \
-                /packages/ricebowl-wayland-desktop_0.1.0~preview3_amd64.deb
+                /packages/ricebowl-wayland-core_1.0.0_all.deb \
+                /packages/ricebowl-wayland-session_1.0.0_all.deb \
+                /packages/ricebowl-riceplate-native_1.0.0_amd64.deb \
+                /packages/ricebowl-wayland-desktop_1.0.0_amd64.deb
               dpkg-query -W ricebowl-wayland-desktop | grep -q "^ricebowl-wayland-desktop[[:space:]]"
               /usr/bin/ricebowl-wayland-app de --help >/dev/null
               test -x /usr/lib/ricebowl-wayland/bin/ricebowl
@@ -614,10 +614,10 @@ jobs:
               mkdir -p /root/.config/ricebowl
               printf "%s\n" user-state > /root/.config/ricebowl/upgrade-preservation-marker
               apt-get install -y --no-install-recommends --reinstall \
-                /packages/ricebowl-wayland-core_0.1.0~preview2_all.deb \
-                /packages/ricebowl-wayland-session_0.1.0~preview3_all.deb \
-                /packages/ricebowl-riceplate-native_0.1.0~preview2_amd64.deb \
-                /packages/ricebowl-wayland-desktop_0.1.0~preview3_amd64.deb
+                /packages/ricebowl-wayland-core_1.0.0_all.deb \
+                /packages/ricebowl-wayland-session_1.0.0_all.deb \
+                /packages/ricebowl-riceplate-native_1.0.0_amd64.deb \
+                /packages/ricebowl-wayland-desktop_1.0.0_amd64.deb
               test "$(cat /root/.config/ricebowl/upgrade-preservation-marker)" = user-state
               /usr/bin/ricebowl-wayland-app de --help >/dev/null
               apt-get purge -y ricebowl-wayland-desktop ricebowl-wayland-core \
@@ -1214,7 +1214,7 @@ jobs:
         run: |
           set -eu
           directory=dist/riceplate-native-preview
-          package="$directory/ricebowl-riceplate-native_0.1.0~preview2_amd64.deb"
+          package="$directory/ricebowl-riceplate-native_1.0.0_amd64.deb"
           test -f "$package"
           (cd "$directory" && sha256sum -c SHA256SUMS)
           test "$(dpkg-deb -f "$package" X-RiceBowl-Source-Commit)" = "$GITHUB_SHA"
@@ -1229,4 +1229,4 @@ jobs:
       - name: Sign native Debian preview provenance (not a 1.0 release)
         uses: actions/attest@v4
         with:
-          subject-path: dist/riceplate-native-preview/ricebowl-riceplate-native_0.1.0~preview2_amd64.deb
+          subject-path: dist/riceplate-native-preview/ricebowl-riceplate-native_1.0.0_amd64.deb

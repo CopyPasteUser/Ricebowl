@@ -70,6 +70,51 @@ class RustSupervisorTests(unittest.TestCase):
             real.chmod(0o600)
             self.assertEqual(rust_supervisor._checked_tx_path(str(real), env), real)
 
+    def _login_plan(self, **extra):
+        """The plan of a full (not nested) login, with every helper installed."""
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            for name in ("run", "cfg/autostart", "state", "xdg"):
+                (base / name).mkdir(mode=0o700, parents=True)
+            (base / "cfg").chmod(0o700)
+            (base / "cfg/autostart/tool.desktop").write_text(
+                "[Desktop Entry]\nType=Application\nName=Tool\nExec=/bin/true\n",
+                encoding="utf-8")
+            env = {"XDG_RUNTIME_DIR": str(base / "run"), "XDG_CONFIG_HOME": str(base / "cfg"),
+                   "XDG_STATE_HOME": str(base / "state"), "XDG_CONFIG_DIRS": str(base / "xdg"),
+                   "HOME": tmp, "WAYLAND_DISPLAY": "wayland-9", "RICEBOWL_DE_NESTED": "0",
+                   **extra}
+            with mock.patch.dict(os.environ, env, clear=True), \
+                    mock.patch("ricebowl.de.rust_supervisor.handover") as handover, \
+                    mock.patch("ricebowl.de.session._apply_saved_displays"), \
+                    mock.patch("ricebowl.de.rice_sounds.play"), \
+                    mock.patch("ricebowl.de.wallpaper_tint.publish"), \
+                    mock.patch("ricebowl.de.session_services.polkit_agents",
+                               return_value=["/usr/libexec/some-agent", "/usr/libexec/other"]):
+                recipe = recipes.load("win10")
+                rust_supervisor.plan_and_handover(
+                    "/usr/bin/riceplate-native", env=dict(env), selected="win10",
+                    recipe=recipe, nested=False, private_bus=False,
+                    which=lambda name: f"/usr/bin/{name}", base=base, plate_config_dir=None)
+            return handover.call_args.args[1]
+
+    def test_a_full_login_starts_every_companion(self):
+        plan = self._login_plan()
+        names = [service["name"] for service in plan["optional_services"]]
+        self.assertIn("polkit authentication agent", names)
+        self.assertIsNotNone(plan["battery_watch"])
+        self.assertIsNotNone(plan["udisks_watch"])
+        commands = [child["argv"] for child in plan["one_shot_children"]]
+        self.assertTrue(any("handle-power-key" in " ".join(argv) for argv in commands))
+        self.assertIn(["/bin/true"], commands)
+
+    def test_switching_off_the_password_prompt_keeps_the_other_companions(self):
+        full, reduced = self._login_plan(), self._login_plan(RICEBOWL_DISABLE_POLKIT_AGENT="1")
+        self.assertNotIn("polkit authentication agent",
+                         [service["name"] for service in reduced["optional_services"]])
+        for key in ("one_shot_children", "udisks_watch", "battery_watch"):
+            self.assertEqual(len(full[key]), len(reduced[key]), key)
+
     def test_handover_cleans_plan_on_exec_failure(self):
         with tempfile.TemporaryDirectory() as tmp:
             rt = Path(tmp) / "rt"

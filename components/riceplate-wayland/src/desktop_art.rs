@@ -326,9 +326,21 @@ pub fn paint_file_custom(
     true
 }
 
+/// Whether a colour is too dark to read on the dark plate behind icon labels.
+pub fn is_dark(argb: u32) -> bool {
+    let [_, r, g, b] = argb.to_be_bytes().map(u32::from);
+    r * 299 + g * 587 + b * 114 < 128_000
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dark_label_colours_are_recognised() {
+        assert!(is_dark(0xff10_1010) && is_dark(0xff19_3c67));
+        assert!(!is_dark(0xffff_ffff) && !is_dark(0xfff0_ebda));
+    }
 
     fn cell() -> Vec<u8> {
         vec![0; (recipe::ICON_WIDTH * recipe::ICON_HEIGHT * 4) as usize]

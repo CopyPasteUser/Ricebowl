@@ -125,7 +125,8 @@ class MimeappsTests(Env):
         window._background = lambda work, done: done(work())
         real = default_apps.snapshot
         with mock.patch.object(default_apps, "snapshot",
-                               lambda: real(self.env, self.which)):
+                               lambda: real(self.env, self.which)), \
+                mock.patch.object(settings.login_items, "list_items", return_value=[]):
             window.show_page("defaults")
             children = window.content.get_children()
             combos = [c for c in children if isinstance(c, Gtk.ComboBoxText)]

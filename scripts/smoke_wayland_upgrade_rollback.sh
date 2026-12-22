@@ -60,10 +60,10 @@ CARGO_TARGET_DIR="$old_native_target" cargo build --release --locked \
     --manifest-path "$worktree/components/riceplate-wayland/Cargo.toml" >/dev/null
 sh "$worktree/scripts/build_riceplate_native_deb.sh" \
     "$old_native_target/release/riceplate-native" "$old_native" >/dev/null
-new_core="$packages/ricebowl-wayland-core_0.1.0~preview2_all.deb"
-new_meta="$packages/ricebowl-wayland-desktop_0.1.0~preview3_amd64.deb"
-session="$packages/ricebowl-wayland-session_0.1.0~preview3_all.deb"
-native="$packages/ricebowl-riceplate-native_0.1.0~preview2_amd64.deb"
+new_core="$packages/ricebowl-wayland-core_1.0.0_all.deb"
+new_meta="$packages/ricebowl-wayland-desktop_1.0.0_amd64.deb"
+session="$packages/ricebowl-wayland-session_1.0.0_all.deb"
+native="$packages/ricebowl-riceplate-native_1.0.0_amd64.deb"
 for file in "$old_core" "$old_meta" "$old_native" "$old_session2" \
     "$old_session3" "$new_core" "$new_meta" "$session" "$native"; do
     if [[ ! -f "$file" || -L "$file" ]]; then
@@ -84,10 +84,10 @@ check_version "$old_meta" ricebowl-wayland-desktop '0.1.0~preview1'
 check_version "$old_native" ricebowl-riceplate-native '0.1.0~preview1'
 check_version "$old_session2" ricebowl-wayland-session '0.1.0~preview2'
 check_version "$old_session3" ricebowl-wayland-session '0.1.0~preview3'
-check_version "$new_core" ricebowl-wayland-core '0.1.0~preview2'
-check_version "$new_meta" ricebowl-wayland-desktop '0.1.0~preview3'
-check_version "$native" ricebowl-riceplate-native '0.1.0~preview2'
-check_version "$session" ricebowl-wayland-session '0.1.0~preview3'
+check_version "$new_core" ricebowl-wayland-core '1.0.0'
+check_version "$new_meta" ricebowl-wayland-desktop '1.0.0'
+check_version "$native" ricebowl-riceplate-native '1.0.0'
+check_version "$session" ricebowl-wayland-session '1.0.0'
 if cmp -s "$old_native" "$native" || cmp -s "$old_session2" "$old_session3"; then
     echo "Old Native/Session builds unexpectedly identical to newer releases" >&2
     exit 1
@@ -110,10 +110,10 @@ old_meta=/before/ricebowl-wayland-desktop_0.1.0~preview1_amd64.deb
 old_native=/before/ricebowl-riceplate-native_0.1.0~preview1_amd64.deb
 old_session2=/before/ricebowl-wayland-session_0.1.0~preview2_all.deb
 old_session3=/before/ricebowl-wayland-session_0.1.0~preview3_all.deb
-new_core=/after/ricebowl-wayland-core_0.1.0~preview2_all.deb
-new_meta=/after/ricebowl-wayland-desktop_0.1.0~preview3_amd64.deb
-session=/after/ricebowl-wayland-session_0.1.0~preview3_all.deb
-native=/after/ricebowl-riceplate-native_0.1.0~preview2_amd64.deb
+new_core=/after/ricebowl-wayland-core_1.0.0_all.deb
+new_meta=/after/ricebowl-wayland-desktop_1.0.0_amd64.deb
+session=/after/ricebowl-wayland-session_1.0.0_all.deb
+native=/after/ricebowl-riceplate-native_1.0.0_amd64.deb
 version() { dpkg-query -W -f='${Version}' "$1"; }
 check_version() { test "$(version "$1")" = "$2"; }
 check_user_state() {
@@ -232,13 +232,13 @@ apt-get install -y --no-install-recommends \
 # explicitly install the final source artifact; Session preview2 ->3 above
 # was a real version change, this step binds installed bytes to final source.
 dpkg -i "$session" >/dev/null
-check_version ricebowl-wayland-core '0.1.0~preview2'
-check_version ricebowl-wayland-desktop '0.1.0~preview3'
-check_version ricebowl-riceplate-native '0.1.0~preview2'
-check_version ricebowl-wayland-session '0.1.0~preview3'
+check_version ricebowl-wayland-core '1.0.0'
+check_version ricebowl-wayland-desktop '1.0.0'
+check_version ricebowl-riceplate-native '1.0.0'
+check_version ricebowl-wayland-session '1.0.0'
 test "$(sha256sum /usr/bin/riceplate-native | cut -d ' ' -f 1)" = \
      "$(cat /tmp/ricebowl-new-native.sha256)"
-grep -Fxq 'version=0.1.0~preview2' /usr/lib/ricebowl-wayland/BUILDINFO
+grep -Fxq 'version=1.0.0' /usr/lib/ricebowl-wayland/BUILDINFO
 test -f /usr/lib/ricebowl-wayland/ricebowl/de/session.py
 test -e /usr/share/wayland-sessions/ricebowl.desktop
 /usr/bin/ricebowl-wayland-app de --help >/dev/null
@@ -304,8 +304,8 @@ check_user_state
 dpkg -i "$new_core" >/tmp/ricebowl-interruption-recovery.log 2>&1
 apt-get -f install -y --no-install-recommends >/dev/null
 test -z "$(dpkg --audit)"
-check_version ricebowl-wayland-core '0.1.0~preview2'
-check_version ricebowl-wayland-desktop '0.1.0~preview3'
+check_version ricebowl-wayland-core '1.0.0'
+check_version ricebowl-wayland-desktop '1.0.0'
 assert_review "$legacy" heritage-modern-v10 10
 assert_review "$luna" xp-luna-columns 13
 assert_selected xp-luna-columns
@@ -349,11 +349,11 @@ SIGNAL_KILL
     apt-get -f install -y --no-install-recommends >/dev/null
     test -z "$(dpkg --audit)"
     if [ "$component" = native ]; then
-        check_version "$package" '0.1.0~preview2'
+        check_version "$package" '1.0.0'
         test "$(sha256sum /usr/bin/riceplate-native | cut -d ' ' -f 1)" = \
              "$(cat /tmp/ricebowl-new-native.sha256)"
     else
-        check_version "$package" '0.1.0~preview3'
+        check_version "$package" '1.0.0'
     fi
     assert_review "$legacy" heritage-modern-v10 10
     assert_review "$luna" xp-luna-columns 13
@@ -376,8 +376,8 @@ if dpkg -s ricebowl-wayland-desktop 2>/dev/null | \
     echo 'Desktop metapackage must be removed before session rollback' >&2
     exit 1
 fi
-check_version ricebowl-wayland-core '0.1.0~preview2'
-check_version ricebowl-riceplate-native '0.1.0~preview2'
+check_version ricebowl-wayland-core '1.0.0'
+check_version ricebowl-riceplate-native '1.0.0'
 apt-get install -y --no-install-recommends --allow-downgrades \
     "$old_session2" >/dev/null
 check_version ricebowl-wayland-session '0.1.0~preview2'
@@ -434,10 +434,10 @@ echo 'PHASE 5/5: re-upgrade every component, purge and preserve user data'
 apt-get install -y --no-install-recommends \
     "$new_core" "$new_meta" "$native" "$session" >/dev/null
 dpkg -i "$session" >/dev/null
-check_version ricebowl-wayland-core '0.1.0~preview2'
-check_version ricebowl-wayland-desktop '0.1.0~preview3'
-check_version ricebowl-riceplate-native '0.1.0~preview2'
-check_version ricebowl-wayland-session '0.1.0~preview3'
+check_version ricebowl-wayland-core '1.0.0'
+check_version ricebowl-wayland-desktop '1.0.0'
+check_version ricebowl-riceplate-native '1.0.0'
+check_version ricebowl-wayland-session '1.0.0'
 test "$(sha256sum /usr/bin/riceplate-native | cut -d ' ' -f 1)" = \
      "$(cat /tmp/ricebowl-new-native.sha256)"
 assert_review "$legacy" heritage-modern-v10 10

@@ -53,9 +53,9 @@ class Milestone2ControlPanelTests(unittest.TestCase):
              mock.patch.object(backend.subprocess, "run", return_value=ok) as run:
             self.assertEqual(backend.scan_bluetooth(5), snap)
             self.assertEqual(run.call_args.args[0], ("/usr/bin/bluetoothctl", "--timeout", "5", "scan", "on"))
-            self.assertEqual(backend.pair_bluetooth("AA:BB:CC:DD:EE:FF"), snap)
-            verbs = [call.args[0][1] for call in run.call_args_list[-3:]]
-            self.assertEqual(verbs, ["pair", "trust", "connect"])
+            with mock.patch("ricebowl.de.bluetooth_pairing.pair") as pair:
+                self.assertEqual(backend.pair_bluetooth("AA:BB:CC:DD:EE:FF", "prompt"), snap)
+            pair.assert_called_once_with("AA:BB:CC:DD:EE:FF", "prompt", adapter=None)
             self.assertEqual(backend.remove_bluetooth("AA:BB:CC:DD:EE:FF"), snap)
             self.assertEqual(run.call_args.args[0], ("/usr/bin/bluetoothctl", "remove", "AA:BB:CC:DD:EE:FF"))
 

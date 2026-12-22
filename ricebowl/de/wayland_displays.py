@@ -1,7 +1,8 @@
 """Bounded wlroots monitor editor with an independent, timed rollback worker.
 
 Only an already enabled output's advertised mode and scale can be changed.
-Never enables/disables outputs or touches compositor/system configuration files.
+Switching monitors on or off lives in ``display_power``; neither module touches
+compositor or system configuration files.
 """
 
 from __future__ import annotations

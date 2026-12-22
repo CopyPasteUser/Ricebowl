@@ -110,6 +110,9 @@ def test_window_navigates_home_category_search_and_saves_toggles(gtk):
         assert window._win10_nav_scroll.get_visible()
         assert _visible_pages(window) == [
             "wallpaper", "colors", "desktopicons", "widgets", "lockscreen", "appearance", "taskbar"]
+        # The names must show too, not only the empty buttons (opened from another category).
+        assert all(child.get_visible() for key in _visible_pages(window)
+                   for child in window.nav_buttons[key].get_child().get_children())
         window._win10_choose_accent("#10893e")
         assert ten_settings.load_win10_prefs()["accent"] == "#10893e"
         window._win10_nav_search.set_text("printer")

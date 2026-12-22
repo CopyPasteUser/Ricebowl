@@ -86,20 +86,22 @@ Nothing below is inferred from CI when it needs a real device.
   [`docs/mockup-to-rice.md`](docs/mockup-to-rice.md).
 - [ ] Isolated visual QA loop in nested labwc with overlays/heatmaps at
   1024×768, 1366×768 and 1920×1080.
-- [ ] Two demonstrator rices built only from the catalog: one OS-inspired,
-  one original/AI-mockup based; every control bound to a real capability.
+- Dropped by the owner on 22 December 2026: two extra demonstrator rices built
+  only from the catalog. They are not part of 1.0.
 - [ ] Malformed/oversized recipes, missing assets, unsupported components:
   tests and honest errors. Whole path works offline.
 
 ## 7. 1.0 hardening
 
-- [ ] Reproducible packages, uninstall/rollback docs.
+- [x] Reproducible packages, uninstall/rollback docs.
 - [ ] Arch Linux: DRAFT PKGBUILD and archiso profile in `packaging/arch/`
   (untested, never built on Arch).
 - [ ] Failure modes: fresh login, corrupted config, missing backend, locked
   screen, killed helper.
-- [ ] Gate 1.0 authoring claims on the demonstrator rices.
-- [ ] Settings still missing for 1.0 (code review, 22 December 2026):
+- [x] Gate 1.0 authoring claims on the existing Heritage Composer and Orbit
+  Composer templates (`scripts/smoke_sg4_imported_rices_labwc.sh`).
+- [x] Settings that were missing for 1.0, done 22 December 2026 (tested with
+  virtual screens and simulated services; device checks open under §1):
   - monitor on/off, external only and primary monitor (mirroring is not
     possible with labwc alone);
   - forget a Wi-Fi network, join a hidden one;

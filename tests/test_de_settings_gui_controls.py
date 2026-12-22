@@ -10,6 +10,7 @@ call) and an indeterminate/stale outcome (shown once, never replayed).
 
 import threading
 import time
+import tempfile
 import unittest
 from contextlib import ExitStack
 from unittest import mock
@@ -146,6 +147,15 @@ class _GuiCase(unittest.TestCase):
         stack.enter_context(mock.patch.object(
             settings.wayland_displays, "inventory",
             return_value=(Output("HDMI-A-1", "1920x1080@60.000Hz", ("1920x1080@60.000Hz",), 1.0),)))
+        connector = settings.display_power.Connector
+        stack.enter_context(mock.patch.object(
+            settings.display_power, "connectors",
+            return_value=(connector("HDMI-A-1", True, "Example"), connector("eDP-1", False))))
+        stack.enter_context(mock.patch.object(settings.network_details, "wired_devices",
+                                              return_value=(("eth0", "No cable connected"),)))
+        self.saved_off = stack.enter_context(mock.patch.object(settings.display_power, "save_off"))
+        stack.enter_context(mock.patch.object(settings.display_power, "primary",
+                                              return_value="DP-7"))
         stack.enter_context(mock.patch.object(settings.display_presets, "load",
                                               self.fake.preset_load))
         stack.enter_context(mock.patch.object(settings.display_presets, "save",
@@ -501,6 +511,84 @@ class DisplayPresetControlTests(_GuiCase):
                                   is not None))
         self.assertEqual(self.fake.presets, [self.ENTRY])
         self.assertIn("HDMI-A-1 · 1920x1080@60.000Hz · 1× · 0,0", self.texts())
+        self.assertEqual(self.saved_off.call_args.args[0], ["eDP-1"])
+
+    def test_saved_networks_offer_details_and_forgetting(self):
+        self.fake.profiles = [{"uuid": "u-1", "kind": "802-11-wireless", "name": "Home",
+                               "device": "wlan0", "active": True}]
+        self.open_page("network", "Forget…")
+        self.assertTrue(any("eth0" in text for text in self.texts()))
+        with mock.patch.object(settings.network_details, "forget") as forget:
+            self.answer = self.Gtk.ResponseType.NO
+            self.click("Forget…")
+            self.settle()
+            forget.assert_not_called()
+            self.answer = self.Gtk.ResponseType.YES
+            self.click("Forget…")
+            self.assertTrue(self.pump(lambda: forget.called))
+            forget.assert_called_once_with("u-1", name="Home")
+            self.settle()
+        with mock.patch.object(settings.network_details, "details",
+                               side_effect=backend.SettingsError("gone")) as details:
+            self.click("Address and DNS…")
+            self.assertTrue(self.pump(lambda: details.called))
+            self.settle()
+            self.assertIn("gone", self.status())
+
+    def test_bluetooth_codes_are_asked_in_a_dialog(self):
+        prompt = settings._PairingPrompt(self.window, "Example Keyboard")
+        for kind, text, wanted in (("pin", "0000", "0000"), ("confirm", None, True)):
+            answers = []
+            prompt.ask(settings.bluetooth_pairing.Question(kind, "042042", answers.append))
+            self.assertTrue(self.pump(lambda: prompt.dialog is not None))
+            dialog = prompt.dialog
+            accept = dialog.get_widget_for_response(self.Gtk.ResponseType.OK)
+            if text is not None:
+                self.assertFalse(accept.get_sensitive())
+                entry = next(child for child in dialog.get_content_area().get_children()[0]
+                             .get_children() if isinstance(child, self.Gtk.Entry))
+                entry.set_text(text)
+            self.assertTrue(accept.get_sensitive())
+            accept.clicked()
+            self.assertEqual((answers, prompt.dialog), ([wanted], None))
+        answers = []
+        prompt.ask(settings.bluetooth_pairing.Question("show", "000987", answers.append))
+        self.assertTrue(self.pump(lambda: prompt.dialog is not None))
+        prompt.close()                       # the device took the code
+        self.assertTrue(self.pump(lambda: prompt.dialog is None))
+        self.assertEqual(answers, [])
+
+    def test_startup_programs_can_be_added_switched_and_removed(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(
+                "os.environ", {"XDG_CONFIG_HOME": folder, "XDG_CONFIG_DIRS": folder + "/none"}):
+            self.open_page("defaults", "Add")
+            entries = {entry.get_placeholder_text(): entry for entry in self.widgets()
+                       if isinstance(entry, self.Gtk.Entry)}
+            entries["Name"].set_text("Notes")
+            entries["Command, e.g. foot"].set_text("true")
+            self.click("Add")
+            self.assertTrue(self.pump(lambda: any(
+                isinstance(w, self.Gtk.CheckButton) and w.get_label() == "Notes"
+                for w in self.widgets())))
+            check = next(w for w in self.widgets()
+                         if isinstance(w, self.Gtk.CheckButton) and w.get_label() == "Notes")
+            check.set_active(False)
+            self.settle()
+            items = settings.login_items.list_items(dict(settings.os.environ))
+            self.assertEqual([(item.name, item.enabled) for item in items], [("Notes", False)])
+            self.click("Remove")
+            self.settle()
+            self.assertEqual(settings.login_items.list_items(dict(settings.os.environ)), [])
+
+    def test_monitors_can_be_switched_and_one_always_stays_on(self):
+        self.open_page("displays", "Turn on")
+        self.assertFalse(self.button("Turn off").get_sensitive())
+        with mock.patch.object(settings.display_power, "begin",
+                               side_effect=ValueError("refused")) as begin:
+            self.click("Turn on")
+            self.assertTrue(self.pump(lambda: begin.called))
+        self.assertEqual(begin.call_args.args[0], {"HDMI-A-1", "eDP-1"})
+        self.assertIn("eDP-1 · Off", self.texts())
 
     def test_forget_preset_success_clears_the_layout(self):
         self.fake.presets = [dict(self.ENTRY)]

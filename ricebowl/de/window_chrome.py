@@ -333,9 +333,9 @@ def phantom_themerc() -> str:
 
 
 def labwc_chrome(recipe: PanelRecipe, *, dark: bool = False, titlebar_accent: bool = False, accent: str = "#0078d7") -> str | None:
-    """Use matching compositor chrome for Meridian and explicit two-column rices.
+    """Use matching compositor chrome for every rice that states its menu palette.
 
-    Existing tabs/sidebar recipes retain labwc's usual theme. The palette has
+    Tabs/sidebar recipes before schema 14 retain labwc's usual theme. The palette has
     already been validated as six-digit hexadecimal colors by recipe parsing.
     Client-side decorated GTK/Qt windows remain outside labwc's control.
     """
@@ -347,13 +347,16 @@ def labwc_chrome(recipe: PanelRecipe, *, dark: bool = False, titlebar_accent: bo
         from . import ten_chrome
         return ten_chrome.themerc(dark=dark, titlebar_accent=titlebar_accent, accent=accent)
     palette = recipe.menu_palette
-    if recipe.menu_presentation != "columns" or palette is None:
+    if palette is None or (recipe.menu_presentation != "columns"
+                           and recipe.schema_version < 14):
         return None
     if uses_luna_theme(recipe):
         # Same text as the named theme's themerc: colours still apply even
         # if the private theme directory were somehow not found.
         return luna_themerc()
     foreground, active_border = recipe.colors[1], recipe.colors[2]
+    # Buttons sit on the title bar; from schema 14 they take its text colour.
+    buttons = foreground if recipe.schema_version < 14 else palette.header_foreground
     return ("# RiceBowl private labwc chrome: recipe palette; no system theme writes.\n"
             "border.width: 2\n"
             f"window.active.title.bg.color: {palette.header}\n"
@@ -363,7 +366,7 @@ def labwc_chrome(recipe: PanelRecipe, *, dark: bool = False, titlebar_accent: bo
             f"window.active.label.text.color: {palette.header_foreground}\n"
             f"window.inactive.label.text.color: {palette.foreground}\n"
             "window.label.text.justify: Left\n"
-            f"window.active.button.unpressed.image.color: {foreground}\n"
+            f"window.active.button.unpressed.image.color: {buttons}\n"
             f"window.inactive.button.unpressed.image.color: {palette.foreground}\n")
 
 

@@ -7,7 +7,7 @@ if ! command -v dpkg-deb >/dev/null 2>&1; then
     exit 1
 fi
 project_root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)
-version='0.1.0~preview3'
+version='1.0.0'
 output=${1:-"$project_root/dist/ricebowl-wayland-session_${version}_all.deb"}
 case "$output" in
     /*.deb) ;;

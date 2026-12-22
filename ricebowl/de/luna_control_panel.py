@@ -155,8 +155,10 @@ PROPERTY_SHEETS: dict[str, dict] = {
     },
     "defaults": {
         "title": "Default Programs Properties",
-        "tabs": (("web", "Web and e-mail"), ("files", "Files and terminal"), ("media", "Documents and media")),
+        "tabs": (("web", "Web and e-mail"), ("files", "Files and terminal"), ("media", "Documents and media"),
+                 ("startup", "Startup")),
         "sections": {
+            "Programs that start at login": "startup",
             "Web browser": "web",
             "E-mail": "web",
             "File manager": "files",

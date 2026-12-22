@@ -36,6 +36,15 @@ class LunaWindowFidelityTests(unittest.TestCase):
         self.assertIn(f"window.active.title.bg.color: {another.menu_palette.header}", theme)
         self.assertNotIn("window.active.title.bg.color: #4b9bed", theme)
 
+    def test_schema_14_menu_palette_reaches_title_bar_and_buttons(self):
+        from dataclasses import replace
+        old = recipes.parse((ROOT / "xp-luna.json").read_bytes())
+        new = replace(old, schema_version=14, recipe_id="own-rice")
+        theme, palette = labwc_chrome(new), old.menu_palette
+        self.assertIn(f"window.active.title.bg.color: {palette.header}\n", theme)
+        self.assertIn("window.active.button.unpressed.image.color: "
+                      f"{palette.header_foreground}\n", theme)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -553,6 +553,11 @@ ENGLISH_WORDS = re.compile(
 def test_no_page_of_the_german_control_panel_shows_english_service_words(monkeypatch, tmp_path):
     """Render every page against the fake services in German and look for English words:
     the leak the first sheet pass left ("Discharging", "disconnected", "enabled", ...)."""
+    # Names of this computer's autostart entries are data; one fixed entry stands in for them.
+    (tmp_path / "xdg/autostart").mkdir(parents=True)
+    (tmp_path / "xdg/autostart/applet.desktop").write_text(
+        "[Desktop Entry]\nType=Application\nName=Applet\nExec=nm-applet\n")
+    monkeypatch.setenv("XDG_CONFIG_DIRS", str(tmp_path / "xdg"))
     Gtk, Gdk, GLib, window, _fake = _open(monkeypatch, tmp_path, "power", "de_DE.UTF-8")
     leaks = []
     try:

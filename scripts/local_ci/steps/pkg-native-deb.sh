@@ -5,7 +5,7 @@
 set -eu
 sh -n scripts/build_riceplate_native_deb.sh
 binary="$PWD/components/riceplate-wayland/target/release/riceplate-native"
-output="$PWD/dist/riceplate-native-preview/ricebowl-riceplate-native_0.1.0~preview2_amd64.deb"
+output="$PWD/dist/riceplate-native-preview/ricebowl-riceplate-native_1.0.0_amd64.deb"
 sh scripts/build_riceplate_native_deb.sh "$binary" "$output"
 second="$RUNNER_TEMP/riceplate-reproducibility.deb"
 sh scripts/build_riceplate_native_deb.sh "$binary" "$second"
