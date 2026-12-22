@@ -1,0 +1,58 @@
+titel: Nero escaped
+marke: ON THE LOOSE · #2
+hook: One of them ESCAPED
+stimme: Trevor +5%
+look: 3d
+ton: phonk
+figur: nero haut=hell haar=locken haarfarbe=rot muetze=lorbeer bart=duenn form=rund farbe=lila stimme=Russell
+figur: guard haut=mittel haar=kurz haarfarbe=schwarz muetze=helm form=eckig farbe=rot stimme=Hugh
+figur: mom haut=hell haar=dutt haarfarbe=braun form=schmal farbe=gruen stimme=Harper
+post: Nero is loose. And you just became his music critic. Did he really burn Rome? #rome #history #nero #romanempire #roulette
+quelle: World History Encyclopedia, Nero – https://www.worldhistory.org/Nero/
+quelle: PBS Secrets of the Dead, The Great Fire of Rome – https://www.pbs.org/wnet/secrets/great-fire-rome-background/1446
+quelle: Ohio State Origins, The Great Fire of Rome – https://origins.osu.edu/read/great-fire-rome
+quelle: Suetonius, Life of Nero – https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Suetonius/12Caesars/Nero*.html
+quelle: Olympedia, Nero – https://www.olympedia.org/athletes/2800827
+
+One of these emperors just *escaped.* | strasse nacht roulette:Augustus~classical-building;Tiberius~ship;Caligula~horse;Nero~@nero;Domitian~scroll;Commodus~crossed-swords;Caracalla~bathtub>Nero stempel:ESCAPED
+[1.1] | =
+(froh) It's Nero. You are so *cooked.* | nero froh gesicht +fire
+(ernst) Rule one. Never say he sings *badly.* | karte:RULE_1;Never_say_he_sings_badly;violin
+NERO: I heard you need a *concert.* | zimmer nero froh zeigt nah +violin
+(leise) It's three in the *morning.* | zimmer nacht nero froh halb +alarm-clock
+(ernst) Rule two. You don't leave *early.* | karte:RULE_2;Do_not_leave_early;door
+Suetonius says nobody could leave his *shows.* | buehne nero froh zeigt menge
+(leise) Some people faked their own *death* to get out. | buehne menge ohne *coffin
+NERO: Stay. I have nine more *songs.* | buehne nero froh nah +violin
+(froh) So start practicing your *clap.* | zimmer nero frech zeigt halb +clapping-hands
+@YEARS_LEFT 14 | 1.0
+He became emperor at *sixteen.* | burg nero froh steht ^crown jahr:54
+Imagine a teenager owning *Rome.* | nero frech weit menge
+MOM: And who got you that *job?* | mom frech zeigt nero sorge halb
+@YEARS_LEFT 9 | 0.64
+(leise) Five years later, he has her *killed.* | zimmer mom sorge nah stille jahr:59
+@YEARS_LEFT 4 | 0.29
+(spannung) Then Rome starts to *burn.* | stadt *fire klang:wumm jahr:64
+GUARD: Sir! The city is on *fire!* | guard panik zeigt nah +fire
+NERO: Great. Think of the *space.* | nero froh denkt nah
+Then he builds a huge *Golden House* there. | stadt nero froh zeigt *classical-building
+People start asking *questions.* | nero sorge halb menge
+(leise) So he blames the *Christians.* | strasse nacht ohne stille
+(leise) Many of them are *executed.* | himmel nacht ohne stille
+@YEARS_LEFT 1 | 0.07
+(laut) Next stop, the *Olympics!* | buehne nero froh hoch menge jahr:67
+He falls out of his *chariot.* | wueste nero schock liegt klang:wumm +wheel
+He never *finishes* the race. | nero muede liegt
+(froh) And he still *wins.* | buehne nero froh hoch ^trophy klang:fanfare
+He takes home *seven* crowns. | buehne nero frech steht zahl:7;Olympic_crowns
+NERO: Judges love me. They love *living.* | nero frech nah +trophy
+@YEARS_LEFT 0 | 0.01
+(ernst) One year later, his guards *vanish.* | burg nacht nero sorge weit jahr:68
+NERO: Hello? *Anyone?* | flur nacht nero panik weit
+(leise) He takes his own life at *thirty.* | papier nacht ohne stille
+(leise) In his final hour, he keeps repeating one *line.* | papier karte:FINAL_HOUR;What_an_artist_dies_in_me;scroll
+@aus
+(spannung) But did Nero really start that *fire?* | stadt nacht *fire wahl:1=He_did_it~fire;2=Framed~performing-arts
+[2.2]
+(froh) Spin again. Who gets out *next?* | strasse nacht roulette:Augustus~classical-building;Tiberius~ship;Caligula~horse;Domitian~scroll;Commodus~crossed-swords;Caracalla~bathtub>Commodus
+[1.2] | =

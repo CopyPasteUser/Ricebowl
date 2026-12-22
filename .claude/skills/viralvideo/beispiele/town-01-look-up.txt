@@ -1,0 +1,44 @@
+titel: We never look up
+marke: IN THIS TOWN · RULE 1
+hook: DON'T look up
+stimme: Hugh
+look: 3d
+ton: grusel
+figur: me haut=hell haar=locken haarfarbe=rot farbe=gelb
+figur: neighbor haut=hell haar=kranz haarfarbe=grau bart=voll form=breit farbe=petrol stimme=Old_Mortlake
+figur: teacher haut=dunkel haar=dutt haarfarbe=schwarz brille=rund farbe=lila stimme=Harper
+figur: kid haut=mittel haar=locken haarfarbe=braun farbe=gruen gross=.75 stimme=Fennick_the_Young_Elf
+figur: cop haut=mittel haar=kurz bart=schnauzer muetze=schirm farbe=blau stimme=Russell
+figur: dog kopf=dog-face farbe=kraft gross=.7
+figur: thing haut=nacht haar=glatze farbe=nacht form=breit gross=1.25 stimme=Azgorath
+post: Would you look up? 👀 Rule 2 is worse. #scarystory #horrortok #storytime #creepy
+
+(spannung) In this town, nobody ever looks *up.* | stadt nacht me ok menge weit
+Not the *kids.* Not the *cops.* | strasse kid ok cop ok halb
+Not even the *dogs.* | dog sorge gesicht
+I moved here *three days* ago. | strasse me froh zeigt +luggage halb
+First thing my neighbor *said?* | neighbor ok me froh halb
+NEIGHBOR: (leise) Whatever you hear tonight... eyes *down.* | neighbor sorge gesicht
+(froh) Okay. *Weird.* But the rent is crazy cheap. | me frech nah ^money-bag klang:kasse
+The store only sells *umbrellas.* | papier *umbrella *umbrella *umbrella
+It hasn't rained since *1987.* | wueste me denkt ^umbrella halb
+The church has no *tower.* Somebody took it off. | stadt nacht *church klang:kratzer
+At school, a kid drew the *sun.* | schule kid froh haelt:sun teacher schock halb
+KID: My brother *saw* it. | kid ok gesicht
+TEACHER: (leise) You don't *have* a brother, Timmy. | teacher panik gesicht klang:spannung
+So I asked a cop *why.* | strasse nacht cop ok me frech halb
+COP: (leise) My partner asked that *too.* | cop sorge gesicht
+His shoes are *still* out there. | strasse nacht *mans-shoe *mans-shoe klang:herz
+Nobody ever *moves* them. | =
+(spannung) Then, around midnight, I *heard* it. | zimmer nacht me sorge sitzt nah
+[0.8] | zimmer nacht me panik gesicht rein klang:spannung
+(leise) Breathing. *Above* the roofs. | stadt nacht dunkel me panik steht weit
+Everybody outside just *froze.* | strasse nacht me panik menge weit
+And the neighbor's dog looked *up.* | strasse nacht dog schock gesicht klang:wumm
+[0.6] | papier dunkel ohne
+(leise) There is no dog *anymore.* | strasse nacht *bone klang:runter
+Then my phone *buzzed.* | strasse nacht me schock haelt:mobile-phone nah klang:handy
+One new photo. It's *me.* | papier *mobile-phone *camera klang:kamera
+(langsam) From *above.* | strasse nacht me panik oben klang:wumm
+Under it... just two *words.* | strasse nacht me panik gesicht rein klang:herz
+THING: (langsam) Look... *up.* | papier dunkel thing frech gesicht rein

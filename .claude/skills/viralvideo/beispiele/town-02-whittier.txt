@@ -1,0 +1,51 @@
+titel: One town, one building
+marke: IN THIS TOWN · REAL
+hook: 1 town = 1 BUILDING
+stimme: am_michael +6%
+look: 3d
+ton: spannung
+figur: guide haut=hell haar=kurz haarfarbe=braun farbe=petrol muetze=wolle muetzenfarbe=rot
+figur: ex haut=mittel haar=lang haarfarbe=schwarz farbe=lila
+figur: teacher haut=dunkel haar=dutt haarfarbe=schwarz brille=rund farbe=petrol
+figur: soldier haut=mittel haar=kurz haarfarbe=braun farbe=gruen muetze=barett muetzenfarbe=gruen
+figur: kid haut=dunkel haar=locken haarfarbe=schwarz farbe=gelb gross=.75
+figur: boss haut=hell haar=kranz haarfarbe=grau bart=schnauzer form=rund farbe=nacht
+figur: cop haut=mittel haar=kurz bart=schnauzer farbe=blau muetze=schirm
+post: Could you live here? And seriously… where are the others? 👀 #alaska #geography #didyouknow #whittier
+quelle: Wikipedia – https://en.wikipedia.org/wiki/Whittier,_Alaska
+quelle: Snopes – https://www.snopes.com/fact-check/whittier-alaska-residents-building/
+quelle: Smithsonian – https://www.smithsonianmag.com/travel/visit-town-where-every-resident-lives-same-building-180959081/
+quelle: NPR – https://www.npr.org/18/378162264/welcome-to-whittier-alaska-a-community-under-one-roof
+quelle: Alaska DOT – https://dot.alaska.gov/creg/whittiertunnel/
+
+In this town, almost everyone lives in *one building.* | schnee haus:Shop~shopping-cart;Post~post-office;Police~police-car-light;Clinic~stethoscope;Church~church;Your_bed~bed
+Need the *police?* Same building. | haus:>Police
+Feeling *sick?* Same building. | haus:>Clinic
+Groceries? *Same. Building.* | haus:>Shop
+Even the *church* is down the hall. | haus:>Church
+Kids get to school through a *tunnel.* | hoehle kid froh +backpack halb
+You could go all winter and never touch *grass.* | zimmer guide froh trinkt:hot-beverage nah
+Called in *sick?* Your boss lives two floors up. | flur boss wut zeigt guide schock halb klang:ding
+Got a secret? *Floor nine* already knows. | haus:>Your_bed
+Imagine meeting your *teacher* in the elevator. | flur teacher ok guide schock halb klang:ding
+(leise) In *pajamas.* | teacher frech gesicht
+This is Whittier, *Alaska.* | berg guide zeigt froh halb klang:wusch
+272 people. 14 *floors.* | zahl:272;people,_14_floors
+The *army* built it. Then the army *left.* | schnee soldier ok laeuft +luggage halb
+Why would anybody *stay?* | schnee guide sorge friert nah
+The wind can hit over *fifty* miles an hour. | schnee guide panik friert wackel +wind-face halb
+And there's only *one* road in. | berg *automobile
+Straight through a *mountain.* | hoehle guide schock weit ^mountain
+It's the longest road tunnel in *North America.* | hoehle nacht guide denkt nah
+And cars have to share it with *trains.* | hoehle *train *automobile klang:wumm
+At night? It *closes.* | hoehle nacht guide panik nah ^locked klang:schloss
+Miss it, and you're locked out of your *entire town.* | schnee nacht guide kalt friert weit
+So you're racing a *clock.* Through a *mountain.* | auto nacht guide panik wackel klang:uhr
+No traffic. No commute. No *escape.* | papier *automobile *briefcase *door
+Now imagine your *ex* moves in. | flur ex frech guide schock halb
+Same elevator. Every. Single. *Day.* | flur ex froh guide tot nah klang:ding
+And if the elevator *dies?* | papier *elevator *warning klang:aus
+The *whole town* takes the stairs. | flur guide panik laeuft menge weit
+(spannung) But here's what *bugs* me. | zimmer nacht guide ok denkt nah
+Only about *eighty-five* percent live in there. | zahl:85%;live_in_the_tower
+(leise) So... where are the *others?* | schnee nacht guide sorge weit klang:spannung

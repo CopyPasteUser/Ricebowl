@@ -9,4 +9,7 @@ if [ "$(node -p 'process.versions.node.split(".")[0]')" -lt 18 ]; then echo "Nod
 npm install --silent --no-fund --no-audit
 [ -x .venv/bin/pip ] || { rm -rf .venv; python3 -m venv .venv; } || { echo "Python-Umgebung ging nicht. Ubuntu/Debian: sudo apt install python3-venv"; exit 1; }
 .venv/bin/pip install -q --disable-pip-version-check -U edge-tts yt-dlp
+# Lokale Stimmen (Phonon, Kokoro) samt Wortzeiten und Betonung; ohne sie nimmt vv die Online-Stimme
+.venv/bin/pip install -q --disable-pip-version-check -U ptts onnxruntime huggingface_hub praat-parselmouth kokoro-onnx || echo "Hinweis: Die lokalen Stimmen ließen sich nicht einrichten, vv nutzt die Online-Stimme."
+touch .venv/fertig
 node -e "import('./bild.mjs').then(b => console.log('Bereit: ' + b.SETS.length + ' Schauplätze, ' + b.LOOKS.length + ' Looks'))"

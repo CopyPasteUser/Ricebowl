@@ -3,8 +3,8 @@
 S="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 befehl="${1:-hilfe}"; [ $# -gt 0 ] && shift
 case "$befehl" in
-  radar|kanal|ansehen|symbol|bogen|bild|video|einrichten)
-    if [ "$befehl" = einrichten ] || [ ! -d "$S/node_modules/@napi-rs/canvas" ] || [ ! -x "$S/.venv/bin/edge-tts" ]; then bash "$S/setup.sh" || exit 1; fi ;;
+  radar|kanal|ansehen|symbol|bogen|bild|video|geraet|einrichten)
+    if [ "$befehl" = einrichten ] || [ ! -d "$S/node_modules/@napi-rs/canvas" ] || [ ! -d "$S/node_modules/three" ] || [ ! -x "$S/.venv/bin/edge-tts" ] || [ ! -e "$S/.venv/fertig" ]; then bash "$S/setup.sh" || exit 1; fi ;;
 esac
 case "$befehl" in
   radar|kanal|ansehen) exec node "$S/trend.mjs" "$befehl" "$@" ;;
@@ -14,6 +14,8 @@ case "$befehl" in
   video) exec node "$S/video.mjs" "$1" ;;
   format) sed -n "/^## $1 /,/^\$/p" "$S/formate.md" | grep . || { echo "Genres:"; sed -n 's/^## \([a-z]*\) – /  \1: /p' "$S/formate.md"; } ;;
   serien) cat "$S/serien.md" ;;
+  stimmen) cat "$S/stimmen.md" ;;
+  geraet) exec node "$S/geraet.mjs" ;;
   einrichten) ;;
   *) cat <<'HILFE'
 vv radar [genre] [--tage 21]   was läuft gerade weit über dem Üblichen (Liste: kanaele.txt)
@@ -25,6 +27,8 @@ vv symbol WORT [WORT …]        passende Symbolnamen finden (englisch)
 vv bogen FOLGE.txt             Folge prüfen + Übersichtsbild
 vv bild FOLGE.txt NR           eine Einstellung groß
 vv video FOLGE.txt             fertiges Video nach fertig/
+vv stimmen                     alle Stimmen, eigene Aufnahme, Alternativen
+vv geraet                      diesen Rechner prüfen: beste kostenlose Stimme, Dauer je Video
 vv einrichten                  Bibliotheken holen oder auffrischen
 HILFE
   ;;

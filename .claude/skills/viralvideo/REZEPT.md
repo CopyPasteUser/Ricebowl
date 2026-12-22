@@ -37,18 +37,23 @@ Dazu passen zwei Auswertungen von Anbietern (Eigeninteresse beachten): Bei Revid
 - **Wendung:** nach etwa zwei Dritteln kippt die Erwartung.
 - **Ende:** Frage mit zwei Antworten oder Abbruch vor der Auflösung.
 - **Ton:** Stimme vorn, Geräusch auf jeder Handlung, meist −14 bis −16 LUFS. Das Programm stellt −14 ein.
+- **Reiz, an Videos nachgemessen:** Beim 3,5-Mio.-Video steht das Bild nur 9 % der Zeit still, meine ersten Beispiele lagen bei 16 bis 51 %. Jetzt gilt: alle 1 bis 2,5 Sekunden ein neues Bild, höchstens 12 % Stillstand, Musik etwa 15 dB unter der Stimme, auf jeder Handlung ein Geräusch.
+- **Offene Frage:** Eine Frage bleibt bewusst ungelöst, der Streit darüber füllt die Kommentare. Bei wahren Geschichten nimmt der Skill nur Fragen, die wirklich offen sind.
 - **Technik bei whatif.sim (eigene Angabe):** Ein Satz Idee, dann schreibt Claude eine Szenendatei aus fertigen Bausteinen, prüft Einzelbilder und lässt den Laptop rendern. Genau dieses Prinzip nutzt der Skill, nur mit einer viel kürzeren Szenendatei.
 
 ## 3. So arbeitest du
 
-Einmal einrichten, im Ordner deines Ricebowl-Repos (Node ab 18, ffmpeg und Python 3 vorausgesetzt):
+Einmal einrichten, im Ordner deines Ricebowl-Repos. Nötig sind Node ab 18, ffmpeg, Python 3 und für 3D ein Chrome oder Chromium:
 
 ```
 git fetch origin claude/cool-hopper-b1a534
 mkdir -p ~/.claude/skills
 git archive FETCH_HEAD .claude/skills/viralvideo | tar -x -C ~/.claude/skills --strip-components=2
 ~/.claude/skills/viralvideo/vv einrichten
+~/.claude/skills/viralvideo/vv geraet
 ```
+
+`vv geraet` prüft den Rechner und sagt dir, welche kostenlose Stimme dort am besten passt und wie lange ein Video dauert. Beim ersten Mal lädt es rund 520 MB Stimmen, danach geht alles ohne Internet. Dieselben Befehle bringen später auch Verbesserungen auf deinen Rechner. Getestet ist Linux; unter Windows brauchst du WSL, das ist nicht getestet.
 
 Danach in einem eigenen, leeren Ordner starten:
 
@@ -60,23 +65,34 @@ mkdir -p ~/videos && cd ~/videos && claude --model sonnet --effort medium --stri
 |---|---|
 | `/viralvideo trend` | misst, was über dem Üblichen läuft, zerlegt das beste Video und baut daraus eine eigene Folge |
 | `/viralvideo trend grusel` | dasselbe nur für ein Genre |
-| `/viralvideo Warum Gähnen ansteckt` | Video zu deinem Thema |
+| `/viralvideo Warum Gähnen ansteckt` | Video zu deinem Thema, auf Englisch, auch wenn du deutsch schreibst |
+| `/viralvideo Roulette mit römischen Kaisern` | Rad dreht, einer ist ausgebrochen, seine Geschichte |
+| `/viralvideo In this town nobody sleeps` | „In dieser Stadt …“ als wahre oder erfundene Folge |
 | `/viralvideo themen` | 8 bewertete Themen zur Auswahl |
-| `/viralvideo serie angeklagt` | legt die Serie an oder schreibt die nächste Folge |
+| `/viralvideo serie on the loose` | legt die Serie an oder schreibt die nächste Folge |
 
 Ergebnis: `fertig/NAME.mp4` (1080×1920) und `fertig/NAME.post.txt` mit Posting-Text und Quellen. Kleine Änderungen machst du selbst in `NAME.txt` und renderst mit `vv video NAME.txt`. Das kostet keine Tokens. (`vv` liegt in `~/.claude/skills/viralvideo/`.)
 
 ## 4. Verbrauch, Modell, Thinking
 
-Drei echte Durchläufe mit diesem Skill, vom Auftrag bis zum fertigen Video:
+Echte Durchläufe, vom Auftrag bis zum Start des Renderns. Das Rendern selbst läuft auf deinem Rechner und kostet keine Tokens.
 
 | Auftrag | Modell, Thinking | Schritte | neue Tokens | erneut gelesen (Cache) | geschrieben | Wert nach API-Preisen | Ergebnis |
 |---|---|---|---|---|---|---|---|
-| `trend`, Comedy 30 s | Sonnet, medium | 17 | 112k | 1,47 Mio. | 9,6k | 0,52 $ | eigene Idee mit Pointe |
-| Thema, Geschichte 63 s | Sonnet, medium | 14 | 55k | 1,14 Mio. | 9,7k | 0,35 $ | starker Einstieg, Figuren, Wendung |
-| dasselbe Thema | Haiku, medium | 22 | 99k | 1,75 Mio. | 15,7k | 0,04 $ | aufgezählte Fakten, Bilder stehen bis 9 s |
+| **„Roulette mit römischen Kaisern, ausgebrochen ist Nero“, 61 s in 3D** | Sonnet, medium | 21 | 40k | 0,50 Mio. | 9,1k | **0,34 $** | Regeln, Witze, fünf Quellen, offene Frage |
+| alte Fassung: `trend`, Comedy 30 s | Sonnet, medium | 17 | 112k | 1,47 Mio. | 9,6k | 0,52 $ | eigene Idee mit Pointe |
+| alte Fassung: Thema, Geschichte 63 s | Haiku, medium | 22 | 99k | 1,75 Mio. | 15,7k | 0,04 $ | aufgezählte Fakten, Bilder stehen bis 9 s |
 
-Der zweite Lauf profitierte vom Zwischenspeicher des ersten. Einzeln gestartet läge er bei rund 0,50 $. Rechne also mit **etwa einem halben Dollar je Video**. Mit einem Abo zahlst du das nicht extra, es zählt auf dein 5-Stunden- und Wochenlimit. Eine Umrechnung in Prozent veröffentlicht Anthropic nicht. Schau deshalb vor und nach dem ersten Video in `/usage`.
+Rechne mit **0,35 bis 0,50 $ je Video**. Mit einem Abo zahlst du das nicht extra, es zählt auf dein 5-Stunden- und Wochenlimit.
+
+**Wie viele Videos schafft der Pro-Plan?** Anthropic nennt keine festen Zahlen, deshalb ist das eine Schätzung aus den Limit-Anzeigen einer langen Session: Während der Weihnachtsaktion entsprach ein 5-Stunden-Fenster rund 40 $ Token-Wert, eine Woche rund 350 $. Die Aktion zählt laut Presse bis 3.1.2027 den Verbrauch nur halb. Normal bleiben also etwa 20 $ je Fenster und 175 $ je Woche:
+
+| | je 5-Stunden-Fenster | je Woche |
+|---|---|---|
+| normales Pro-Limit | 40 bis 55 Videos | 350 bis 500 Videos |
+| während der Aktion | 80 bis 110 Videos | 700 bis 1.000 Videos |
+
+Das gilt, wenn du sonst nichts mit Claude machst und das Limit nach API-Preisen zählt. In der Praxis bremst eher das Rendern: ein 3D-Video von einer Minute braucht auf vier Prozessorkernen ohne Grafikkarte rund 4 Minuten, ein 2D-Video rund 1 Minute.
 
 **Empfehlung**
 
@@ -86,7 +102,7 @@ Der zweite Lauf profitierte vom Zwischenspeicher des ersten. Einzeln gestartet l
 
 **Weiter sparen**
 
-- Rund die Hälfte der Kosten im ersten Lauf war Start-Ballast: 63k Tokens für Plugins, Skills und Projektregeln, die bei jedem Schritt mitlaufen. In einem leeren Ordner mit `--strict-mcp-config` waren es in zwei Tests nur noch rund 30k. Damit kommt ein Thema-Video rechnerisch auf etwa 0,40 $. Nicht benötigte Plugins abzuschalten senkt es weiter, `/context` zeigt deinen Stand.
+- In einem leeren Ordner mit `--strict-mcp-config` starten. So brauchte der neue Lauf nur 40k neue Tokens, der alte mit allen Plugins 112k. `/context` zeigt deinen Stand.
 - Für jedes Video eine neue Unterhaltung beginnen (`/clear`).
 - Texte selbst in `NAME.txt` ändern und mit `vv video NAME.txt` rendern: 0 Tokens.
 - In Serien `serie.md` pflegen. Dann entfallen Recherche und Figurensuche.
@@ -102,13 +118,13 @@ Jedes Thema bekommt je 0 bis 2 Punkte: greifbar, betrifft „dich“, steigert s
 
 ## 6. Eigene Formate und Serien
 
-Kopierte Videos nimmt TikTok aus den Empfehlungen, wenn nichts Neues dazukommt. Deshalb übernimmt der Skill nur Einstieg und Motor, nie Figuren, Text oder Ende. Elf fertige Serienideen stehen in `serien.md`, fünf Beispielfolgen in `beispiele/`:
+Kopierte Videos nimmt TikTok aus den Empfehlungen, wenn nichts Neues dazukommt. Deshalb übernimmt der Skill nur Einstieg und Motor, nie Figuren, Text oder Ende. 13 fertige Serienideen stehen in `serien.md`, sechs Beispielfolgen in `beispiele/`:
 
-- **Klingt dumm, hat funktioniert:** Wahre Geschichten, die mit einer absurden Tat beginnen. Beispiel: „Sie versenkten ein Flugzeug im Wasser.“
-- **Kevin hat keine Ahnung:** Du kannst etwas, also machst du alles. Kevin kann nichts und bekommt Kekse.
-- **Eine Regel ist gelogen:** Du steckst in Gefahr, bekommst drei Regeln, eine ist ein Mythos.
-- **Angeklagt:** Alltagsdinge vor Gericht. Die Kommentare sind die Jury, das Urteil eröffnet die nächste Folge.
-- **Essens-Liga:** Simulation mit Tabelle. Die Zuschauer schicken Herausforderer.
+- **On the Loose** (3D): Ein Roulette wählt, wer ausgebrochen ist, dann kommt seine wahre Geschichte. Beispiele: Pol Pot und Nero (Drehbuch von Sonnet aus einem Satz, zwei Stellen nachgebessert).
+- **In This Town** (3D, erfunden): eine Stadt, eine Regel, jede Folge eine Regel mehr. Beispiel: „In this town, nobody ever looks up.“
+- **Real Towns** (3D, wahr): echte Orte, die erfunden klingen. Beispiel: Whittier in Alaska, fast alle wohnen in einem Haus.
+- **Who’s Teaching Today?** (3D, Comedy): Das Rad wählt den Vertretungslehrer. Beispiel: eine Gans.
+- **Kevin Wins Again** (2D-Comic): Du kannst etwas, also machst du alles. Kevin kann nichts und bekommt Kekse.
 
 **Testplan:** drei Formate mit je vier Folgen. Nach 72 Stunden zählt Aufrufe geteilt durch das Übliche deines Kanals. Ab dem Dreifachen geht es weiter, sonst ist Schluss. cinemanimationstories hat zwölf Serien angetestet und nur zwei fortgesetzt, beide mit über 2 Mio. Staffeln nach 6 bis 8 Teilen beenden.
 
@@ -118,7 +134,7 @@ Nur anhand ihrer Beschreibungen eingeordnet, nicht installiert und nicht auf Sic
 
 | Skill | Wofür | Unterschied zu diesem hier |
 |---|---|---|
-| WinkLore/ricksclips-style-shorts | Ricks-Clips-Look, 2D-Figuren in 3D-Kulissen | näher am 3D-Look, dafür baut Claude jede Kulisse als Code |
+| WinkLore/ricksclips-style-shorts | Ricks-Clips-Look, 2D-Figuren in 3D-Kulissen | baut jede Kulisse als Code, hier sind 3D-Kulissen fertig eingebaut |
 | artemnovitckii/claude-animation-skills | 16 Stile | große Auswahl, eher Baukasten |
 | maverickmaltin/claude-animate-skills | 6 Skills für Animation | eher Technik als Geschichte |
 | Remotion, HyperFrames | allgemeine Video-Bibliotheken | sehr frei, aber jede Szene wird neu programmiert |
@@ -129,12 +145,15 @@ Vor dem Installieren fremder Skills immer hineinsehen: Sie führen Befehle auf d
 
 - **Kennzeichnung:** TikTok verlangt das KI-Label für realistisch wirkende Bilder, Videos und Stimmen. Im Zweifel einschalten.
 - **Geld (Creator Rewards):** ab 18, 10.000 Follower, 100.000 Aufrufe in 30 Tagen, Videos ab 1 Minute, eigenes Material. Deutschland ist dabei.
-- **Stimme:** Voreingestellt ist die kostenlose Microsoft-Stimme über das inoffizielle Programm edge-tts. Für einen Kanal, der Geld verdient, ist eine lizenzierte Stimme sicherer, zum Beispiel ElevenLabs mit `stimme: eleven VOICE_ID`. Dieser Weg ist eingebaut, aber ungetestet.
+- **Stimme:** Phonon und Kokoro laufen auf deinem Rechner, kosten nichts und dürfen auch in Videos vorkommen, die Geld verdienen (Lizenz Apache 2.0). Die Online-Stimmen über edge-tts sind nur die Reserve, dafür gibt es keine offizielle Freigabe.
+- **Schlimme Figuren:** Bei Diktatoren nie verharmlosen. Zeilen über Opfer tragen `stille`, also kein Witz, kein Slang, kein Effekt.
 - **Fakten:** Zahlen nur mit `quelle:`. Falsche Gesundheitstipps kosten Reichweite und Vertrauen.
 
 ## 9. Grenzen
 
-- Der Look ist gezeichnetes Papier, Comic, Skizze, Neon, Pixel oder VHS. 3D-Kulissen und fotorealistische KI-Videos kann der Skill nicht.
+- Looks: 3D-Knetfiguren, Papier, Comic, Skizze, Neon, Pixel und VHS. Fotorealistische KI-Videos kann der Skill nicht.
+- Die Stimmen auf dem eigenen Rechner sprechen nur Englisch. Andere Sprachen laufen über die Online-Reserve.
+- Ob eine Stimme gefällt, kann Claude nicht hören, nur messen (Verständlichkeit, Klangqualität, Abwechslung). Dein Ohr entscheidet.
 - Viralität lässt sich nicht garantieren. Das Radar zeigt, was bei anderen lief. Ob es bei dir läuft, zeigt nur der Test.
 - TikTok und YouTube ändern ihre Seiten öfter. Liefert das Radar nichts mehr, hilft meist `vv einrichten`.
 - YouTube-Videos ließen sich in der Cloud nicht zerlegen, nur die Aufrufzahlen lesen. TikTok ging.
