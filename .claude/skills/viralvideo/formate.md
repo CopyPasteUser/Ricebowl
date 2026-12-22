@@ -1,5 +1,16 @@
 # Formate – Belege selbst gemessen am 22.12.2026 auf TikTok, falls nicht anders vermerkt
 
+## handy – Die Figur lebt in deinem Handy (eigenes Format „Keep Dave Alive“)
+Beleg: selbst erfunden, deshalb Pilot: 3 Folgen, dann Zahlen vergleichen. Reiz: Die Uhr über Daves Kopf zeigt die echte Restzeit des Videos, bei null stirbt er, und er sieht dich.
+Hook: „This is *Dave.* When this video *ends*, Dave dies.“ + Uhr. Jede Folge beginnt mit „This is *Dave.*“.
+Bogen: Regel (0–3 s) · Daves neue Idee · 3–5 Versuche, jeder nutzt etwas, das nur ein Handy kann · bei 0:15 geht es schief · bei 0:05 Erkenntnis · Ende kippt in den Anfang oder öffnet einen neuen Faden.
+Maße: 61–64 s, 45–52 Zeilen, rund 190 Wörter, Erzähler trocken und leise, Dave laut. `vv starten dave` legt die Serie mit drei fertigen Folgen an, von dort Kopf und Ton übernehmen.
+Kopf: `look: 3d`, `rahmen: handy striche=980` (Strichliste an der Wand), `ton: uhr`.
+Orte: `handy` · `zuschauer` (Daves Blick: du als Riesengesicht im Bett) · `klo` (du im Bad) · `nachttisch` (draußen neben dem Handy). Haltungen: `klopft klebt klammert dich schaut winkt`.
+Uhr: `uhr:an` ab dieser Zeile · `uhr:+5` `uhr:-1` Sprung · `uhr:0` hier ist null (sonst am Videoende), danach zählt sie ins Minus · `uhr:aus`.
+Tricks: `trick:pause` (alles friert ein) · `wisch` (Daumen schiebt Dave weg) · `spiel` (Gameplay unten) · `kreis;290,1000` · `blinzel;0,.45` und `zwinker` und `niesen;1` und `starr` (deine Augen, auch an `zuschauer`) · `riss` · `daumen;kommt` und danach `daumen` (dein Daumen senkt sich, dann wischt er) · `raus` (Dave steigt aus dem Bild, danach `nachttisch`) · `kippen;links` · `nachricht;Mom;Call_me` · `schwarz` · `tuer;4` (Tür im Dunkeln, geht in der 4. Zeile danach auf).
+Grenzen: nie zum Luftanhalten oder zu Mutproben auffordern, kein „like, sonst stirbt er“, keine Timer-Challenge-Hashtags. Dave ist komisch, sein Ende bleibt schwarzer Bildschirm.
+
 ## roulette – Das Rad wählt, dann trifft es dich
 Beleg: Vorbild ist „Dictator Roulette“ (YouTube Shorts); eigene Messung fehlt, als Pilot testen. Geht mit allem: Diktatoren, Tiere, Berufe, Jahreszahlen, Strafen, Krankheiten, Chefs.
 Hook: „One of these X just *escaped.*“ / „One of these animals is your *substitute teacher.*“ Erste Zeile = `roulette:` mit 6–8 Einträgen, dann `[1.1] | =`.

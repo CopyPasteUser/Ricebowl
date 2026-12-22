@@ -27,6 +27,7 @@ Jede Folge ist allein verständlich, trägt einen sichtbaren Rest der letzten (n
 Drei Formate mit je 4 Folgen. Nach 72 h zählt Views ÷ üblicher Wert des eigenen Kanals: ab 3x fortsetzen, sonst beenden. So machte es der stärkste Serienkanal: 12 Pilotfolgen, nur 2 fortgesetzt, beide über 2 Mio. Fällt eine Serie zwei Folgen in Folge unter 1x: Finale, neue Staffel oder neuer Dreh.
 
 ## Startklare eigene Serien
+- **Keep Dave Alive** (handy): Dave wohnt hinter der Scheibe, über ihm läuft die echte Restzeit des Videos. Jede Folge ein neuer Versuch, das Ende zu überleben. `vv starten dave` kopiert drei fertige Folgen und `serie.md` nach `serien/dave/`.
 - **On the Loose** (roulette): Das Rad stoppt auf einer Schreckensfigur der Geschichte, sie ist „ausgebrochen“, du erlebst ihre Herrschaft Stunde für Stunde. Am Ende eine echte offene Frage zu ihrem Tod oder Verschwinden.
 - **Who's Teaching Today?** (roulette/comedy): Jeden Tag ein neues Tier als Vertretungslehrer. Tyler verschwindet jede Folge, die Klasse gründet immer neue Regierungen.
 - **In This Town** (stadt/grusel): Eine Stadt, jede Folge eine Regel, die niemand erklärt. Die Regeln widersprechen sich langsam.

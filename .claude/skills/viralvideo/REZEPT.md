@@ -36,8 +36,8 @@ Dazu passen zwei Auswertungen von Anbietern (Eigeninteresse beachten): Bei Revid
 - **Takt:** ein Gedanke je Bild. Das 3,5-Mio.-Video hat rund 175 Wörter in 67 s, im Schnitt 3,7 Wörter je Satz.
 - **Wendung:** nach etwa zwei Dritteln kippt die Erwartung.
 - **Ende:** Frage mit zwei Antworten oder Abbruch vor der Auflösung.
-- **Ton:** Stimme vorn, Geräusch auf jeder Handlung, meist −14 bis −16 LUFS. Das Programm stellt −14 ein.
-- **Reiz, an Videos nachgemessen:** Beim 3,5-Mio.-Video steht das Bild nur 9 % der Zeit still, meine ersten Beispiele lagen bei 16 bis 51 %. Jetzt gilt: alle 1 bis 2,5 Sekunden ein neues Bild, höchstens 12 % Stillstand, Musik etwa 15 dB unter der Stimme, auf jeder Handlung ein Geräusch.
+- **Ton:** Stimme vorn, meist −14 bis −16 LUFS, das Programm stellt −14 ein. Geräusche sitzen nur auf Handlungen, die man sieht, sind nach oben gedämpft und wechseln sich ab. Die Musik folgt der Stimmung und wechselt an den Wendungen.
+- **Reiz, an Videos nachgemessen:** Beim 3,5-Mio.-Video steht das Bild nur 9 % der Zeit still, meine ersten Beispiele lagen bei 16 bis 51 %. Jetzt gilt: alle 1 bis 2,5 Sekunden ein neues Bild, höchstens 12 % Stillstand, Musik etwa 15 dB unter der Stimme.
 - **Offene Frage:** Eine Frage bleibt bewusst ungelöst, der Streit darüber füllt die Kommentare. Bei wahren Geschichten nimmt der Skill nur Fragen, die wirklich offen sind.
 - **Technik bei whatif.sim (eigene Angabe):** Ein Satz Idee, dann schreibt Claude eine Szenendatei aus fertigen Bausteinen, prüft Einzelbilder und lässt den Laptop rendern. Genau dieses Prinzip nutzt der Skill, nur mit einer viel kürzeren Szenendatei.
 
@@ -70,8 +70,9 @@ mkdir -p ~/videos && cd ~/videos && claude --model sonnet --effort medium --stri
 | `/viralvideo In this town nobody sleeps` | „In dieser Stadt …“ als wahre oder erfundene Folge |
 | `/viralvideo themen` | 8 bewertete Themen zur Auswahl |
 | `/viralvideo serie on the loose` | legt die Serie an oder schreibt die nächste Folge |
+| `/viralvideo serie dave: Kevin zieht ein` | nächste Folge von „Keep Dave Alive“ |
 
-Ergebnis: `fertig/NAME.mp4` (1080×1920) und `fertig/NAME.post.txt` mit Posting-Text und Quellen. Kleine Änderungen machst du selbst in `NAME.txt` und renderst mit `vv video NAME.txt`. Das kostet keine Tokens. (`vv` liegt in `~/.claude/skills/viralvideo/`.)
+Ergebnis: `fertig/NAME.mp4` (1080×1920) und `fertig/NAME.post.txt` mit Posting-Text und Quellen. Kleine Änderungen machst du selbst in `NAME.txt` und renderst mit `vv video NAME.txt`. Das kostet keine Tokens. Stört dich nur Musik oder ein Geräusch, reicht `vv ton NAME.txt`, das dauert Sekunden. `vv starten dave` legt dir die Serie „Keep Dave Alive“ mit drei fertigen Folgen in den Ordner. (`vv` liegt in `~/.claude/skills/viralvideo/`.)
 
 ## 4. Verbrauch, Modell, Thinking
 
@@ -118,8 +119,9 @@ Jedes Thema bekommt je 0 bis 2 Punkte: greifbar, betrifft „dich“, steigert s
 
 ## 6. Eigene Formate und Serien
 
-Kopierte Videos nimmt TikTok aus den Empfehlungen, wenn nichts Neues dazukommt. Deshalb übernimmt der Skill nur Einstieg und Motor, nie Figuren, Text oder Ende. 13 fertige Serienideen stehen in `serien.md`, sechs Beispielfolgen in `beispiele/`:
+Kopierte Videos nimmt TikTok aus den Empfehlungen, wenn nichts Neues dazukommt. Deshalb übernimmt der Skill nur Einstieg und Motor, nie Figuren, Text oder Ende. 14 fertige Serienideen stehen in `serien.md`, neun Beispielfolgen in `beispiele/`:
 
+- **Keep Dave Alive** (3D, eigenes Format): Dave lebt hinter der Scheibe deines Handys. Über seinem Kopf läuft die echte Restzeit des Videos, bei null stirbt er, und er weiß es. Jede Folge probiert er etwas, das nur ein Handy kann: Pause, Wischen, Blinzeln, Gameplay. Du kommst selbst vor, als Riesengesicht vor der Scheibe. Das Ende bleibt offen, die Kommentare schlagen den nächsten Versuch vor. Serienbuch: `beispiele/dave/serie.md`.
 - **On the Loose** (3D): Ein Roulette wählt, wer ausgebrochen ist, dann kommt seine wahre Geschichte. Beispiele: Pol Pot und Nero (Drehbuch von Sonnet aus einem Satz, zwei Stellen nachgebessert).
 - **In This Town** (3D, erfunden): eine Stadt, eine Regel, jede Folge eine Regel mehr. Beispiel: „In this town, nobody ever looks up.“
 - **Real Towns** (3D, wahr): echte Orte, die erfunden klingen. Beispiel: Whittier in Alaska, fast alle wohnen in einem Haus.
@@ -146,6 +148,7 @@ Vor dem Installieren fremder Skills immer hineinsehen: Sie führen Befehle auf d
 - **Kennzeichnung:** TikTok verlangt das KI-Label für realistisch wirkende Bilder, Videos und Stimmen. Im Zweifel einschalten.
 - **Geld (Creator Rewards):** ab 18, 10.000 Follower, 100.000 Aufrufe in 30 Tagen, Videos ab 1 Minute, eigenes Material. Deutschland ist dabei.
 - **Stimme:** Phonon und Kokoro laufen auf deinem Rechner, kosten nichts und dürfen auch in Videos vorkommen, die Geld verdienen (Lizenz Apache 2.0). Die Online-Stimmen über edge-tts sind nur die Reserve, dafür gibt es keine offizielle Freigabe.
+- **Musik und Geräusche:** 13 eigene Stücke, erzeugt mit dem freien Modell [ACE-Step 1.5](https://huggingface.co/ACE-Step/Ace-Step1.5) (MIT-Lizenz, laut Anbieter auch für Videos, die Geld verdienen). Geräusche aus `@fastmotion/sfx` (CC0) und selbst gebaut. Ein eigenes Lied geht mit `ton: datei.mp3`.
 - **Schlimme Figuren:** Bei Diktatoren nie verharmlosen. Zeilen über Opfer tragen `stille`, also kein Witz, kein Slang, kein Effekt.
 - **Fakten:** Zahlen nur mit `quelle:`. Falsche Gesundheitstipps kosten Reichweite und Vertrauen.
 

@@ -20,9 +20,9 @@ Uncle Bob's *phone.* | you sorge +printer +mobile-phone halb klang:richtig
 @YOU_VS_KEVIN 3 : 0
 Aunt Linda's *laptop.* | you muede +printer +mobile-phone +laptop halb klang:richtig
 @YOU_VS_KEVIN 5 : 0
-(laut) And *everybody's* TV! | *television *television *television klang:wumm
+(laut) And *everybody's* TV! | *television *television *television klang:wumm musik:jagd
 Dinner's ready. You're behind the *couch.* | kueche you muede denkt ^electric-plug dunkel nah
-(froh) And cousin *Kevin?* | zimmer kevin froh sitzt nah klang:kratzer
+(froh) And cousin *Kevin?* | zimmer kevin froh sitzt nah klang:kratzer musik:froh
 Kevin is on his third *plate.* | kueche kevin froh +poultry-leg +bread nah
 GRANDMA: Kevin, can *you* take a look? | zimmer grandma ok haelt:laptop kevin ok halb
 KEVIN: Me? *No idea.* | kevin frech gesicht
@@ -30,9 +30,9 @@ GRANDMA: Aww, that's okay. Have a *cookie.* | grandma froh haelt:cookie kevin fr
 @YOU_VS_KEVIN 9 : 0
 You get the neighbor's *router.* | you panik +printer +laptop +satellite-antenna +television halb klang:fail
 [1.0] | kevin froh trinkt:hot-beverage +cookie gesicht
-(leise) Fun fact. Kevin studies *computer science.* | kevin frech nah ^graduation-cap klang:ding
+(leise) Fun fact. Kevin studies *computer science.* | kevin frech nah ^graduation-cap klang:ding musik:drama
 [0.9] | you wut gesicht klang:herz
 Next year, *you* have no idea. | you frech zeigt nah klang:schloss
-Absolute *W* for Kevin. | *trophy *cookie klang:fanfare
+Absolute *W* for Kevin. | *trophy *cookie klang:fanfare musik:froh
 So who are *you* this Christmas? | wahl:1=The_family_IT~hammer-and-wrench;2=Kevin~cookie
 [2.2]

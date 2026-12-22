@@ -35,8 +35,8 @@ Nobody ever *moves* them. | =
 (leise) Breathing. *Above* the roofs. | stadt nacht dunkel me panik steht weit
 Everybody outside just *froze.* | strasse nacht me panik menge weit
 And the neighbor's dog looked *up.* | strasse nacht dog schock gesicht klang:wumm
-[0.6] | papier dunkel ohne
-(leise) There is no dog *anymore.* | strasse nacht *bone klang:runter
+[0.6] | papier dunkel ohne musik:still
+(leise) There is no dog *anymore.* | strasse nacht *bone klang:runter musik:grusel
 Then my phone *buzzed.* | strasse nacht me schock haelt:mobile-phone nah klang:handy
 One new photo. It's *me.* | papier *mobile-phone *camera klang:kamera
 (langsam) From *above.* | strasse nacht me panik oben klang:wumm

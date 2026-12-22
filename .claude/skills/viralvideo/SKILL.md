@@ -1,6 +1,6 @@
 ---
 name: viralvideo
-description: Macht fertige Hochkant-Videos (TikTok, Shorts, Reels) in 3D oder 2D aus einer kurzen Textdatei, mit Stimmen, Musik und Geräuschen – Roulette, „In this town …“, Wissen, wahre Geschichten, Drama, Comedy, Grusel, Chat-Story, stumme Geschichte, Quiz, Simulation. Nutzen, sobald ein Video, eine Folge, eine Serie oder Videothemen gewünscht sind oder gefragt wird, was gerade viral geht.
+description: Macht fertige Hochkant-Videos (TikTok, Shorts, Reels) in 3D oder 2D aus einer kurzen Textdatei, mit Stimmen, Musik und Geräuschen – Figur im Handy („Keep Dave Alive“), Roulette, „In this town …“, Wissen, wahre Geschichten, Drama, Comedy, Grusel, Chat-Story, stumme Geschichte, Quiz, Simulation. Nutzen, sobald ein Video, eine Folge, eine Serie oder Videothemen gewünscht sind oder gefragt wird, was gerade viral geht.
 argument-hint: "[Thema | trend | serie NAME | themen]"
 model: sonnet
 effort: medium
@@ -18,13 +18,13 @@ Ein Video ist eine Textdatei (Storyboard). Stimmen, Schnitt, Musik, Geräusche u
 1. **Auftrag**
    - *Thema genannt*: weiter mit 2.
    - *`trend`* („schau, was viral geht, und mach mir so eins“): `vv radar [genre]`. Nimm den Ausreißer, dessen Idee ohne Vorwissen in einem Satz klar ist, höchstens zwei zum Vergleich. `vv ansehen URL`, dann `trend.png` ansehen. Schreib drei Zeilen: **Hook** (was in 3 s passiert), **Motor** (warum man weiterschaut), **Neu** (was bei uns anders ist). Fertig, wenn Hook und Motor übernommen sind und unter „Neu“ Figuren, Thema und Ende eigene sind.
-   - *`serie NAME`*: `serien/NAME/serie.md` lesen, nächste Folge in denselben Ordner schreiben. Gibt es die Serie noch nicht, erst nach `vv serien` anlegen.
+   - *`serie NAME`*: `serien/NAME/serie.md` lesen, nächste Folge in denselben Ordner schreiben. Gibt es die Serie noch nicht: `vv starten dave` für „Keep Dave Alive“, sonst erst nach `vv serien` anlegen.
    - *`themen`* oder neue Serie: `vv serien` ausgeben und danach vorgehen.
-2. **Format**: ein Genre wählen (roulette, stadt, wissen, story, drama, comedy, grusel, chat, stumm, quiz, sim) und dessen Bauplan holen: `vv format roulette`.
+2. **Format**: ein Genre wählen (handy, roulette, stadt, wissen, story, drama, comedy, grusel, chat, stumm, quiz, sim) und dessen Bauplan holen: `vv format roulette`.
 3. **Fakten**: für jede Zahl und jede Aussage zu Gesundheit, Recht, Geschichte oder echten Personen eine Quelle suchen (höchstens 3 Suchen) und als `quelle:` eintragen. Fiktion überspringt das. Zitate und „letzte Worte“ nur so, wie die Quelle sie schildert, viele berühmte sind erfunden. Fertig, wenn jede Zahl belegt ist.
 4. **Storyboard** `NAME.txt` schreiben.
 5. **Prüfen**: `vv bogen NAME.txt`, das Übersichtsbild einmal ansehen, alle Mängel in einem Zug mit dem Edit-Werkzeug ändern (andere Shell-Befehle als `vv` brauchen eine Freigabe). Fertig, wenn jede Warnung behoben oder begründet ist und jedes Bild auch ohne Ton zum Satz passt.
-6. **Rendern** (Zeitlimit 10 min, im Hintergrund starten): `vv video NAME.txt` ergibt `fertig/NAME.mp4` und `fertig/NAME.post.txt`. Bei Serien eine Zeile in `serie.md` ergänzen. Antwort in höchstens 5 Zeilen: Pfad, Idee, Vorschlag für die nächste Folge.
+6. **Rendern** (Zeitlimit 10 min, im Hintergrund starten): `vv video NAME.txt` ergibt `fertig/NAME.mp4` und `fertig/NAME.post.txt`. Gefällt nur der Ton nicht: ändern und `vv ton NAME.txt`, das dauert Sekunden. Bei Serien eine Zeile in `serie.md` ergänzen. Antwort in höchstens 5 Zeilen: Pfad, Idee, Vorschlag für die nächste Folge.
 
 ## Goldene Regeln
 
@@ -62,12 +62,13 @@ Or did *somebody* stop it? | papier wahl:1=His_heart~anatomical-heart;2=Somebody
 [2.2]
 ```
 
-- **Zeile**: `Sprechertext mit *Betonung* | Bildwörter`. Ohne Bildwörter läuft das Bild weiter. `[1.2]` = 1,2 s ohne Sprache. `NAME:` = diese Figur spricht (Mund und Kamera folgen). `_` = Leerzeichen, `#` am Anfang = Kommentar.
+- **Zeile**: `Sprechertext mit *Betonung* | Bildwörter`. Ohne Bildwörter läuft das Bild weiter, auch bei `= klang:X` und `= musik:X`. `[1.2]` = 1,2 s ohne Sprache. `NAME:` = diese Figur spricht (Mund und Kamera folgen). `_` = Leerzeichen, `#` am Anfang = Kommentar.
 - **Stimme**: `stimme: Trevor`, wahlweise mit Tempo (`Trevor +5%`); je Figur `stimme=NAME`. Erzähler: Trevor, Russell, Hugh, am_michael (vom Nutzer gewählt), Easton, Miles; Frauen: Zoey, Harper, Delia, Maeve, af_heart. Schauspieler: Old_Mortlake (raunender Totengräber), Azgorath (Dämon), The_Thing_Under_the_Stairs (Monster), Captain_Silas_Blackwater (Pirat), Fennick_the_Young_Elf (Kind), Fairy_Godmother (Oma), Master_Aldric (Zauberer), Grub_the_Ogre (Oger), Sir_Bramwell (Ritter), The_Snow_Queen, Morwenna_of_the_Deep. Alle laufen kostenlos auf dem eigenen Rechner und sprechen nur Englisch; für andere Sprachen Online-Stimmen wie `de-DE-FlorianMultilingualNeural`. Eigene Aufnahme des ganzen Textes: `stimme: datei aufnahme.m4a`.
 - **Regie** in Klammern am Zeilenanfang: `(laut) (leise) (froh) (ernst) (spannung) (schnell) (langsam)`. Ohne Angabe entscheiden Satzzeichen und Stimmung der Figur. `*Wörter*` werden höher, lauter und länger gesprochen: je Zeile 1–2.
 - **Anzeige** oben links: `@NAME Wert | 0.8` gilt ab der nächsten Zeile (0–1 = Balken, unter 0.75 schlägt ein Herz). `@aus` blendet sie aus.
 - **Look**: 3d (braucht Chrome oder Chromium), papier, comic, skizze, neon, pixel, vhs.
-- **Musik** `ton:` spannung phonk froh schleich grusel episch quiz ruhig still, oder `musik.mp3 0.15`. Übergänge, Aufprall und Herzschlag vertont das Programm selbst.
+- **Musik** `ton:` nach Stimmung der Folge, `musik:STIL` als Bildwort wechselt ab dieser Zeile (1–3 Wechsel, immer an einer Wendung): schleich (frech, heimlich) · uhr (Countdown) · spannung (Doku) · duster (Verbrechen) · grusel · episch · phonk (Angeber, Schurke) · froh · ruhig (warm) · wunder (Staunen) · drama (Seifenoper) · jagd (Verfolgung) · quiz · still, oder `musik.mp3 0.15`.
+- **Geräusche** setzt das Programm selbst, gedämpft und ohne Wiederholung. `klang:` nur für etwas, das man im Bild sieht, höchstens viermal je Video.
 
 Bildwörter in beliebiger Reihenfolge; Ort und Figuren bleiben, bis andere genannt werden, `nacht` und `dunkel` gelten nur für ihre Zeile:
 

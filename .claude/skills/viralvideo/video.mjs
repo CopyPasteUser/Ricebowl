@@ -9,12 +9,13 @@ import { createCanvas, loadImage } from '@napi-rs/canvas';
 import * as B from './bild.mjs'; import { arena } from './sim.mjs';
 
 import { starte } from './drei.mjs';
-import { tonspur, pcm, KLANG, klangDa, TON } from './klang.mjs';
+import { rest, nieszeit, DU } from './uhr.mjs';
+import { tonspur, pcm, KLANG, klangDa, tonDa, TONE, zaehlung } from './klang.mjs';
 const HIER = path.dirname(fileURLToPath(import.meta.url)), FPS = 30, SR = 44100;
-const KOPF = ['titel', 'marke', 'stimme', 'look', 'figur', 'ton', 'hook', 'sprache', 'post', 'quelle'], EIN = ['karte', 'zahl', 'balken', 'koerper', 'chat', 'wahl', 'teaser', 'arena', 'groesse', 'roulette', 'haus'];
+const KOPF = ['titel', 'marke', 'stimme', 'look', 'figur', 'ton', 'hook', 'sprache', 'post', 'quelle', 'rahmen'], EIN = ['karte', 'zahl', 'balken', 'koerper', 'chat', 'wahl', 'teaser', 'arena', 'groesse', 'roulette', 'haus'];
 const STIMMKLANG = 'highpass=f=75,acompressor=threshold=-17dB:ratio=2:attack=8:release=140:makeup=2.5,equalizer=f=240:t=q:w=1.1:g=-1.5,equalizer=f=3600:t=q:w=1:g=3,equalizer=f=9000:t=q:w=1:g=2';
 const ART = { set: B.SETS, mood: B.MOODS, pose: B.POSEN, cam: B.KAMERA, mv: B.FAHRT, f: ['dunkel', 'nacht', 'blitz', 'blau', 'stumm', 'stille', 'menge'] };
-const GESTE = ['zeigt', 'haelt', 'hoch', 'denkt', 'trinkt'], frei = s => s.replace(/_/g, ' ').trim(), num = s => parseFloat(String(s).replace(',', '.'));
+const GESTE = ['zeigt', 'haelt', 'hoch', 'denkt', 'trinkt', 'klopft', 'klebt', 'klammert', 'dich', 'schaut', 'winkt'], DAUER = ['spiel', 'kreis', 'riss', 'kippen', 'schwarz', 'tuer', 'starr'], frei = s => s.replace(/_/g, ' ').trim(), num = s => parseFloat(String(s).replace(',', '.'));
 const ascii = s => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss');
 const norm = s => s.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]/gu, '');
 const nahe = (w, l) => l.map(x => { let d = Math.abs(x.length - w.length); for (let i = 0; i < Math.min(x.length, w.length); i++) d += x[i] !== w[i]; return [d, x]; }).sort((a, b) => a[0] - b[0]).slice(0, 3).map(x => x[1]);
@@ -40,7 +41,8 @@ function lies(datei) {
     else { let hl = false; s.woerter = txt.split(/\s+/).map(w => { const h = hl || w[0] === '*' || /^[„"(]\*/.test(w); for (const c of w) if (c === '*') hl = !hl; return { s: w.replace(/\*/g, ''), hl: h }; }).filter(w => w.s); }
     shots.push(s); vor = s;
   });
-  if (!TON.includes(k.ton) && k.ton !== 'puls' && !fs.existsSync(path.resolve(k.dir, k.ton.split(/\s+/)[0]))) fehler.push(`ton: „${k.ton}“ gibt es nicht (${TON.join(', ')} oder eine Musikdatei)`);
+  if (!tonDa(k.ton, k.dir)) fehler.push(`ton: „${k.ton}“ gibt es nicht (${TONE.join(', ')} oder eine Musikdatei)`);
+  if (k.rahmen) { const [art, ...r] = k.rahmen.split(/\s+/); k.rahmen = { art, ...Object.fromEntries(r.map(x => x.split('='))) }; if (art !== 'handy' || k.look !== '3d') fehler.push('rahmen: es gibt „handy“, und es braucht „look: 3d“'); }
   if (!shots.length) fehler.push('keine einzige Einstellung gefunden (Format: Text | Bild)');
   if (!B.LOOKS.includes(k.look)) fehler.push(`look: „${k.look}“ gibt es nicht (${B.LOOKS.join(', ')})`);
   for (let i = 0; i < shots.length; i++) if (shots[i].chatAuto) { // Chat: jede Sprecherzeile wird eine Nachricht
@@ -51,7 +53,8 @@ function lies(datei) {
 }
 function bau(bild, vor, k, f, sp) {
   const schnitt = sp && sp !== vor.redet && !vor.ein && vor.leute.length > 1 && vor.leute.some(l => l.wer === sp);
-  if (bild === '=' && !schnitt) return { ...vor, steht: true, neu: false, stamp: null, klang: null, redet: sp, f: { ...vor.f, stumm: false, blitz: false, zaehler: false }, weiter: (vor.weiter || 0) + 1 };
+  const nur = /^=(\s+(klang|musik|uhr):\S+)+$/i.test(bild), dazu = nur && !schnitt ? bau(bild.replace(/^=\s*/, ''), vor, k, f, sp) : {}; // „= klang:x“: Bild läuft weiter, nur Ton oder Uhr ändern sich
+  if ((bild === '=' || nur) && !schnitt) return { ...vor, steht: true, neu: false, stamp: null, klang: dazu.klang, musik: dazu.musik, uhr: dazu.uhr, trick: DAUER.includes(vor.trick?.art) ? vor.trick : null, redet: sp, f: { ...vor.f, stumm: false, blitz: false, zaehler: false }, weiter: (vor.weiter || 0) + 1 };
   const ruhig = l => ({ ...l, pose: GESTE.includes(l.pose) ? 'steht' : l.pose, hand: null, trink: null }), s = { set: vor.set, foto: vor.foto, leute: vor.leute.map(ruhig), cam: null, mv: null, ein: null, wert: [], props: [], ueber: [], f: {}, redet: sp, nr2: (vor.nr2 || 0) + 1 }; let fig = true, cur = null, genannt = false;
   const wen = () => cur ||= s.leute.find(l => l.wer === sp) || s.leute[0] || (s.leute.push({ wer: 'knick', mood: 'ok', pose: 'steht' }), s.leute[0]);
   for (const w0 of bild.replace(/,(?=\s|$)/g, ' ').split(/\s+/).filter(x => x !== '=')) {
@@ -66,10 +69,13 @@ function bau(bild, vor, k, f, sp) {
     else if (key === 'jahr') s.jahr = frei(val);
     else if (key === 'bild' && val) { s.foto = path.resolve(k.dir, val); if (!fs.existsSync(s.foto)) f(`Bilddatei ${val} nicht gefunden`); }
     else if (key === 'klang' && val) { s.klang = val; if (!klangDa(val) && !fs.existsSync(path.resolve(k.dir, val))) f(`Klang „${val}“ gibt es nicht (${KLANG.join(', ')} oder eine Datei)`); }
+    else if (key === 'uhr' && val) { s.uhr = val.split(';'); if (s.uhr.some(x => !/^(an|aus|0|[+-]\d+)$/.test(x))) f(`uhr:${val} – möglich: uhr:an, uhr:+5, uhr:-1, uhr:0, uhr:aus`); }
+    else if (key === 'trick' && val) { const [art, ...w] = val.split(';').map(frei); s.trick = { art, wert: w }; if (!B.TRICKS.includes(art)) f(`Trick „${art}“ gibt es nicht (${B.TRICKS.join(', ')})`); else if (!k.rahmen && !['kreis', 'blinzel', 'zwinker', 'riss', 'pause'].includes(art)) f(`trick:${art} braucht im Kopf „rahmen: handy“`); }
+    else if (key === 'musik' && val) { s.musik = val; if (!tonDa(val, k.dir)) f(`Musik „${val}“ gibt es nicht (${TONE.join(', ')} oder eine Datei)`); }
     else if (key === 'haelt') { wen().pose = 'haelt'; cur.hand = val || null; } else if (key === 'trinkt') { wen().pose = 'trinkt'; cur.trink = val || 'teacup-without-handle'; }
     else if (key === 'ohne') fig = false;
     else if (k.cast[key]) { if (!genannt) s.leute = []; genannt = true; const alt = vor.leute.find(l => l.wer === key); s.leute.push(cur = alt ? ruhig(alt) : { wer: key, mood: 'ok', pose: 'steht' }); }
-    else { const a = Object.keys(ART).find(a => ART[a].includes(key)); if (!a) f(`„${w0}“ kenne ich nicht – meintest du ${nahe(key, [...Object.values(ART).flat(), ...EIN, 'stempel', 'jahr', 'ohne', 'klang', 'bild', ...Object.keys(k.cast)]).join(' / ')}?`); else if (a === 'f') s.f[key] = true; else if (a === 'mood' || a === 'pose') wen()[a] = key; else { s[a] = key; if (a === 'set') s.foto = null; } }
+    else { const a = Object.keys(ART).find(a => ART[a].includes(key)); if (!a) f(`„${w0}“ kenne ich nicht – meintest du ${nahe(key, [...Object.values(ART).flat(), ...EIN, 'stempel', 'jahr', 'ohne', 'klang', 'musik', 'trick', 'uhr', 'bild', ...Object.keys(k.cast)]).join(' / ')}?`); else if (a === 'f') s.f[key] = true; else if (a === 'mood' || a === 'pose') wen()[a] = key; else { s[a] = key; if (a === 'set') s.foto = null; } }
   }
   if (s.leute.length > 4) f('höchstens 4 Figuren in einem Bild');
   if (s.ein === 'wahl') s.wert.forEach(w => w.includes('=') || f(`wahl braucht 1=Text;2=Text, nicht „${w}“`));
@@ -81,7 +87,7 @@ function bau(bild, vor, k, f, sp) {
   s.cam ||= neuSet ? (viele ? 'weit' : 'halb') : neuStimmung && ['panik', 'schock', 'tot'].includes(wort.mood) ? 'gesicht' : viele && !sp ? 'weit' : viele ? (s.nr2 % 3 ? 'nah' : 'halb') : vor.cam === 'halb' ? 'nah' : 'halb'; // Regie ohne Angabe
   return s;
 }
-const symbole = s => [...s.props, ...s.ueber, ...s.leute.flatMap(l => [l.hand, l.trink]), ...(s.ein === 'gross' || s.ein === 'koerper' ? s.wert : []), s.ein === 'karte' && s.wert[2], ...(['wahl', 'arena', 'groesse', 'roulette', 'haus'].includes(s.ein) ? s.wert.map(w => w.split('~')[1]) : [])].filter(x => x && x[0] !== '@');
+const symbole = s => [...(s.trick?.art === 'wisch' ? ['cat-with-tears-of-joy'] : []), ...s.props, ...s.ueber, ...s.leute.flatMap(l => [l.hand, l.trink]), ...(s.ein === 'gross' || s.ein === 'koerper' ? s.wert : []), s.ein === 'karte' && s.wert[2], ...(['wahl', 'arena', 'groesse', 'roulette', 'haus'].includes(s.ein) ? s.wert.map(w => w.split('~')[1]) : [])].filter(x => x && x[0] !== '@');
 const koepfe = k => Object.values(k.cast).flatMap(c => [c.kopf, c.hut]).filter(Boolean);
 
 // ---------- Stimme: liefert Ton + Zeit jedes Wortes; alles wird zwischengespeichert ----------
@@ -140,6 +146,12 @@ async function sprichRoh(w, { art, r }, cache, stil) {
   return { y: pcm(f + (lok ? '.wav' : '.mp3'), 1, STIMMKLANG), zeit: zuordnen(woerter, JSON.parse(fs.readFileSync(f + '.json'))) };
 }
 
+// ---------- Uhr und Handy-Tricks: Zeiten und Geräusche ----------
+function zeituhr(shots, dauer) { const S = shots.filter(s => s.uhr); if (!S.length) return null; const t = w => S.find(s => s.uhr.includes(w))?.t0; const ende = t('0') ?? dauer, tot = shots.find(s => s.trick?.art === 'schwarz' && s.t0 >= ende - .01); return { an: t('an') ?? 0, aus: t('aus') ?? (tot ? tot.t0 + .95 : undefined), ende, spruenge: S.flatMap(s => s.uhr.filter(x => /^[+-]/.test(x)).map(x => [s.t0 + .12, +x])), pausen: shots.filter(s => s.trick?.art === 'pause').map(s => [s.t0, s.t0 + s.d]) }; }
+function ticken(u, dauer) { const g = []; let n = Math.ceil(rest(u, u.an) - 1e-3); for (let t = u.an; t < Math.min(dauer, u.aus ?? 1e9); t += 1 / 240) { const m = Math.ceil(rest(u, t) - 1e-3); if (m === n) continue; const sprung = u.spruenge.find(([a]) => t >= a && t < a + .01); if (sprung) g.push(sprung[1] > 0 ? ['notification-success-soft', t, -20] : ['data-decrease-short@.75', t, -21]); else if (m >= 0) { g.push([m % 2 ? 'tock' : 'tick', t, m > 15 ? -31 : m > 10 ? -28 : -23, m > 10 ? 1 : 1.12]); if (m <= 10 && m > 0) g.push(['herz', t + .5, -24 + (10 - m) * .5]); } else g.push(['tock', t, -22, .7]); n = m; } return g; }
+function trickton(s) { const t = s.t0, d = s.d, a = s.trick?.art, r = [], L = s.fig ? s.leute : []; if (s.weiter) return r; if (L.some(l => l.pose === 'klopft')) for (let q = .16; q < d - .3; q += 1) r.push(['glasklopfen', t + q, -19]); if (L.some(l => l.pose === 'klebt')) r.push(['quietschen', t + .22, -27]);
+  const x = { pause: [['click-rocker-firm', 0, -21], ['click-rocker-firm', d - .02, -21]], wisch: [['whoosh-slow-soft', .1, -21], ['swish-medium', .34, -21], ['whoosh-fast-soft', d - .3, -20], ['impact-medium-soft', d - .06, -21]], spiel: [['pop-large-in', .05, -22]], kreis: [['writing-pen-write', .02, -24], ['impact-medium-firm', .5, -21]], blinzel: (s.trick?.wert[0] || '0').split(',').map(o => ['swish-soft', +o + .04, -23]), zwinker: (s.woerter || []).filter(w => /^\W*(left|right)/i.test(w.s)).map(w => ['click-rocker-medium', w.a - t, -23]), niesen: [['appear-poof', 0, -14], ['impact-deep-hard', 0, -18], ['props-splash', .07, -24]].map(([n, o, db]) => [n, nieszeit(s) + o, db]), riss: [['foley-glass-touch@.7', 0, -15], ['impact-medium-hard', 0, -18]], daumen: s.trick?.wert[0] === 'kommt' ? [['whoosh-slow-soft@.7', .15, -21]] : [['whoosh-slow-medium', .1, -22], ['swish-medium', Math.max(.4, s.set === 'nachttisch' ? d - .35 : .4), -18]], raus: [['quietschen', .1, -23], ['transform-stretch', d * .42, -20], ['whoosh-slow-medium', d * .78, -17]], kippen: [['whoosh-slow-soft', .05, -21], ['impact-heavy-soft', .36, -18]], nachricht: [['notification-message-in-soft', .02, -20], ['impact-heavy-firm', .32, -17]], schwarz: [['digital-power-down', .02, -20]], starr: [['quietschen', .05, -24]], tuer: [['digital-power-down', .02, -19], ['foley-wood-slide@.55', .95, -19]] }[a]; return [...r, ...(x || []).map(([n, o, db, q]) => [n, t + o, db, q])]; }
+
 // ---------- Zeitplan ----------
 async function plane(k, shots, cache) {
   const stuecke = []; let t = 0, i = 0, geschaetzt = false; fs.mkdirSync(cache, { recursive: true }); await vorab(k, shots, cache);
@@ -163,15 +175,16 @@ async function plane(k, shots, cache) {
   const dauer = t + (shots.at(-1).ein === 'teaser' ? 1.3 : .5); shots.forEach((s, n) => { s.d = (shots[n + 1]?.t0 ?? dauer) - s.t0; }); if (!['arena', 'roulette'].includes(shots[0].ein)) shots[0].steht = true; shots[0].neu = false; let wn = 0;
   shots.forEach((s, n) => { // Regie: Umschnitte in langen Einstellungen, Übergänge bei neuem Ort, Roulette über mehrere Zeilen
     const v = shots[n - 1]; s.k0 = n; if (s.ein === 'haus') s.von = v?.ein === 'haus' && v.wert.join() === s.wert.join() ? v.ziel : s.ziel; s.kut = [s.t0]; const end = s.t0 + s.d; if (s.woerter.length) s.woerter.forEach((w, q) => { const d = w.a - s.kut.at(-1), z = s.woerter[q - 1]; if (z && end - w.a > .55 && (d > 1.7 || d > .95 && (w.hl && !z.hl || /[.,!?:;–…]$/.test(z.s)))) s.kut.push(w.a); }); else for (let q = s.t0 + 1.4; q < end - .6; q += 1.4) s.kut.push(q);
-    if (v && !s.weiter) { if (v.set !== s.set || v.foto !== s.foto) s.wechsel = ['links', 'zoom', 'hoch', 'dreh', 'rechts'][wn++ % 5]; else if (s.ein && s.ein !== v.ein || !s.ein && v.ein === 'haus' || s.ein === 'gross') s.wechsel = ['zoom', 'hoch', 'links'][wn++ % 3]; }
+    if (s.weiter && s.trick) s.tt0 = v.tt0 ?? v.t0; if (v && !s.weiter && k.rahmen) { if (v.set !== s.set && !DU.includes(v.set) && !DU.includes(s.set)) s.wechsel = { daumen: 'hoch', raus: 'zoom' }[v.trick?.art] || 'zoom'; } else if (v && !s.weiter) { if (v.set !== s.set || v.foto !== s.foto) s.wechsel = ['links', 'zoom', 'hoch', 'dreh', 'rechts'][wn++ % 5]; else if (s.ein && s.ein !== v.ein || !s.ein && v.ein === 'haus' || s.ein === 'gross') s.wechsel = ['zoom', 'hoch', 'links'][wn++ % 3]; }
     if (s.ein === 'roulette' && !s.weiter) { let j = n + 1; while (shots[j]?.weiter) j++; const N = shots[n + 1], stop = N?.weiter && !N.woerter.length ? N.t0 - s.t0 + .12 : s.d - .9, rollt = Math.max(2.2, stop); for (const x of shots.slice(n, j)) Object.assign(x, { grund: s.t0, rollt, runden: s.runden, sieg: s.sieg, stamp: s.stamp, steht: false }); s.ende = shots[j - 1].t0 + shots[j - 1].d - s.t0; }
   });
   // „=“ läuft im selben Bild weiter: Kamera und Animation starten nicht neu
-  const cap = [], alle = shots.flatMap(s => s.woerter.map(w => ({ ...w, stumm: s.f.stumm }))); let g = null;
-  alle.forEach((w, n) => { const s = w.s.replace(/[„“"()]/g, ''), v = alle[n - 1]; if (!norm(s)) return; if (g && g.hl === w.hl && !g.zu && (g.s + ' ' + s).length <= (w.hl ? 13 : 17) && w.a - g.e < .35) { g.s += ' ' + s; g.w.push([s, w.a]); } else cap.push(g = { a: w.a, s, hl: w.hl, w: [[s, w.a]] }); g.e = w.b; g.zu = /[.,!?:;–…]$/.test(s); });
+  const cap = [], alle = shots.flatMap(s => s.woerter.map(w => ({ ...w, stumm: s.f.stumm, wer: s.redet || '' }))), farben = w => k.rahmen ? w ? B.TAFEL.P[k.cast[w]?.farbe] || k.cast[w]?.farbe || '#ffc53d' : '#8fdcff' : undefined; let g = null;
+  alle.forEach((w, n) => { const s = w.s.replace(/[„“"()]/g, ''), v = alle[n - 1]; if (!norm(s)) return; if (g && g.hl === w.hl && g.wer === w.wer && !g.zu && (g.s + ' ' + s).length <= (w.hl ? 13 : 17) && w.a - g.e < .35) { g.s += ' ' + s; g.w.push([s, w.a]); } else cap.push(g = { a: w.a, s, hl: w.hl, wer: w.wer, farbe: farben(w.wer), w: [[s, w.a]] }); g.e = w.b; g.zu = /[.,!?:;–…]$/.test(s); });
   cap.forEach((c, n) => { c.b = Math.min(cap[n + 1]?.a ?? c.e + .5, c.e + .6); c.s = c.s.replace(/[.,:;–]+$/, ''); const l = c.w.at(-1); l[0] = l[0].replace(/[.,:;–]+$/, ''); });
+  const uhr = zeituhr(shots, dauer), geraeusche = [...uhr ? ticken(uhr, dauer) : [], ...shots.flatMap(trickton)]; let quietsch = -99; for (const g of geraeusche) if (g[0] === 'quietschen') { if (g[1] - quietsch < 16) { g[0] = 'impact-light-soft'; g[2] = -25; } else quietsch = g[1]; } // Scheibe quietscht nur ab und zu
   const hud = shots.filter(s => s.hud).map(s => ({ t: s.t0, ...s.hud }));
-  return { tl: { shots: shots.map(({ hud, ...s }) => ({ ...s, stumm: s.f.stumm })), cap, hud, cast: k.cast, look: k.look, ton: k.ton, sprache: k.sprache, marke: k.marke, hook: k.hook === 'aus' ? '' : k.hook || '', dauer, fotos: [...new Set(shots.map(s => s.foto).filter(Boolean))], icons: [...new Set([...shots.flatMap(symbole), ...koepfe(k)])] }, stuecke, geschaetzt };
+  return { tl: { shots: shots.map(({ hud, ...s }) => ({ ...s, stumm: s.f.stumm })), cap, hud, cast: k.cast, look: k.look, ton: k.ton, rahmen: k.rahmen, uhr, geraeusche, sprache: k.sprache, marke: k.marke, hook: k.hook === 'aus' ? '' : k.hook || '', dauer, fotos: [...new Set(shots.map(s => s.foto).filter(Boolean))], icons: [...new Set([...shots.flatMap(symbole), ...koepfe(k)])] }, stuecke, geschaetzt };
 }
 
 // ---------- Prüfer: findet die häufigsten Gründe, warum ein Video liegen bleibt ----------
@@ -195,7 +208,7 @@ function pruefe(k, shots, tl, datei) {
 
 // ---------- Ausgabe ----------
 const holer = async tl => { if (tl.look !== '3d') return null; tl.icons3 = tl.icons; const d = await starte({ tl, ...B.TAFEL, icon: B.rohIcon, font: B.FONT }); let vi = -1, vor = null; return { ende: d.ende, gpu: d.gpu, async holen(t) { const i = Math.max(0, tl.shots.findLastIndex(s => s.t0 <= t + 1e-6)), s = tl.shots[i], a = i && s.wechsel && t - s.t0 < .2 && vi !== i ? (vi = i, d.bild(s.t0 - .002)) : null, b = d.bild(t); if (a) vor = await loadImage(await a); return { jetzt: await loadImage(await b), vor }; } }; };
-const bereit = async tl => { B.look(tl.look); B.sprache(tl.sprache, tl.ton); await B.lade(tl.icons); for (const f of tl.fotos) await B.ladeFoto(f); };
+const bereit = async tl => { B.look(tl.look); B.sprache(tl.sprache, tl.ton); B.rahmen(tl.rahmen); await B.lade(tl.icons); for (const f of tl.fotos) await B.ladeFoto(f); };
 async function bogen(tl, ziel) {
   const d3 = await holer(tl);
   const n = tl.shots.length, sp = Math.min(8, n), bw = 130, bh = 231, k = createCanvas(sp * bw, Math.ceil(n / sp) * bh), x = k.getContext('2d'), cv = createCanvas(B.W, B.H), c = cv.getContext('2d'); x.imageSmoothingQuality = 'high';
@@ -207,6 +220,11 @@ async function teil([tlf, a, b, ziel]) {
   const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${B.W}x${B.H}`, '-r', String(FPS), '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', ['comic', 'neon'].includes(tl.look) ? '21' : '25', '-maxrate', '6M', '-bufsize', '12M', '-bf', '0', '-threads', '2', '-pix_fmt', 'yuv420p', ziel], { stdio: ['pipe', 'inherit', 'inherit'] });
   for (let i = +a; i < +b; i++) { if (+a === 0 && i && i % Math.ceil(b / 5) === 0) console.log(`… ${Math.round(i / b * 100)} %`); const im = d3 && await p3; if (d3 && i + 1 < +b) p3 = d3.holen((i + 1) / FPS); B.zeichne(c, tl, i / FPS, im); if (!ff.stdin.write(Buffer.from(cv.data()))) await new Promise(r => ff.stdin.once('drain', r)); }
   d3?.ende(); ff.stdin.end(); const code = await new Promise(r => ff.on('close', r)); process.exit(code);
+}
+const klangbild = () => { const z = Object.entries(zaehlung).filter(([k]) => !/^(tick|tock|herz|click-rocker-firm)$/.test(k)).sort((a, b) => b[1] - a[1]); return `Geräusche: ${z.reduce((s, x) => s + x[1], 0)}, davon ${z.length} verschiedene; am häufigsten ${z.slice(0, 3).map(x => `${x[0]} ${x[1]}×`).join(', ')}`; };
+function mische(bild, wav, ziel) { // Bild unverändert übernehmen, Ton auf −14 LUFS bringen
+  const m = JSON.parse(lauf('ffmpeg', ['-hide_banner', '-i', wav, '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json', '-f', 'null', '-']).stderr.toString().match(/\{[^{}]*\}\s*$/)[0]);
+  lauf('ffmpeg', ['-v', 'error', '-y', ...bild, '-i', wav, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-af', `loudnorm=I=-14:TP=-1.5:LRA=11:linear=true:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}`, '-ar', '44100', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', ziel + '.teil.mp4']); fs.renameSync(ziel + '.teil.mp4', ziel);
 }
 async function main(a) {
   const datei = a.find(x => /\.txt$/.test(x)); if (!datei || !fs.existsSync(datei)) { console.log('Aufruf: vv bogen|video FOLGE.txt oder vv bild FOLGE.txt NR'); process.exit(2); }
@@ -221,13 +239,13 @@ async function main(a) {
   if (a.includes('--messen')) { await bereit(tl); const d3 = await holer(tl), cv = createCanvas(B.W, B.H), c = cv.getContext('2d'); await d3?.holen(0); const m0 = Date.now(), n = 30; for (let i = 0; i < n; i++) { const t = tl.dauer * i / n; B.zeichne(c, tl, t, d3 && await d3.holen(t)); } const f = n / (Date.now() - m0) * 1000; console.log(`Grafik: ${d3?.gpu() || '2D'}\nBilder: ${f.toFixed(1)} je Sekunde und Prozess`); d3?.ende(); return; }
   if (geschaetzt) { console.log('ABBRUCH: ohne Stimme kein Video.'); process.exit(1); }
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wv-')), tlf = path.join(tmp, 'tl.json'), wav = path.join(tmp, 'ton.wav'), ziel = path.join(aus, name + '.mp4'); fs.writeFileSync(tlf, JSON.stringify(tl)); fs.writeFileSync(wav, tonspur(tl, stuecke, k, dir));
+  if (a.includes('--ton')) { const d = fs.existsSync(ziel) ? +lauf('ffprobe', ['-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=duration', '-of', 'csv=p=0', ziel]).stdout.toString() : 0; if (Math.abs(d - tl.dauer) > .12) { console.log(d ? `ABBRUCH: Das Video ist ${d.toFixed(1)} s lang, die Folge jetzt ${tl.dauer.toFixed(1)} s. Erst „vv video“.` : 'ABBRUCH: Es gibt noch kein Video. Erst „vv video“.'); process.exit(1); } mische(['-i', ziel], wav, ziel); fs.rmSync(tmp, { recursive: true, force: true }); console.log(klangbild() + `\nNur der Ton ist neu: ${ziel}`); return; }
   const F = Math.round(tl.dauer * FPS), N = tl.look === '3d' ? Math.max(1, Math.min(4, Math.floor(os.cpus().length / 1.4))) : Math.max(1, Math.min(os.cpus().length, 12)), gr = i => Math.round(F * i / N / 2) * 2, segs = [...Array(N).keys()].map(i => path.join(tmp, `s${i}.mp4`));
   await Promise.all(segs.map((z, i) => new Promise((ok, no) => spawn(process.execPath, [fileURLToPath(import.meta.url), '--teil', tlf, gr(i), i === N - 1 ? F : gr(i + 1), z], { stdio: 'inherit' }).on('close', c => c ? no(new Error(`Teil ${i} ist abgebrochen`)) : ok()))));
   fs.writeFileSync(path.join(tmp, 'l.txt'), segs.map(z => `file '${z}'`).join('\n'));
-  const mess = JSON.parse(lauf('ffmpeg', ['-hide_banner', '-i', wav, '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json', '-f', 'null', '-']).stderr.toString().match(/\{[^{}]*\}\s*$/)[0]);
-  lauf('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', path.join(tmp, 'l.txt'), '-i', wav, '-c:v', 'copy', '-af', `loudnorm=I=-14:TP=-1.5:LRA=11:linear=true:measured_I=${mess.input_i}:measured_TP=${mess.input_tp}:measured_LRA=${mess.input_lra}:measured_thresh=${mess.input_thresh}:offset=${mess.target_offset}`, '-ar', '44100', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', ziel + '.teil.mp4']); fs.renameSync(ziel + '.teil.mp4', ziel);
+  mische(['-f', 'concat', '-safe', '0', '-i', path.join(tmp, 'l.txt')], wav, ziel);
   fs.rmSync(tmp, { recursive: true, force: true }); fs.writeFileSync(path.join(aus, name + '.post.txt'), [k.post || k.titel, '', ...k.quelle.map(q => 'Quelle: ' + q)].join('\n').trim() + '\n');
   const log = path.join(dir, 'folgen.tsv'), alt = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(z => z && z.split('\t')[1] !== path.basename(datei)) : []; fs.writeFileSync(log, [...alt, [new Date().toISOString().slice(0, 10), path.basename(datei), k.titel, Math.round(tl.dauer) + ' s'].join('\t')].join('\n') + '\n');
-  console.log(`Fertig in ${Math.round((Date.now() - t0) / 1000)} s: ${ziel} (${(fs.statSync(ziel).size / 1e6).toFixed(1)} MB)`);
+  console.log(klangbild()); console.log(`Fertig in ${Math.round((Date.now() - t0) / 1000)} s: ${ziel} (${(fs.statSync(ziel).size / 1e6).toFixed(1)} MB)`);
 }
 if (process.argv[2] === '--teil') await teil(process.argv.slice(3)); else await main(process.argv.slice(2)).catch(e => { console.log('FEHLER ' + e.message); process.exit(1); });
