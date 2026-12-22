@@ -227,6 +227,16 @@ class AutostartTests(Env):
         self.assertEqual(len(skipped), 8)
         self.assertTrue(all("RiceBowl session service" in r for _n, r in skipped))
 
+    def test_x11_only_helpers_stay_out_of_the_wayland_session(self):
+        for exe in ("touchegg", "/usr/bin/xiccd", "env FOO=1 light-locker", "tool"):
+            self.put("etc", exe.split("/")[-1].split()[-1] + ".desktop", Name=exe, Exec=exe)
+        run, skipped = autostart.plan(self.env, lambda n: "/bin/" + n)
+        self.assertEqual([e.name for e in run], ["tool"])
+        self.assertEqual(dict(skipped), {
+            "touchegg.desktop": "touchegg only works on X11",
+            "xiccd.desktop": "xiccd only works on X11",
+            "light-locker.desktop": "light-locker only works on X11"})
+
     def test_exec_field_codes_and_quotes(self):
         self.assertEqual(autostart.exec_argv('tool "a b" %U --f=%f 100%%'),
                          ["tool", "a b", "--f=", "100%"])

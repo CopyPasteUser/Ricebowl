@@ -140,9 +140,13 @@ Session 271.0 MiB).
 - **No `xdg-desktop-portal-hyprland` (`packaging/wayland/ricebowl-portals.conf`):**
   `GlobalShortcuts=none` and `InputCapture=none` prevent `xdg-desktop-portal` from
   activating `xdg-desktop-portal-hyprland` (−21.5 MiB PSS).
-- **Lazy portal activation (`color_scheme.rs`, `main.rs`):** `query_portal_scheme()`
-  and `PortalWatcher` only start when effective theme mode is `System` (not `Light`,
-  `Dark`, or `Auto`), avoiding ~41 MiB PSS of idle portal services.
+- **No portal for light/dark (`color_scheme.rs`, `main.rs`):** the desktop preference is
+  only read when the effective theme mode is `System` (not `Light`, `Dark`, or `Auto`),
+  and since 2026-12-22 with `gsettings` (`org.gnome.desktop.interface color-scheme`,
+  the value the GTK portal backend itself hands out) instead of the portal. That keeps
+  `xdg-desktop-portal`, its GTK backend and the file chooser backend (25 MiB PSS
+  together) out of memory until a program opens a dialog. The portal remains the
+  fallback where `gsettings` cannot answer.
 - **System service (`rsyslog.service`):** disabled (`sudo systemctl disable --now rsyslog.service`
   and `sudo systemctl stop syslog.socket`; −3.0 MiB PSS; `systemd-journald` remains active).
   Rollback: `sudo systemctl enable --now rsyslog.service`.

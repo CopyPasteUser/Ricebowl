@@ -6,6 +6,22 @@
   now opens when the key is pressed and released alone, so Right Ctrl+C and other
   combinations no longer trigger it (labwc 0.7.2 or newer; on older versions Phantom
   uses Super+A).
+- **Power mode** (power saver, balanced, performance) in the quick menu of all four
+  rices. In Luna it is in the battery window, so only on computers with a battery.
+- **Music** (title, play/pause, next track) in the quick menu of Phantom, Cobalt and
+  Luna. Meridian already had it.
+- **Keys** for microphone mute, music, Wi-Fi and Bluetooth now work in all four rices,
+  not only in Luna. Alt+arrow keys reach the programs again (Back and Forward).
+- **Own shortcuts** can be added in the settings of Phantom and Cobalt too.
+  Super+. opens the emoji picker in Phantom and Luna, Super+Space the rice's own
+  search in Cobalt and Luna.
+- Fixed: Phantom's page for keyboard shortcuts showed Luna's list, and saving there
+  would have replaced Phantom's keys. The power button did nothing in Phantom, Cobalt
+  and Meridian, and saving shortcuts in Luna reset its setting.
+- **Less memory:** helpers that only work on X11 (`touchegg`, `xiccd`, `light-locker`)
+  are no longer started at login, and Meridian reads the light/dark setting without
+  starting the portal services. Measured in an empty test session: Phantom 109 to
+  73 MB, Cobalt 96 to 66 MB, Luna 96 to 60 MB, Meridian 131 to 68 MB.
 
 ## 1.0.0 — first stable release (22 December 2026)
 

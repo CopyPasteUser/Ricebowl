@@ -5,7 +5,8 @@ entries per the XDG Autostart spec: a user file overrides a system file of the
 same name, ``Hidden`` masks it, ``OnlyShowIn``/``NotShowIn`` use the session's
 ``XDG_CURRENT_DESKTOP`` names, ``TryExec`` must resolve. Entries that duplicate
 a service RiceBowl already supervises (applets, polkit agents, notification
-daemons, XFCE session parts) are skipped and reported. Only the native session
+daemons, XFCE session parts) and helpers that only work on X11 are skipped and
+reported. Only the native session
 calls this; the XFCE session never does. ``RICEBOWL_DE_AUTOSTART=0`` turns it off.
 """
 from __future__ import annotations
@@ -32,6 +33,9 @@ _OWN |= {"mako", "dunst", "swaync", "xfce4-notifyd", "notify-osd",
          # X11 docks, compositors and a second Wi-Fi icon next to the rice's own.
          "plank", "docky", "nm-tray", "cairo-dock", "latte-dock", "picom", "compton", "mintupdate", "gnome-software",
          "macos-control-center", "blueman-tray"}
+# Helpers that only act on an X server: in a Wayland session they sit in memory
+# (xiccd and light-locker also keep Xwayland alive) and do nothing.
+_X11_ONLY = {"touchegg", "xiccd", "light-locker"}
 _OWN_PATTERNS = ("xfce4-*", "xfce-*", "polkit-*-authentication-agent-1", "*polkit-agent*")
 _FIELD_CODES = set("fFuUdDnNickvm")
 
@@ -68,14 +72,16 @@ def exec_argv(value: str) -> list[str] | None:
     return out or None
 
 
-def duplicate_of_session(argv: list[str]) -> str | None:
-    """The reason an Exec duplicates a RiceBowl-owned service, else None."""
+def unwanted_in_session(argv: list[str]) -> str | None:
+    """Why an Exec has no place here (duplicate service, X11-only helper), else None."""
     words = list(argv)
     if os.path.basename(words[0]) == "env":
         words = [w for w in words[1:] if "=" not in w and not w.startswith("-")] or words
     base = os.path.basename(words[0])
     if base in _OWN or any(fnmatch.fnmatch(base, p) for p in _OWN_PATTERNS):
         return f"{base} duplicates a RiceBowl session service"
+    if base in _X11_ONLY:
+        return f"{base} only works on X11"
     return None
 
 
@@ -125,7 +131,7 @@ def plan(env, which=shutil.which) -> tuple[list[Entry], list[tuple[str, str]]]:
         if not reason and argv is None:
             reason = "unparsable Exec"
         if not reason:
-            reason = duplicate_of_session(argv)
+            reason = unwanted_in_session(argv)
         if reason:
             skipped.append((name, reason))
             continue

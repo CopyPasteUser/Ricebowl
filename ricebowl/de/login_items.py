@@ -87,7 +87,7 @@ def list_items(env: Mapping[str, str], which=shutil.which) -> list[Item]:
             note = autostart.skip_reason(probe, desktops, which)
             if note is None:
                 argv = autostart.exec_argv(entry.get("Exec", ""))
-                note = autostart.duplicate_of_session(argv) if argv else "unparsable Exec"
+                note = autostart.unwanted_in_session(argv) if argv else "unparsable Exec"
         items.append(Item(file, _name(entry, env, file), entry.get("Exec", ""), enabled,
                           file.startswith(PREFIX), note))
     return items

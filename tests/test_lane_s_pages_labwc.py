@@ -38,7 +38,8 @@ def _gi_ok() -> bool:
                      "labwc, dbus-run-session or PyGObject unavailable")
 class DailyPagesUnderLabwcTests(unittest.TestCase):
     def run_state(self, state):
-        with tempfile.TemporaryDirectory(prefix="ricebowl-lane-s-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="ricebowl-lane-s-",
+                                         ignore_cleanup_errors=True) as tmp:
             os.chmod(tmp, 0o700)
             for name in ("run", "home", "labwc"):
                 os.mkdir(os.path.join(tmp, name), 0o700)
