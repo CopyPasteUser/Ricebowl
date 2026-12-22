@@ -2,7 +2,7 @@
 //! or the Turn Off / Log Off action).
 //!
 //! Replaces the old overlapping grey dropdown with direct single-click Fluent
-//! action cards (Sleep, Shut down, Restart — or Sign out) that follow the
+//! action cards (Sleep, Shut down, Restart, Sign out) that follow the
 //! user's live dark/light mode and accent color from `Win10Prefs`.
 //!
 //! Shares `luna_dialog::State` with the XP dialog (the same honest logind
@@ -10,17 +10,15 @@
 //! starts on Cancel (`ten_focus == 0`), so a stray Enter safely closes the
 //! dialog instead of shutting down the computer.
 
-use crate::luna_dialog::{self, Choice, Hit, Kind, Outcome, SessionKey, State};
+use crate::luna_dialog::{self, Avail, Choice, Hit, Kind, Outcome, SessionKey, State};
 use crate::raster::{fill_rect, fill_rounded_rect};
 use crate::text_render::{draw_rice_text, rice_text_width};
 use crate::ui_language::t;
 use crate::PanelStyle;
 
 const W: u32 = luna_dialog::WIDTH;
-const H: u32 = luna_dialog::HEIGHT;
 const CAPTION_H: u32 = 34;
 const CLOSE_RECT: (u32, u32, u32, u32) = (W - 44, 0, 44, CAPTION_H);
-const CANCEL_RECT: (u32, u32, u32, u32) = (W - 104, H - 40, 84, 28);
 const CARD_X: u32 = 20;
 const CARD_W: u32 = W - 40;
 const TURN_OFF_Y: u32 = 42;
@@ -28,6 +26,19 @@ const TURN_OFF_H: u32 = 42;
 const TURN_OFF_GAP: u32 = 6;
 const LOG_OFF_Y: u32 = 56;
 const LOG_OFF_H: u32 = 48;
+
+/// Four cards need more room than the shared dialog size.
+pub fn height(kind: Kind) -> u32 {
+    if kind == Kind::TurnOff {
+        luna_dialog::HEIGHT + TURN_OFF_H + TURN_OFF_GAP
+    } else {
+        luna_dialog::HEIGHT
+    }
+}
+
+fn cancel_rect(kind: Kind) -> (u32, u32, u32, u32) {
+    (W - 104, height(kind) - 40, 84, 28)
+}
 
 struct Palette {
     bg: u32,
@@ -89,13 +100,16 @@ pub fn handles(kind: Kind) -> bool {
     matches!(kind, Kind::TurnOff | Kind::LogOff)
 }
 
-/// Real actions displayed as direct cards (without Cancel).
+/// Real actions displayed as direct cards (without Cancel). The power dialog
+/// also offers signing out, last so the familiar three keep their place.
 pub fn options(state: &State) -> Vec<Choice> {
+    let extra = (state.kind == Kind::TurnOff).then_some(Choice::LogOff);
     state
         .choices()
         .iter()
         .copied()
         .filter(|choice| *choice != Choice::Cancel)
+        .chain(extra)
         .collect()
 }
 
@@ -114,7 +128,7 @@ fn inside((x, y, w, h): (u32, u32, u32, u32), px: f64, py: f64) -> bool {
 
 /// Pointer hits: Close button, each action card directly, or Cancel.
 pub fn hit(state: &State, x: f64, y: f64) -> Option<Hit> {
-    if !x.is_finite() || !y.is_finite() || !inside((0, 0, W, H), x, y) {
+    if !x.is_finite() || !y.is_finite() || !inside((0, 0, W, height(state.kind)), x, y) {
         return None;
     }
     if inside(CLOSE_RECT, x, y) {
@@ -125,7 +139,7 @@ pub fn hit(state: &State, x: f64, y: f64) -> Option<Hit> {
             return Some(Hit::Choice(index as u8));
         }
     }
-    inside(CANCEL_RECT, x, y).then_some(Hit::Cancel)
+    inside(cancel_rect(state.kind), x, y).then_some(Hit::Cancel)
 }
 
 fn usable(state: &State, index: usize) -> bool {
@@ -138,10 +152,20 @@ fn run_index(state: &mut State, option_index: usize, shift: bool) -> Outcome {
     let Some(choice) = options(state).get(option_index).copied() else {
         return Outcome::Ignored;
     };
-    let Some(index) = state.choices().iter().position(|c| *c == choice) else {
-        return Outcome::Ignored;
+    state.run(choice, shift)
+}
+
+/// A card that cannot run says why; the shared line covers the rest.
+fn status(state: &State) -> &'static str {
+    let hovered = match state.hover {
+        Some(Hit::Choice(index)) => Some(usize::from(index)),
+        _ => usize::from(state.ten_focus).checked_sub(1),
     };
-    state.activate(index, shift)
+    let choice = hovered.and_then(|index| options(state).get(index).copied());
+    match choice.map(|choice| state.availability(choice)) {
+        Some(Avail::Disabled(reason)) if state.notice.is_none() => t(reason),
+        _ => state.session_status(),
+    }
 }
 
 /// A finished pointer click directly activates an action card, or closes.
@@ -226,15 +250,9 @@ fn explain(choice: Choice) -> &'static str {
     }
 }
 
-fn outline(canvas: &mut [u8], (x, y, w, h): (u32, u32, u32, u32), color: u32) {
-    fill_rect(canvas, W, H, x, y, w, 1, color);
-    fill_rect(canvas, W, H, x, y + h - 1, w, 1, color);
-    fill_rect(canvas, W, H, x, y, 1, h, color);
-    fill_rect(canvas, W, H, x + w - 1, y, 1, h, color);
-}
-
 fn centred(
     canvas: &mut [u8],
+    canvas_h: u32,
     (x, y, w, h): (u32, u32, u32, u32),
     text: &str,
     color: u32,
@@ -244,7 +262,7 @@ fn centred(
     draw_rice_text(
         canvas,
         W,
-        H,
+        canvas_h,
         x + w.saturating_sub(tw) / 2,
         y + h / 2 - 7,
         text,
@@ -253,34 +271,34 @@ fn centred(
     );
 }
 
-fn draw_icon(canvas: &mut [u8], choice: Choice, cx: u32, cy: u32, color: u32, bg: u32) {
+fn draw_icon(canvas: &mut [u8], h: u32, choice: Choice, cx: u32, cy: u32, color: u32, bg: u32) {
     match choice {
         Choice::TurnOff => {
             // Simple power ring + vertical bar
-            fill_rounded_rect(canvas, W, H, cx - 7, cy - 6, 14, 14, 7, color);
-            fill_rounded_rect(canvas, W, H, cx - 5, cy - 4, 10, 10, 5, bg);
-            fill_rect(canvas, W, H, cx - 2, cy - 7, 4, 5, bg);
-            fill_rect(canvas, W, H, cx - 1, cy - 8, 2, 8, color);
+            fill_rounded_rect(canvas, W, h, cx - 7, cy - 6, 14, 14, 7, color);
+            fill_rounded_rect(canvas, W, h, cx - 5, cy - 4, 10, 10, 5, bg);
+            fill_rect(canvas, W, h, cx - 2, cy - 7, 4, 5, bg);
+            fill_rect(canvas, W, h, cx - 1, cy - 8, 2, 8, color);
         }
         Choice::Restart => {
             // Circular arrow glyph
-            fill_rounded_rect(canvas, W, H, cx - 7, cy - 7, 14, 14, 7, color);
-            fill_rounded_rect(canvas, W, H, cx - 5, cy - 5, 10, 10, 5, bg);
-            fill_rect(canvas, W, H, cx + 2, cy - 7, 5, 5, bg);
-            fill_rect(canvas, W, H, cx + 3, cy - 6, 4, 2, color);
-            fill_rect(canvas, W, H, cx + 5, cy - 6, 2, 4, color);
+            fill_rounded_rect(canvas, W, h, cx - 7, cy - 7, 14, 14, 7, color);
+            fill_rounded_rect(canvas, W, h, cx - 5, cy - 5, 10, 10, 5, bg);
+            fill_rect(canvas, W, h, cx + 2, cy - 7, 5, 5, bg);
+            fill_rect(canvas, W, h, cx + 3, cy - 6, 4, 2, color);
+            fill_rect(canvas, W, h, cx + 5, cy - 6, 2, 4, color);
         }
         Choice::StandBy => {
             // Crescent moon
-            fill_rounded_rect(canvas, W, H, cx - 6, cy - 6, 12, 12, 6, color);
-            fill_rounded_rect(canvas, W, H, cx - 2, cy - 7, 10, 10, 5, bg);
+            fill_rounded_rect(canvas, W, h, cx - 6, cy - 6, 12, 12, 6, color);
+            fill_rounded_rect(canvas, W, h, cx - 2, cy - 7, 10, 10, 5, bg);
         }
         Choice::LogOff => {
             // Minimal doorway + arrow
-            fill_rect(canvas, W, H, cx - 6, cy - 7, 7, 14, color);
-            fill_rect(canvas, W, H, cx - 4, cy - 5, 5, 10, bg);
-            fill_rect(canvas, W, H, cx - 1, cy - 1, 7, 2, color);
-            fill_rect(canvas, W, H, cx + 4, cy - 3, 2, 6, color);
+            fill_rect(canvas, W, h, cx - 6, cy - 7, 7, 14, color);
+            fill_rect(canvas, W, h, cx - 4, cy - 5, 5, 10, bg);
+            fill_rect(canvas, W, h, cx - 1, cy - 1, 7, 2, color);
+            fill_rect(canvas, W, h, cx + 4, cy - 3, 2, 6, color);
         }
         Choice::EndNow | Choice::Cancel => {}
     }
@@ -299,16 +317,18 @@ fn paint_with_palette(
     accent: u32,
 ) {
     let pal = palette(dark, accent);
+    let h = height(state.kind);
+    let cancel = cancel_rect(state.kind);
     canvas.fill(0);
-    fill_rounded_rect(canvas, W, H, 0, 0, W, H, 8, pal.border);
-    fill_rounded_rect(canvas, W, H, 1, 1, W - 2, H - 2, 7, pal.bg);
+    fill_rounded_rect(canvas, W, h, 0, 0, W, h, 8, pal.border);
+    fill_rounded_rect(canvas, W, h, 1, 1, W - 2, h - 2, 7, pal.bg);
 
     // Header title + Close X
     let title = match state.kind {
         Kind::LogOff => t("Sign out of RiceBowl"),
         _ => t("Power"),
     };
-    draw_rice_text(canvas, W, H, 20, 11, title, pal.text, style);
+    draw_rice_text(canvas, W, h, 20, 11, title, pal.text, style);
 
     let over_close = state.hover == Some(Hit::Close);
     if over_close {
@@ -320,7 +340,7 @@ fn paint_with_palette(
         fill_rect(
             canvas,
             W,
-            H,
+            h,
             CLOSE_RECT.0,
             1,
             CLOSE_RECT.2 - 1,
@@ -331,8 +351,8 @@ fn paint_with_palette(
     let close_ink = if over_close { 0xffff_ffff } else { pal.sub };
     let (cx, cy) = (CLOSE_RECT.0 + CLOSE_RECT.2 / 2, CAPTION_H / 2);
     for step in 0..10u32 {
-        fill_rect(canvas, W, H, cx - 5 + step, cy - 5 + step, 1, 1, close_ink);
-        fill_rect(canvas, W, H, cx + 4 - step, cy - 5 + step, 1, 1, close_ink);
+        fill_rect(canvas, W, h, cx - 5 + step, cy - 5 + step, 1, 1, close_ink);
+        fill_rect(canvas, W, h, cx + 4 - step, cy - 5 + step, 1, 1, close_ink);
     }
 
     // Direct action cards
@@ -358,8 +378,8 @@ fn paint_with_palette(
         } else {
             pal.card_border
         };
-        fill_rounded_rect(canvas, W, H, rx, ry, rw, rh, 6, border_color);
-        fill_rounded_rect(canvas, W, H, rx + 1, ry + 1, rw - 2, rh - 2, 5, card_bg);
+        fill_rounded_rect(canvas, W, h, rx, ry, rw, rh, 6, border_color);
+        fill_rounded_rect(canvas, W, h, rx + 1, ry + 1, rw - 2, rh - 2, 5, card_bg);
 
         let icon_color = if enabled {
             if *choice == Choice::TurnOff {
@@ -372,14 +392,22 @@ fn paint_with_palette(
         } else {
             pal.disabled
         };
-        draw_icon(canvas, *choice, rx + 22, ry + rh / 2, icon_color, card_bg);
+        draw_icon(
+            canvas,
+            h,
+            *choice,
+            rx + 22,
+            ry + rh / 2,
+            icon_color,
+            card_bg,
+        );
 
         let title_color = if enabled { pal.text } else { pal.disabled };
         let sub_color = if enabled { pal.sub } else { pal.disabled };
         draw_rice_text(
             canvas,
             W,
-            H,
+            h,
             rx + 42,
             ry + 6,
             label(*choice),
@@ -389,7 +417,7 @@ fn paint_with_palette(
         draw_rice_text(
             canvas,
             W,
-            H,
+            h,
             rx + 42,
             ry + 22,
             explain(*choice),
@@ -399,14 +427,14 @@ fn paint_with_palette(
     }
 
     // Footer status / error message
-    let status = state.session_status();
+    let status = status(state);
     if !status.is_empty() {
         let color = if state.notice.is_some() {
             pal.err
         } else {
             pal.sub
         };
-        draw_rice_text(canvas, W, H, 20, H - 32, status, color, style);
+        draw_rice_text(canvas, W, h, 20, h - 32, status, color, style);
     }
 
     // Cancel button (safe default focus)
@@ -424,10 +452,10 @@ fn paint_with_palette(
     } else {
         pal.card_border
     };
-    let (bx, by, bw, bh) = CANCEL_RECT;
-    fill_rounded_rect(canvas, W, H, bx, by, bw, bh, 5, cancel_border);
-    fill_rounded_rect(canvas, W, H, bx + 1, by + 1, bw - 2, bh - 2, 4, cancel_bg);
-    centred(canvas, CANCEL_RECT, t("Cancel"), pal.text, style);
+    let (bx, by, bw, bh) = cancel;
+    fill_rounded_rect(canvas, W, h, bx, by, bw, bh, 5, cancel_border);
+    fill_rounded_rect(canvas, W, h, bx + 1, by + 1, bw - 2, bh - 2, 4, cancel_bg);
+    centred(canvas, h, cancel, t("Cancel"), pal.text, style);
 }
 
 #[cfg(test)]
@@ -465,7 +493,12 @@ mod tests {
         let mut state = ready();
         assert_eq!(
             options(&state),
-            vec![Choice::StandBy, Choice::TurnOff, Choice::Restart]
+            vec![
+                Choice::StandBy,
+                Choice::TurnOff,
+                Choice::Restart,
+                Choice::LogOff
+            ]
         );
         // 0=Cancel -> 1=Sleep -> 2=Shut down -> 3=Restart
         key(&mut state, SessionKey::Next, Some(true), false);
@@ -499,14 +532,42 @@ mod tests {
     }
 
     #[test]
+    fn sign_out_is_the_last_card_and_says_why_it_cannot_run() {
+        let mut state = ready();
+        let y = f64::from(card_rect(&state, 3).1 + 5);
+        assert_eq!(hit(&state, 100.0, y), Some(Hit::Choice(3)));
+        state.hover = Some(Hit::Choice(3));
+        assert_eq!(status(&state), t("Unavailable in preview sessions"));
+        assert_eq!(
+            click(&mut state, Hit::Choice(3), false),
+            Outcome::Ignored,
+            "no labwc session to end"
+        );
+        state.logoff_enabled = true;
+        assert_eq!(
+            click(&mut state, Hit::Choice(3), false),
+            Outcome::Run(Request::LogOff)
+        );
+    }
+
+    #[test]
+    fn cards_end_above_the_cancel_button() {
+        for kind in [Kind::TurnOff, Kind::LogOff] {
+            let state = State::new(kind);
+            let (_, y, _, h) = card_rect(&state, options(&state).len() - 1);
+            assert!(y + h < cancel_rect(kind).1);
+        }
+    }
+
+    #[test]
     fn pointer_hits_close_and_cancel() {
         let state = ready();
         assert_eq!(hit(&state, (W - 20) as f64, 15.0), Some(Hit::Close));
         assert_eq!(
             hit(
                 &state,
-                (CANCEL_RECT.0 + 20) as f64,
-                (CANCEL_RECT.1 + 10) as f64
+                (cancel_rect(state.kind).0 + 20) as f64,
+                (cancel_rect(state.kind).1 + 10) as f64
             ),
             Some(Hit::Cancel)
         );
@@ -516,7 +577,7 @@ mod tests {
     #[test]
     fn paints_dark_and_light_without_panicking() {
         let style = crate::recipe::load("win10").expect("builtin recipe");
-        let mut canvas = vec![0u8; (W * H * 4) as usize];
+        let mut canvas = vec![0u8; (W * height(Kind::TurnOff) * 4) as usize];
         let mut state = ready();
         paint_with_palette(&mut canvas, &style, &state, true, 0xff00_78d7);
         state.hover = Some(Hit::Choice(2));

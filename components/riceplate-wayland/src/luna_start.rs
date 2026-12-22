@@ -1041,7 +1041,7 @@ fn list_view(c: &mut Canvas<'_>, input: &Inputs<'_>, palette: MenuPalette) {
         fonts,
         12,
         95.0,
-        296,
+        210,
         &title,
         TEXT_PX,
         true,
@@ -1119,14 +1119,18 @@ fn list_view(c: &mut Canvas<'_>, input: &Inputs<'_>, palette: MenuPalette) {
         );
     }
     if let Some((first, last, total)) = state.page_status(menu, native_menu::VISIBLE_ACTIONS) {
+        // On the title's line, ending where the rows below end.
+        let status = state
+            .language
+            .trf("{first}–{last} of {total}", &[&first, &last, &total]);
+        let (face, _) = text_face(fonts, false, SMALL_PX, SMALL_PX * c.s as f32);
+        let width = (f64::from(face.measure_text(&status)) / c.s).ceil() as u32;
         c.text(
             fonts,
-            200,
-            100.0,
-            110,
-            &state
-                .language
-                .trf("{first}–{last} of {total}", &[&first, &last, &total]),
+            native_menu::WIDTH.saturating_sub(12 + width),
+            95.0,
+            width + 1,
+            &status,
             SMALL_PX,
             false,
             0xff6d_6d6d,

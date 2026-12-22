@@ -150,6 +150,7 @@ fn layout(state: &SpotlightState, height: u32) -> Vec<(Slot, Rect)> {
     let is_app = |item: &SpotlightItem| matches!(item.kind, SpotlightKind::App { .. });
     for (index, item) in state.results.iter().enumerate() {
         let title = match (home, index) {
+            (true, _) if is_app(item) && state.used_apps == Some(0) => "Apps",
             (true, _) if is_app(item) => "Top apps",
             (true, _) => "Recent",
             (false, 0) => "Best match",
@@ -703,7 +704,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(recents.len(), 1);
-        let mut state = SpotlightState::for_win10(&apps[..2], &recents);
+        let mut state = SpotlightState::for_win10(&apps[..2], 1, &recents);
         for ch in query.chars() {
             state.push_char(ch, &apps[..2], &recents);
         }
@@ -718,6 +719,17 @@ mod tests {
                 Slot::Result(_) => None,
             })
             .collect()
+    }
+
+    #[test]
+    fn top_apps_are_only_the_ones_really_used() {
+        let used = state("");
+        let apps = used.results.iter();
+        let apps = apps.filter(|item| matches!(item.kind, SpotlightKind::App { .. }));
+        assert_eq!(apps.count(), 1);
+        let mut fresh = state("");
+        fresh.used_apps = Some(0);
+        assert_eq!(headings(&fresh), ["Apps", "Recent"]);
     }
 
     #[test]

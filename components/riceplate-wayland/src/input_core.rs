@@ -151,29 +151,21 @@ pub(crate) enum DesktopFocusKind {
     Panel,
 }
 
+// A confirmed lease stays Exclusive for its bounded life. labwc >= 0.7.2
+// treats a change from Exclusive to OnDemand on the focused layer as "give
+// focus up" and moves the keyboard to the topmost toplevel (or nowhere), so a
+// desktop icon or panel would lose the keys it had just been granted. The
+// lease instead ends when the pointer leaves the place it belongs to, so it
+// can never keep a window from taking the keyboard when the user moves on.
 impl DesktopFocusKind {
-    /// Whether the compositor-confirmed lease is downgraded from Exclusive to
-    /// OnDemand. labwc >= 0.7.2 treats that commit on the focused layer as
-    /// "give focus up" and moves it to the topmost toplevel (or nowhere), so a
-    /// panel gesture would lose the keyboard it had just been granted; labwc
-    /// 0.7.1 happened to keep it only when no window existed. A panel lease
-    /// therefore stays Exclusive for its bounded life and is instead released
-    /// by `releases_on_pointer_leave`, so it can never keep a window from
-    /// taking the keyboard when the user moves on. File and shortcut leases
-    /// keep the downgrade: they are not anchored to one pointer surface.
-    pub(crate) fn downgrades_to_on_demand(self) -> bool {
+    /// Whether the lease belongs to the whole desktop (icons and the empty
+    /// space between them) and not to one panel surface.
+    pub(crate) fn belongs_to_desktop(self) -> bool {
         !matches!(self, Self::Panel)
-    }
-
-    /// A panel lease belongs to the pointer hovering that panel: once the
-    /// pointer leaves it (to click a window, say) the exclusive grab is spent
-    /// after `POINTER_LEAVE_GRACE`.
-    pub(crate) fn releases_on_pointer_leave(self) -> bool {
-        matches!(self, Self::Panel)
     }
 }
 
-/// How long a panel lease outlives the pointer leaving its panel. Not zero:
+/// How long a lease outlives the pointer leaving its panel or the desktop. Not zero:
 /// the compositor delivers wl_pointer.leave and then, when the pointer device
 /// itself disappears (the only pointer is virtual, or it is unplugged; also
 /// every input-device hotplug in a headless labwc), removes the pointer
@@ -519,18 +511,10 @@ mod tests {
     use crate::recipe::Widget;
 
     #[test]
-    fn only_a_panel_lease_stays_exclusive_and_is_released_by_pointer_leave() {
-        use super::DesktopFocusKind::{File, Panel, Shortcut};
-        // Panel: Exclusive -> OnDemand makes labwc >= 0.7.2 drop the keyboard,
-        // so it keeps Exclusive and ends when the pointer leaves the panel.
-        assert!(!Panel.downgrades_to_on_demand());
-        assert!(Panel.releases_on_pointer_leave());
-        // File/shortcut leases keep the downgrade (Exclusive would stop an
-        // ordinary toplevel taking focus) and are not tied to a pointer leave.
-        for kind in [File, Shortcut] {
-            assert!(kind.downgrades_to_on_demand());
-            assert!(!kind.releases_on_pointer_leave());
-        }
+    fn icon_leases_live_on_the_desktop_and_panel_leases_on_their_panel() {
+        assert!(DesktopFocusKind::File.belongs_to_desktop());
+        assert!(DesktopFocusKind::Shortcut.belongs_to_desktop());
+        assert!(!DesktopFocusKind::Panel.belongs_to_desktop());
     }
 
     #[test]

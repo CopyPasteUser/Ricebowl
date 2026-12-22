@@ -16,7 +16,7 @@ use crate::{
     brightness,
     luna_notifications::{self, Dnd},
     media_keys::{NowPlaying, Playback},
-    menu_chrome,
+    menu_chrome, meridian_glyphs as glyphs,
     night_shift::NightShift,
     raster,
     recipe::{ColorScheme, PanelStyle},
@@ -952,23 +952,28 @@ fn draw_conn_row(
         circle_bg,
     );
     let glyph = if on && avail { 0xffff_ffff } else { c.ink };
-    let cx = (icon.x + icon.w / 2) as u32;
-    let cy = (icon.y + icon.h / 2) as u32;
-    if is_wifi {
-        raster::fill_rect(canvas, w, h, cx - 1, cy + 3, 2, 2, glyph);
-        raster::fill_rect(canvas, w, h, cx - 3, cy, 6, 1, glyph);
-        raster::fill_rect(canvas, w, h, cx - 5, cy - 3, 10, 1, glyph);
+    let at = (
+        icon.x as f32 + icon.w as f32 / 2.0,
+        icon.y as f32 + icon.h as f32 / 2.0,
+    );
+    let shapes = if is_wifi {
+        glyphs::wifi_layers(at.0, at.1, glyphs::WifiGlyph::Connected(3))
     } else {
-        raster::fill_rect(canvas, w, h, cx, cy - 5, 1, 11, glyph);
-        raster::fill_rect(canvas, w, h, cx + 1, cy - 4, 2, 1, glyph);
-        raster::fill_rect(canvas, w, h, cx + 2, cy - 3, 1, 2, glyph);
-        raster::fill_rect(canvas, w, h, cx - 2, cy - 2, 4, 1, glyph);
-        raster::fill_rect(canvas, w, h, cx - 2, cy + 2, 4, 1, glyph);
-        raster::fill_rect(canvas, w, h, cx + 2, cy + 2, 1, 2, glyph);
-        raster::fill_rect(canvas, w, h, cx + 1, cy + 4, 2, 1, glyph);
+        glyphs::bluetooth_layers(at.0, at.1, true)
+    };
+    glyphs::paint(canvas, w, h, &shapes.scaled(0.85, at).ink, glyph, 1.0);
+    if avail {
+        // The rest of the row opens the list of networks or devices.
+        let (ax, ay) = ((row.x + row.w - 6) as f32, at.1);
+        let arrow = [-4.0, 4.0].map(|side| glyphs::Shape::Seg {
+            a: (ax - 2.0, ay + side),
+            b: (ax + 2.0, ay),
+            w: 1.4,
+        });
+        glyphs::paint(canvas, w, h, &arrow, c.muted, 1.0);
     }
     let tx = (icon.x + icon.w + 8) as u32;
-    let max_w = (row.x + row.w - (tx as i32) - 4).max(20) as u32;
+    let max_w = (row.x + row.w - (tx as i32) - 12).max(20) as u32;
     draw_rice_text(
         canvas,
         w,

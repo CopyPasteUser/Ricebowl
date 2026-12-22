@@ -1566,6 +1566,14 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("Switching output device...", "Ausgabegerät wird gewechselt..."),
     ("Reading output devices...", "Ausgabegeräte werden gelesen..."),
     ("No output devices found", "Keine Ausgabegeräte gefunden"),
+    (
+        "Could not connect to {}",
+        "Keine Verbindung mit {}",
+    ),
+    (
+        "Could not disconnect from {}",
+        "{} konnte nicht getrennt werden",
+    ),
     ("Changing Bluetooth state...", "Bluetooth-Status wird geändert..."),
     ("Reading Bluetooth adapter...", "Bluetooth-Adapter wird gelesen..."),
     // Notification-area card (luna_notifications / luna_popups).
@@ -2186,6 +2194,7 @@ mod tests {
         ("brightness.rs", "errors dropped by the caller; the card shows only a generic failed state"),
         ("color_scheme.rs", "D-Bus portal method/signal names and stderr diagnostics only; no UI text"),
         ("wallpaper_layer.rs", "Wayland background layer and stderr diagnostics only; no UI text"),
+        ("night_light.rs", "windowless gamma helper; stderr diagnostics only, no UI text"),
         ("lock_screen.rs", "Native lockscreen with German SDDM-matching UI strings and PAM status only"),
     ];
 
@@ -2257,6 +2266,7 @@ mod tests {
         // notifications of the developer preview.
         const NOT_UI: &[&str] = &[
             "RiceBowl-Phantom-Icons",
+            "Paired",
             "MemTotal:",
             "MemAvailable:",
             "Active",

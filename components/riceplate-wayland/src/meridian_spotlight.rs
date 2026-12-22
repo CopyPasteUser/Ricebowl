@@ -291,6 +291,8 @@ pub struct SpotlightState {
     /// Settings pages to find, and how many documents show without a query.
     pages: &'static [(&'static str, &'static str, &'static str)],
     home_documents: usize,
+    /// Windows 10: how many leading apps were really used; `None` elsewhere.
+    pub used_apps: Option<usize>,
 }
 
 impl SpotlightState {
@@ -302,16 +304,23 @@ impl SpotlightState {
             hovered: None,
             pages: SETTINGS_PAGES,
             home_documents: 0,
+            used_apps: None,
         };
         st.rebuild(apps, recents);
         st
     }
 
     /// The same list with the pages of the Win10 settings and recent documents.
-    pub fn for_win10(apps: &[installed_apps::App], recents: &[recent_documents::Document]) -> Self {
+    /// The first `used` apps come from the launch history, best first.
+    pub fn for_win10(
+        apps: &[installed_apps::App],
+        used: usize,
+        recents: &[recent_documents::Document],
+    ) -> Self {
         let mut st = Self::new(&[], &[]);
         st.pages = crate::win10_search::PAGES;
         st.home_documents = 7;
+        st.used_apps = Some(used);
         st.rebuild(apps, recents);
         st
     }
@@ -368,7 +377,12 @@ impl SpotlightState {
         let trimmed = self.query.trim();
         if trimmed.is_empty() {
             // Show top installed apps when query is empty so Spotlight feels alive immediately.
-            for app in apps.iter().take(crate::win10_search::TOP_APPS) {
+            // A history, however short, is not padded with apps nobody opened.
+            let shown = match self.used_apps {
+                Some(used) if used > 0 => used.min(crate::win10_search::TOP_APPS),
+                _ => crate::win10_search::TOP_APPS,
+            };
+            for app in apps.iter().take(shown) {
                 let app_id = app
                     .action
                     .strip_prefix("desktop:")

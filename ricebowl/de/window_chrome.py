@@ -566,7 +566,6 @@ def _apply_phantom_keybinds(keyboard: ET.Element) -> None:
         ("W-space", "Execute", "riceplate-native --desktop-command start-menu", False),
         ("W-s", "Execute", "riceplate-native --desktop-command start-menu", False),
         ("W-a", "Execute", "riceplate-native --desktop-command control-center", False),
-        ("Control_R", "Execute", "riceplate-native --desktop-command control-center", False),
         ("W-e", "Execute", _phantom_file_manager(), False),
         ("W-i", "Execute", f"{cli} de settings", False),
         ("W-l", "Execute", f"{cli} de lock", False),

@@ -1,8 +1,8 @@
 """Night Shift (S9.2): warm screen colour on a schedule, sun times or on demand.
 
 The preference lives in an owner-private file. Applying it starts the one
-backend process that ``daily_tools`` already manages (wlsunset or gammastep,
-real wlr-gamma-control): nothing resident of our own is added, and when no
+backend process that ``daily_tools`` already manages (wlsunset, gammastep or the
+shell's own ``--night-light``, real wlr-gamma-control), only while it is on; when no
 backend, no gamma support or no location is available the caller gets an
 honest error, never a fake "on".
 """

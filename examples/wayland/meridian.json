@@ -236,12 +236,6 @@
         "action": "documents",
         "x": 8,
         "y": 88
-      },
-      {
-        "label": "Trash",
-        "action": "trash",
-        "x": 8,
-        "y": 192
       }
     ]
   },

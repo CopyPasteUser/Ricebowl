@@ -1119,6 +1119,11 @@ impl State {
             return Outcome::Ignored;
         };
         self.focus = index;
+        self.run(choice, shift)
+    }
+
+    /// Run one real choice, wherever its button sits.
+    pub fn run(&mut self, choice: Choice, shift: bool) -> Outcome {
         if choice == Choice::Cancel {
             return Outcome::Close;
         }
@@ -1258,12 +1263,21 @@ pub fn position_top(output: (u32, u32), panel: u32, top: bool) -> Option<(u32, u
 }
 
 pub fn position(output: (u32, u32), panel: u32, top: bool) -> Option<(u32, u32)> {
+    position_sized(output, panel, top, HEIGHT)
+}
+
+pub fn position_sized(
+    output: (u32, u32),
+    panel: u32,
+    top: bool,
+    height: u32,
+) -> Option<(u32, u32)> {
     let available = output.1.checked_sub(panel)?;
-    if output.0 < WIDTH || available < HEIGHT {
+    if output.0 < WIDTH || available < height {
         return None;
     }
     let x = (output.0 - WIDTH) / 2;
-    let y = (available - HEIGHT) / 2 + if top { panel } else { 0 };
+    let y = (available - height) / 2 + if top { panel } else { 0 };
     Some((x, y))
 }
 

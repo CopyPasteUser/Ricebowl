@@ -15,14 +15,12 @@ from pathlib import Path
 import subprocess
 import sys
 import time
-from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from ricebowl.de.settings import RiceSpiceWindow, _gtk_modules
-from ricebowl import luna_help
 
 EXPECTED = ("home", "category", "classic", "input", "taskbar", "search",
-            "help", "properties", "confirmation")
+            "confirmation")
 
 
 def main() -> int:
@@ -46,26 +44,6 @@ def main() -> int:
     dialogs = []
     failures = []
 
-    class Shell:
-        bar = panel.window
-        actions = None
-        _luna_help_dialog = None
-        _luna_system_dialog = None
-
-        def _hide_menu(self):
-            return None
-
-        def _desktop_rect(self):
-            return SimpleNamespace(x=0, y=0, width=1024, height=768)
-
-        def luna_control_show_category(self, _name):
-            raise AssertionError("Help capture must not launch a setting")
-
-        def _toggle_actions(self):
-            raise AssertionError("Help capture must not open Control Panel")
-
-    shell = Shell()
-
     def screenshot(name: str):
         target = destination / f"luna-labwc-{name}.png"
         if target.exists():
@@ -76,17 +54,7 @@ def main() -> int:
             raise RuntimeError(f"Empty or unrendered compositor frame: {name}")
         pngs.append(target)
 
-    def open_help():
-        help_dialog = luna_help.show_help(shell, Gtk)
-        dialogs.append(help_dialog)
-
-    def open_properties():
-        properties = luna_help.show_system(shell, Gtk)
-        dialogs.append(properties)
-
     def open_confirmation():
-        if shell._luna_system_dialog is not None:
-            shell._luna_system_dialog.hide()
         panel.window.show_all()
         modal = Gtk.MessageDialog(
             transient_for=panel.window, modal=False,
@@ -106,8 +74,6 @@ def main() -> int:
         ("input", lambda: panel.show_page("input")),
         ("taskbar", lambda: panel.show_page("taskbar")),
         ("search", lambda: panel.search_entry.set_text("speaker")),
-        ("help", open_help),
-        ("properties", open_properties),
         ("confirmation", open_confirmation),
     )
 

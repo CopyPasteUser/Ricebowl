@@ -27,14 +27,14 @@ _MAX_BYTES = 32 * 1024 * 1024
 BUNDLED_DIR = Path(__file__).resolve().parents[2] / "assets" / "wallpapers"
 
 _BUNDLED_LABELS = {
-    "luna-hills": "Luna Hills (XP Luna)",
+    "luna-hills": "Rolling Hills",
     "classic-teal": "Classic Teal",
-    "aero-seven-blue": "Aero Seven Blue",
-    "aero-seven-night": "Aero Seven Night",
+    "aero-seven-blue": "Glass Blue",
+    "aero-seven-night": "Glass Night",
     "aurora-day": "Aurora Day",
     "aurora-night": "Aurora Night",
-    "chrome-pastel": "Chrome Pastel",
-    "frutiger-future": "Frutiger Future",
+    "chrome-pastel": "Pastel",
+    "frutiger-future": "Green Future",
     "ten-blue": "Ten Blue",
     "ten-midnight": "Ten Midnight",
     "meridian-day": "Meridian Day",
@@ -64,6 +64,15 @@ def bundled_wallpapers() -> list[tuple[str, str, Path]]:
             label = _BUNDLED_LABELS.get(entry.stem, entry.stem.replace("-", " ").title())
             found.append((entry.stem, label, entry.resolve()))
     return found
+
+
+def label_for(path: str | Path) -> str:
+    """The picker's name of a bundled wallpaper, or the file name of the user's own."""
+    chosen = Path(path)
+    for _stem, label, bundled in bundled_wallpapers():
+        if chosen == bundled:
+            return label
+    return chosen.name
 
 
 def _validate_image(path: str | Path) -> Path:

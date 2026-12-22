@@ -252,6 +252,16 @@ def denial_or_error_text(exc: BaseException) -> str:
     return f"Unavailable or denied: {exc}"
 
 
+def _or_error(read: Callable[[], object]) -> Callable[[], object]:
+    """A page's first read: hand a refusal to the page, so it can say so in its body."""
+    def work():
+        try:
+            return read()
+        except Exception as exc:  # noqa: BLE001 - shown to the user by the page
+            return exc
+    return work
+
+
 def luna_category_pages(category: str) -> tuple[str, ...]:
     """Resolve only known native page IDs; a category cannot launch a command."""
     for key, _title, _icon, _help, pages in LUNA_CONTROL_CATEGORIES:
@@ -4101,6 +4111,11 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                      sheet="above")
 
         def present(inventory):
+            if isinstance(inventory, Exception):
+                self._text("Bluetooth adapter", css="ricespice-section")
+                self._text(denial_or_error_text(inventory), css="ricespice-note")
+                self._show_content()
+                return
             powered = inventory["powered"]
             self._state("Bluetooth adapter: on" if powered else "Bluetooth adapter: off")
             if getattr(self, "luna", False):  # (unit tests drive this with a stand-in page)
@@ -4160,7 +4175,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                     self.content.pack_start(row, False, False, 0)
             self._show_content()
 
-        self._background(backend.bluetooth_snapshot, present)
+        self._background(_or_error(backend.bluetooth_snapshot), present)
 
     def _meridian_bluetooth(self) -> None:
         """Bluetooth: power switch, known and nearby devices, battery level where BlueZ has it."""
@@ -4170,6 +4185,12 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         devices_card = self._meridian_card("Devices")
 
         def present(inventory):
+            if isinstance(inventory, Exception):
+                power_card.pack_start(self._label(denial_or_error_text(inventory),
+                                                  css="ricespice-note"), False, False, 0)
+                devices_card.hide()
+                self._show_content()
+                return
             powered = inventory["powered"]
             switch = self.Gtk.Switch()
             switch.set_active(powered)
@@ -4227,7 +4248,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                 self._meridian_row(devices_card, device["label"], controls, subtitle=state)
             self._show_content()
 
-        self._background(backend.bluetooth_snapshot, present)
+        self._background(_or_error(backend.bluetooth_snapshot), present)
 
     def _energy_policy(self):
         """Lock, screen off, idle suspend, lid and power button (owner-private file)."""
@@ -5448,12 +5469,12 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         live = page == "input" and self._live_input()
         if live:
             self._text("Input changes apply to this RiceBowl session as soon as you "
-                       "press Apply and are kept for future logins. Your XFCE desktop "
-                       "and other desktop sessions are not modified.",
+                       "press Apply and are kept for future logins. Other "
+                       "desktop sessions are not modified.",
                        css="ricespice-note")
         else:
             self._text("These preferences affect only the next RiceBowl Wayland login. "
-                       "Your XFCE desktop and other desktop sessions are not modified.",
+                       "Other desktop sessions are not modified.",
                        css="ricespice-note")
         try:
             current = preferences.load()
@@ -5886,7 +5907,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             self._text("Desktop wallpaper", css="ricespice-section")
             self._text("Choose a bundled original wallpaper or your own image file. "
                        "Changes apply immediately to this RiceBowl session and are remembered "
-                       "for future logins without changing XFCE.", css="ricespice-note")
+                       "for future logins.", css="ricespice-note")
             wp_override = wallpaper_prefs.load()
             bundled = wallpaper_prefs.bundled_wallpapers()
             wp_state = {
@@ -5896,7 +5917,8 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             wp_thumb = self.Gtk.Image()
             wp_thumb.set_halign(self.Gtk.Align.START)
             wp_path_label = self._label(
-                Path(wp_state["path"]).name if wp_state["path"] else _("Rice default"),
+                _(wallpaper_prefs.label_for(wp_state["path"])) if wp_state["path"]
+                else _("Rice default"),
                 css="ricespice-note")
 
             def _update_wp_thumb(img_path: str):
@@ -5917,7 +5939,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             wp_combo = self.Gtk.ComboBoxText()
             wp_combo.get_accessible().set_name(_("Desktop wallpaper"))
             for _stem, label, path in bundled:
-                wp_combo.append(str(path), label)
+                wp_combo.append(str(path), _(label))
             if wp_state["path"] and not any(str(p) == wp_state["path"] for _, _, p in bundled):
                 wp_combo.append(wp_state["path"], Path(wp_state["path"]).name)
             if wp_state["path"]:
@@ -5928,7 +5950,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                 chosen = combo.get_active_id()
                 if chosen:
                     wp_state["path"] = chosen
-                    wp_path_label.set_text(Path(chosen).name)
+                    wp_path_label.set_text(_(wallpaper_prefs.label_for(chosen)))
                     _update_wp_thumb(chosen)
 
             wp_combo.connect("changed", _on_wp_combo_changed)
@@ -6489,9 +6511,9 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                        "Auto-hide reduces the panel to a 3-pixel edge handle; "
                        "enter the edge to reveal it. "
                        + ("Both change in the running taskbar as soon as you apply them, "
-                          "without changing XFCE or other rices." if behavior_live else
+                          "without changing other rices." if behavior_live else
                           "Both apply at the next Luna session, without changing "
-                          "XFCE or other rices."),
+                          "other rices."),
                        css="ricespice-note")
             auto_hide = self.Gtk.CheckButton(label="Automatically hide the taskbar")
             quick_launch = self.Gtk.CheckButton(label="Show Quick Launch buttons")
@@ -8075,7 +8097,8 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         name_label = self._label("", css="ricespice-note")
 
         def show(path: str) -> None:
-            name_label.set_text(Path(path).name if path else _("Rice default"))
+            name_label.set_text(_(wallpaper_prefs.label_for(path)) if path
+                                else _("Rice default"))
             try:
                 preview.set_from_pixbuf(
                     GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 320, 180, True))
@@ -8135,7 +8158,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                 flow.select_child(child)
 
         for _stem, label, path in bundled:
-            add_thumb(str(path), label)
+            add_thumb(str(path), _(label))
         if state["path"] and state["path"] not in paths.values():
             add_thumb(state["path"], Path(state["path"]).name)
 

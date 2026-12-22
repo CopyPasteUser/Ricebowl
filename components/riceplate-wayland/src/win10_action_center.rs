@@ -12,7 +12,7 @@ use crate::{
     meridian_menubar,
     night_shift::NightShift,
     raster,
-    recipe::PanelStyle,
+    recipe::{PanelStyle, Widget},
     system_status::{BluetoothRadio, SystemStatus, WifiRadio},
     text_render::{draw_rice_text, fit_rice_text, wrap_rice_text},
     ui_language::t,
@@ -64,6 +64,8 @@ pub const TILES: [Tile; 8] = [
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Hit {
     Tile(usize),
+    /// The arrow of a tile that has something to choose from.
+    List(Widget),
     Brightness(u16),
 }
 
@@ -157,6 +159,24 @@ fn tile_rect(index: usize, (w, h): (u32, u32)) -> (u32, u32, u32, u32) {
     )
 }
 
+/// What the arrow of a tile lists.
+fn list(tile: Tile) -> Option<Widget> {
+    match tile {
+        Tile::Wifi => Some(Widget::Network),
+        Tile::Bluetooth => Some(Widget::Bluetooth),
+        _ => None,
+    }
+}
+
+pub fn list_tile(widget: Widget) -> Option<usize> {
+    TILES.iter().position(|&tile| list(tile) == Some(widget))
+}
+
+/// The arrow's part of a tile: its upper right corner.
+fn list_rect((x, y, w, _): (u32, u32, u32, u32)) -> (u32, u32, u32, u32) {
+    (x + w - 32, y, 32, 32)
+}
+
 /// Left and right end of the slider track.
 fn track(w: u32) -> (u32, u32) {
     (MARGIN + 34, w.saturating_sub(MARGIN + 8))
@@ -184,6 +204,11 @@ pub fn hit(quick: &Quick, size: (u32, u32), x: f64, y: f64) -> Option<Hit> {
         (tx..tx + tw).contains(&px) && (ty..ty + th).contains(&py)
     });
     if let Some(index) = tile {
+        let (lx, ly, lw, lh) = list_rect(tile_rect(index, size));
+        let arrow = (lx..lx + lw).contains(&px) && (ly..ly + lh).contains(&py);
+        if let Some(widget) = list(TILES[index]).filter(|_| arrow) {
+            return Some(Hit::List(widget));
+        }
         return Some(Hit::Tile(index));
     }
     let slider = size.1.saturating_sub(SLIDER_H)..size.1;
@@ -328,6 +353,17 @@ pub fn paint(
         let (shapes, cut) = tile_glyph(tile, centre, on, from.status);
         glyphs::paint(canvas, w, h, &shapes, ink, 1.0);
         glyphs::paint(canvas, w, h, &cut, bg, 1.0);
+        if list(tile).is_some() {
+            let (lx, ly, lw, lh) = list_rect((x, y, tw, th));
+            raster::fill_rect(canvas, w, h, lx, ly + 8, 1, lh - 16, ink);
+            let (ax, ay) = ((lx + lw / 2) as f32, (ly + lh / 2) as f32 + 1.0);
+            let arrow = [-4.0, 4.0].map(|side| Shape::Seg {
+                a: (ax - 2.0, ay + side),
+                b: (ax + 2.0, ay),
+                w: 1.4,
+            });
+            glyphs::paint(canvas, w, h, &arrow, ink, 1.0);
+        }
         // Two lines like the original; a single long word is shortened.
         let lines = wrap_rice_text(&breakable(label(tile)), tw - 10, 2, style);
         let top = y + th - 6 - 13 * lines.len() as u32;
@@ -391,6 +427,18 @@ mod tests {
     fn middle(index: usize) -> (f64, f64) {
         let (x, y, w, h) = tile_rect(index, SIZE);
         (f64::from(x + w / 2), f64::from(y + h / 2))
+    }
+
+    #[test]
+    fn the_arrow_of_a_radio_tile_opens_its_list() {
+        let quick = Quick::new(Some(50));
+        for (index, tile) in TILES.into_iter().enumerate() {
+            let (x, y, w, _) = tile_rect(index, SIZE);
+            let corner = (f64::from(x + w - 8), f64::from(y + 8));
+            let expected = list(tile).map_or(Hit::Tile(index), Hit::List);
+            assert_eq!(hit(&quick, SIZE, corner.0, corner.1), Some(expected));
+        }
+        assert_eq!(list_tile(Widget::Bluetooth), Some(5));
     }
 
     #[test]

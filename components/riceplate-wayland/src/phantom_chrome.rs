@@ -963,6 +963,8 @@ pub enum TopbarTab {
     Network,
     System,
     ControlCenter,
+    /// Date and time on the left: opens the calendar.
+    Date,
 }
 
 pub const TOPBAR_TABS: [(TopbarTab, &str); 5] = [
@@ -973,6 +975,8 @@ pub const TOPBAR_TABS: [(TopbarTab, &str); 5] = [
     (TopbarTab::System, "[ SYSTEM ]"),
 ];
 
+/// Clickable width of the date and clock; the tabs start right of it.
+const TOPBAR_DATE_W: f64 = 214.0;
 const TOPBAR_TAB_W: f32 = 128.0;
 const TOPBAR_TAB_GAP: f32 = 16.0;
 
@@ -1321,6 +1325,9 @@ pub fn hit_topbar_tab((width, height): (u32, u32), (x, y): (f64, f64)) -> Option
     let (rx, _ry, rw, _rh) = topbar_cc_rect((width, height));
     if x >= rx as f64 && x <= (rx + rw + 8.0) as f64 {
         return Some(TopbarTab::ControlCenter);
+    }
+    if x < TOPBAR_DATE_W {
+        return Some(TopbarTab::Date);
     }
     let max_right = width.saturating_sub(128) as f64;
     for (i, (tab, _)) in TOPBAR_TABS.iter().enumerate() {
@@ -2500,6 +2507,8 @@ pub enum CcTile {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CcHit {
     Tile(CcTile),
+    /// The arrow of the Wi-Fi or Bluetooth tile: networks or devices.
+    List(CcTile),
     VolumeSlider(u8),
     BrightnessSlider(u16),
 }
@@ -2517,6 +2526,13 @@ fn cc_tile_rect(index: usize) -> (f32, f32, f32, f32) {
     let col = (index % 2) as f32;
     let row = (index / 2) as f32;
     (43.0 + col * 160.0, 74.0 + row * 54.0, 148.0, 44.0)
+}
+
+/// Width of the arrow part at a tile's right end.
+const CC_ARROW_W: f32 = 30.0;
+
+fn cc_has_list(tile: CcTile) -> bool {
+    matches!(tile, CcTile::Wifi | CcTile::Bluetooth)
 }
 
 fn cc_slider_rect(index: usize) -> (f32, f32, f32, f32) {
@@ -2732,6 +2748,16 @@ pub fn paint_control_center(
             if on { WHITE } else { 0xffd0_d0da },
             style,
         );
+        if cc_has_list(*tile) && avail {
+            let left = tx + tw - CC_ARROW_W;
+            let part = (left, ty, CC_ARROW_W, th);
+            let lit = hovered == Some(CcHit::List(*tile));
+            let (back, ink) = if lit { (WHITE, INK) } else { (INK, WHITE) };
+            fill_slant_rect(canvas, w, h, part, 7.0, back);
+            let (x, y) = (left + CC_ARROW_W / 2.0 + 3.0, ty + th / 2.0);
+            let arrow = [(x + 6.0, y), (x - 5.0, y - 8.0), (x - 5.0, y + 8.0)];
+            fill_poly(canvas, w, h, &arrow, ink);
+        }
     }
 
     // Tapered wedge volume slider with white 5-point star thumb.
@@ -2834,7 +2860,12 @@ pub fn hit_control_center(
         let (tx, ty, tw, th) = cc_tile_rect(i);
         if x >= tx as f64 && x <= (tx + tw + 7.0) as f64 && y >= ty as f64 && y <= (ty + th) as f64
         {
-            return Some(CcHit::Tile(*tile));
+            let list = cc_has_list(*tile) && x >= f64::from(tx + tw - CC_ARROW_W);
+            return Some(if list {
+                CcHit::List(*tile)
+            } else {
+                CcHit::Tile(*tile)
+            });
         }
     }
     let vr = cc_slider_rect(0);
@@ -3675,6 +3706,94 @@ fn paint_dialog_frame(canvas: &mut [u8], w: u32, h: u32) {
         INK,
     );
     fill_rect(canvas, w, h, 4, 40, w - 8, 2, WHITE);
+}
+
+/// Frame and title of a network or device card, `card_h` tall in its surface.
+pub fn paint_flyout_frame(canvas: &mut [u8], (w, h): (i32, i32), card_h: i32, title: &str) {
+    let (w, h, card_h) = (w as u32, h as u32, card_h as u32);
+    fill_rect(canvas, w, h, 0, 0, w, card_h, INK);
+    fill_rect(canvas, w, h, 1, 1, w - 2, card_h - 2, WHITE);
+    fill_rect(canvas, w, h, 3, 3, w - 6, card_h - 6, 0xff10_1014);
+    fill_rect(canvas, w, h, 3, 3, w - 6, 30, CRIMSON);
+    let right = w as f32 - 3.0;
+    let corner = [
+        (right - 62.0, 3.0),
+        (right, 3.0),
+        (right, 33.0),
+        (right - 74.0, 33.0),
+    ];
+    fill_poly(canvas, w, h, &corner, INK);
+    fill_rect(canvas, w, h, 3, 33, w - 6, 2, WHITE);
+    let title = phantom_assets::fit_display(&title.to_uppercase(), 18.0, 170.0);
+    phantom_assets::draw_outlined_text(canvas, (w, h), (14, 5), &title, 18.0, WHITE, 2, INK);
+}
+
+/// Slanted on/off switch (40x18) with a star for a knob.
+pub fn paint_flyout_switch(
+    canvas: &mut [u8],
+    (w, h): (i32, i32),
+    (x, y): (i32, i32),
+    on: bool,
+    enabled: bool,
+) {
+    let (w, h, x, y) = (w as u32, h as u32, x as f32, y as f32);
+    let (edge, back) = match (enabled, on) {
+        (false, _) => (0xff6c_6c76, 0xff22_2228),
+        (true, true) => (WHITE, CRIMSON),
+        (true, false) => (WHITE, 0xff32_3238),
+    };
+    fill_slant_rect(canvas, w, h, (x, y, 40.0, 18.0), 5.0, edge);
+    let inner = (x + 2.0, y + 2.0, 36.0, 14.0);
+    fill_slant_rect(canvas, w, h, inner, 5.0, back);
+    let at = (if on { x + 30.0 } else { x + 13.0 }, y + 9.0);
+    draw_star(canvas, w, h, at, (8.0, 3.4), -18.0, edge);
+}
+
+/// The month view below the clock, on the shared calendar grid.
+pub fn paint_calendar(
+    canvas: &mut [u8],
+    style: &PanelStyle,
+    state: &crate::calendar::CalendarState,
+) {
+    use crate::calendar::{CELL_HEIGHT, CELL_WIDTH, GRID_X, GRID_Y, HEIGHT as H, WIDTH as W};
+    use chrono::Datelike;
+    canvas.fill(0);
+    paint_dialog_frame(canvas, W, H);
+    let language = crate::ui_language::session();
+    let month = language.month_year(state.month, true).to_uppercase();
+    let month = phantom_assets::fit_display(&month, 19.0, 220.0);
+    phantom_assets::draw_outlined_text(canvas, (W, H), (16, 9), &month, 19.0, WHITE, 2, INK);
+    // Arrow heads inside the shared hit areas (244..286 and 288..330).
+    for (tip, back) in [(258.0, 270.0), (314.0, 302.0)] {
+        let arrow = [(tip, 23.0), (back, 14.0), (back, 32.0)];
+        fill_poly(canvas, W, H, &arrow, WHITE);
+    }
+    let cell_x = |column: usize| GRID_X + column as u32 * CELL_WIDTH;
+    for (column, name) in language.weekday_heads().iter().enumerate() {
+        let left = cell_x(column) + (CELL_WIDTH - crate::rice_text_width(name, style)) / 2;
+        let ink = if column > 4 { CRIMSON_HI } else { 0xffb8_b8c0 };
+        crate::draw_rice_text(canvas, W, H, left, 76, name, ink, style);
+    }
+    for (index, (day, in_month)) in state.cells().into_iter().enumerate() {
+        let (x, y) = (cell_x(index % 7), GRID_Y + (index / 7) as u32 * CELL_HEIGHT);
+        let tile = (x as f32 + 3.0, y as f32 + 3.0, 34.0, 28.0);
+        let inner = (tile.0 + 2.0, tile.1 + 2.0, tile.2 - 4.0, tile.3 - 4.0);
+        if day == state.selected {
+            fill_slant_rect(canvas, W, H, tile, 5.0, WHITE);
+            fill_slant_rect(canvas, W, H, inner, 5.0, INK);
+        }
+        if day == state.today {
+            fill_slant_rect(canvas, W, H, inner, 5.0, CRIMSON);
+        }
+        let label = day.day().to_string();
+        let left = x + (CELL_WIDTH - crate::rice_text_width(&label, style)) / 2;
+        let ink = if in_month { WHITE } else { 0xff6c_6c76 };
+        crate::draw_rice_text(canvas, W, H, left, y + 10, &label, ink, style);
+    }
+    fill_slant_rect(canvas, W, H, (12.0, 322.0, 86.0, 24.0), 6.0, CRIMSON);
+    let label = crate::ui_language::t("Today");
+    let left = 58 - crate::rice_text_width(label, style).min(80) / 2;
+    crate::draw_rice_text(canvas, W, H, left, 327, label, WHITE, style);
 }
 
 /// "Get Info" sheet of the desktop: the dialog frame around the shared rows.

@@ -298,6 +298,9 @@ pub struct MenuPopup {
     path: Vec<i32>,
     pub first: usize,
     pub selected: usize,
+    /// While a card is busy its rows are off and the selection has to move:
+    /// (row it left, row it went to), so that it can come back.
+    parked: Option<(usize, usize)>,
 }
 
 impl MenuPopup {
@@ -361,7 +364,15 @@ impl MenuPopup {
             return false;
         }
         self.rows = rows.into_iter().take(MAX_MENU_NODES).collect();
+        let wanted = match self.parked.take() {
+            Some((left, now)) if now == self.selected => left,
+            _ => self.selected,
+        };
+        self.selected = wanted;
         self.ensure_selection(1);
+        if self.selected != wanted {
+            self.parked = Some((wanted, self.selected));
+        }
         true
     }
 

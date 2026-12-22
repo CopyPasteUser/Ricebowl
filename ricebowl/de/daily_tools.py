@@ -7,6 +7,7 @@ processes, and never modifies XFCE or global system configuration.
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import shutil
@@ -20,6 +21,9 @@ from typing import Any
 NIGHT_LIGHT_TEMPS = (3500, 4200, 5000)
 _DEV_PATH = re.compile(r"^/dev/(?:sd[a-z][0-9]*|mmcblk[0-9]+(?:p[0-9]+)?|nvme[0-9]+n[0-9]+(?:p[0-9]+)?)\Z")
 _PARENT_PART = re.compile(r"^(/dev/(?:sd[a-z]|mmcblk[0-9]+|nvme[0-9]+n[0-9]+))")
+
+
+BUILT_IN_NIGHT_LIGHT = "riceplate-native"
 
 
 def _night_light_pid_file() -> Path | None:
@@ -45,13 +49,22 @@ def _read_night_light_record() -> dict[str, Any] | None:
         comm = comm_path.read_text(encoding="utf-8").strip()
     except OSError:
         return None
-    if comm != backend:
+    if comm != backend[:15]:  # the kernel cuts the name
         return None
+    if backend == BUILT_IN_NIGHT_LIGHT:
+        # The desktop itself runs under the same name.
+        try:
+            argv = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
+        except OSError:
+            return None
+        if b"--night-light" not in argv:
+            return None
     return {"pid": pid, "backend": backend, "temp_k": temp_k}
 
 
 def night_light_backend() -> str | None:
-    for candidate in ("wlsunset", "gammastep"):
+    """A dedicated program if there is one, otherwise the one built into the shell."""
+    for candidate in ("wlsunset", "gammastep", BUILT_IN_NIGHT_LIGHT):
         if shutil.which(candidate):
             return candidate
     return None
@@ -82,6 +95,13 @@ def night_light_argv(backend: str, binary: str, temp_k: int, schedule: dict[str,
     until ``to``) or ``{"mode": "sun", "lat": float, "lon": float}``. The values must already be
     validated by the caller (``night_shift.py``); nothing here is built from free text.
     """
+    if backend == BUILT_IN_NIGHT_LIGHT:
+        argv = [binary, "--night-light", str(temp_k)]
+        if schedule is None:
+            return argv
+        if schedule["mode"] == "custom":
+            return [*argv, schedule["from"], schedule["to"]]
+        return [*argv, *sunset_and_sunrise(schedule["lat"], schedule["lon"])]
     if schedule is None:
         if backend == "wlsunset":
             return [binary, "-T", str(temp_k + 1), "-t", str(temp_k)]
@@ -98,6 +118,28 @@ def night_light_argv(backend: str, binary: str, temp_k: int, schedule: dict[str,
                 "-t", str(temp_k), "-T", str(NIGHT_SHIFT_DAY_K)]
     return [binary, "-m", "wayland", "-l", f"{schedule['lat']:.4f}:{schedule['lon']:.4f}",
             "-t", f"{NIGHT_SHIFT_DAY_K}:{temp_k}"]
+
+
+def sunset_and_sunrise(lat: float, lon: float, now: datetime | None = None) -> tuple[str, str]:
+    """Today's local sunset and sunrise as HH:MM, right to a few minutes.
+
+    They are read again at every login, so a day's shift does not add up. Raises
+    ``RuntimeError`` where the sun does not cross the horizon today.
+    """
+    now = (now or datetime.now()).astimezone()
+    day = now.timetuple().tm_yday
+    angle = math.tau * (day - 81) / 365
+    declination = math.radians(23.44) * math.sin(angle)
+    equation = 9.87 * math.sin(2 * angle) - 7.53 * math.cos(angle) - 1.5 * math.sin(angle)
+    phi = math.radians(lat)
+    cosine = ((math.sin(math.radians(-0.833)) - math.sin(phi) * math.sin(declination))
+              / max(math.cos(phi) * math.cos(declination), 1e-9))
+    if not -1 < cosine < 1:
+        raise RuntimeError("The sun does not rise and set at this location today, choose fixed times")
+    half_day = math.degrees(math.acos(cosine)) * 4
+    noon = 720 - 4 * lon - equation + now.utcoffset().total_seconds() / 60
+    sunset, sunrise = (round(at) % 1440 for at in (noon + half_day, noon - half_day))
+    return tuple(f"{at // 60:02d}:{at % 60:02d}" for at in (sunset, sunrise))
 
 
 def _gammastep_config(temp_k: int, schedule: dict[str, Any]) -> str:

@@ -846,10 +846,10 @@ GERMAN: dict[str, str] = {
     "Taskbar preferences unavailable: {}": "Taskleisteneinstellungen nicht verfügbar: {}",
     "Quick Launch exposes Apps, Terminal and Show Desktop. Auto-hide reduces the panel to a 3-pixel edge handle; enter the edge to reveal it. ":
         "Die Schnellstartleiste zeigt Programme, Terminal und „Desktop anzeigen“. Automatisches Ausblenden verkleinert die Leiste auf einen 3 Pixel breiten Rand; zum Einblenden an den Rand zeigen. ",
-    "Both change in the running taskbar as soon as you apply them, without changing XFCE or other rices.":
-        "Beides ändert sich in der laufenden Taskleiste sofort beim Übernehmen, ohne XFCE oder andere Rices zu ändern.",
-    "Both apply at the next Luna session, without changing XFCE or other rices.":
-        "Beides gilt ab der nächsten Luna-Sitzung, ohne XFCE oder andere Rices zu ändern.",
+    "Both change in the running taskbar as soon as you apply them, without changing other rices.":
+        "Beides ändert sich in der laufenden Taskleiste sofort beim Übernehmen, ohne andere Rices zu ändern.",
+    "Both apply at the next Luna session, without changing other rices.":
+        "Beides gilt ab der nächsten Luna-Sitzung, ohne andere Rices zu ändern.",
     "Taskbar position is specified by the selected Rice recipe; drag-to-reposition and a separate Lock taskbar switch are not supported.":
         "Die Position der Taskleiste legt das gewählte Rice-Rezept fest; Verschieben per Ziehen und ein eigener Schalter „Taskleiste fixieren“ werden nicht unterstützt.",
     "Start favorites and recent programs are managed in the Start menu. Per-app icon visibility is provider-owned; no false toggles are shown.":
@@ -909,10 +909,10 @@ GERMAN: dict[str, str] = {
         "Rice Creator ist nicht installiert. Hintergründe können in dieser Sitzung nicht bearbeitet werden.",
     "Wallpapers belong to Rice recipes. The installed Rice Creator can select bundled backgrounds or import verified private PNGs. Save and activate that recipe to use its wallpaper; this Control Panel does not silently overwrite the running desktop.":
         "Hintergründe gehören zu Rice-Rezepten. Der installierte Rice Creator kann mitgelieferte Hintergründe wählen oder geprüfte private PNGs importieren. Speichern und aktivieren Sie das Rezept, um seinen Hintergrund zu nutzen; diese Systemsteuerung überschreibt den laufenden Desktop nicht stillschweigend.",
-    "These preferences affect only the next RiceBowl Wayland login. Your XFCE desktop and other desktop sessions are not modified.":
-        "Diese Einstellungen gelten nur für die nächste RiceBowl-Wayland-Anmeldung. Ihr XFCE-Desktop und andere Sitzungen bleiben unverändert.",
-    "Input changes apply to this RiceBowl session as soon as you press Apply and are kept for future logins. Your XFCE desktop and other desktop sessions are not modified.":
-        "Eingabeänderungen gelten in dieser RiceBowl-Sitzung sofort nach „Übernehmen“ und bleiben für spätere Anmeldungen erhalten. Ihr XFCE-Desktop und andere Sitzungen bleiben unverändert.",
+    "These preferences affect only the next RiceBowl Wayland login. Other desktop sessions are not modified.":
+        "Diese Einstellungen gelten nur für die nächste RiceBowl-Wayland-Anmeldung. Andere Sitzungen bleiben unverändert.",
+    "Input changes apply to this RiceBowl session as soon as you press Apply and are kept for future logins. Other desktop sessions are not modified.":
+        "Eingabeänderungen gelten in dieser RiceBowl-Sitzung sofort nach „Übernehmen“ und bleiben für spätere Anmeldungen erhalten. Andere Sitzungen bleiben unverändert.",
     "Pointer settings depend on connected device support (touchpad: {}). Keyboard repeat uses labwc's compositor settings.":
         "Zeigereinstellungen hängen von den angeschlossenen Geräten ab (Touchpad: {}). Die Tastaturwiederholung nutzt die Einstellungen von labwc.",
     "Private RiceSpice preferences unavailable: {}": "Private RiceSpice-Einstellungen nicht verfügbar: {}",
@@ -961,9 +961,22 @@ GERMAN: dict[str, str] = {
     "Arrange stacked": "Übereinander anordnen",
     "Unable to load Luna icon {}": "Luna-Symbol {} konnte nicht geladen werden",
     "Desktop wallpaper": "Desktop-Hintergrundbild",
-    "Choose a bundled original wallpaper or your own image file. Changes apply immediately to this RiceBowl session and are remembered for future logins without changing XFCE.":
-        "Wählen Sie ein mitgeliefertes Original-Hintergrundbild oder eine eigene Bilddatei. Änderungen werden sofort in dieser RiceBowl-Sitzung übernommen und für künftige Anmeldungen gemerkt, ohne XFCE zu verändern.",
+    "Choose a bundled original wallpaper or your own image file. Changes apply immediately to this RiceBowl session and are remembered for future logins.":
+        "Wählen Sie ein mitgeliefertes Original-Hintergrundbild oder eine eigene Bilddatei. Änderungen werden sofort in dieser RiceBowl-Sitzung übernommen und für künftige Anmeldungen gemerkt.",
     "Rice default": "Rice-Standard",
+    "Rolling Hills": "Sanfte Hügel",
+    "Classic Teal": "Klassisch Petrol",
+    "Glass Blue": "Glas Blau",
+    "Glass Night": "Glas Nacht",
+    "Aurora Day": "Aurora Tag",
+    "Aurora Night": "Aurora Nacht",
+    "Pastel": "Pastell",
+    "Green Future": "Grüne Zukunft",
+    "Ten Blue": "Ten Blau",
+    "Ten Midnight": "Ten Mitternacht",
+    "Meridian Day": "Meridian Tag",
+    "Meridian Night": "Meridian Nacht",
+    "Phantom Crimson": "Phantom Purpur",
     "Wallpaper position": "Ausrichtung des Hintergrundbilds",
     "Fill screen": "Bildschirm füllen",
     "Fit inside screen": "An Bildschirm anpassen",

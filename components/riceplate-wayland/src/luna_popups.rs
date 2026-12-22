@@ -39,6 +39,8 @@ pub const ID_BRIGHT: i32 = 111;
 pub const ID_BT_TOGGLE: i32 = 120;
 pub const ID_BT_LINK: i32 = 121;
 pub const ID_BT_DEVICE_BASE: i32 = 130;
+/// Devices in a card that connects them.
+pub const BT_CHOICES: usize = 5;
 /// Notification card: the three controls and the information rows before them.
 pub const ID_NOTIF_DND: i32 = 140;
 pub const ID_NOTIF_CLEAR: i32 = 141;
@@ -95,7 +97,7 @@ pub fn card_rect(kind: Kind) -> Rect {
         Kind::Volume => (232, 238),
         Kind::Network => (W as i32, H as i32),
         Kind::Power => (232, 168),
-        Kind::Bluetooth => (232, 178),
+        Kind::Bluetooth => (232, 204),
         Kind::Notifications => (232, 240),
     };
     Rect::new(W as i32 - w, H as i32 - h, w, h)
@@ -994,8 +996,20 @@ pub fn bluetooth_status_text(card: &CardState) -> String {
     }
 }
 
-/// Rows: the power switch, the connected devices (information only), the
-/// Bluetooth settings link. The power row only works with a real adapter.
+/// Devices the card lists: the connected ones, then the paired ones.
+pub fn choosable_devices(card: &CardState) -> impl Iterator<Item = &bluetooth::Device> {
+    let adapter = match &card.bluetooth {
+        bluetooth::State::Ready(adapter) if adapter.powered => Some(adapter),
+        _ => None,
+    };
+    adapter
+        .into_iter()
+        .flat_map(|adapter| adapter.devices.iter().chain(&adapter.known))
+        .take(BT_CHOICES)
+}
+
+/// Rows: the power switch, the paired devices (a click connects or
+/// disconnects one), the Bluetooth settings link. The power row only works with a real adapter.
 pub fn bluetooth_rows(card: &CardState) -> Vec<MenuRow> {
     let (toggle, ready) = match &card.bluetooth {
         bluetooth::State::Ready(adapter) => (
@@ -1014,15 +1028,14 @@ pub fn bluetooth_rows(card: &CardState) -> Vec<MenuRow> {
         ready && !card.bt_busy,
         false,
     )];
-    if let bluetooth::State::Ready(adapter) = &card.bluetooth {
-        for (index, device) in adapter.devices.iter().enumerate() {
-            rows.push(action(
-                ID_BT_DEVICE_BASE + index as i32,
-                tf("{}, connected", &[&device.name]),
-                false,
-                true,
-            ));
-        }
+    for (index, device) in choosable_devices(card).enumerate() {
+        let label = if device.connected {
+            tf("{}, connected", &[&device.name])
+        } else {
+            device.name.clone()
+        };
+        let id = ID_BT_DEVICE_BASE + index as i32;
+        rows.push(action(id, label, !card.bt_busy, device.connected));
     }
     rows.push(action(
         ID_BT_LINK,
@@ -1308,7 +1321,10 @@ pub fn hit(kind: Kind, rows: usize, first: usize, x: f64, y: f64) -> Hit {
             } else if link.contains(x, y) && rows > 0 {
                 Hit::Row(rows - 1)
             } else {
-                Hit::Inside
+                let devices = rows.saturating_sub(2);
+                (0..devices)
+                    .find(|&index| bt_device_rect(card, index).contains(x, y))
+                    .map_or(Hit::Inside, |index| Hit::Row(index + 1))
             }
         }
         Kind::Notifications => {
@@ -1826,6 +1842,17 @@ fn paint_volume(pen: &mut Pen, view: &View) {
     );
 }
 
+/// Row of the device at `index` in Luna's Bluetooth card.
+fn bt_device_rect(card: Rect, index: usize) -> Rect {
+    let step = 19;
+    Rect::new(
+        card.x + 6,
+        card.y + 52 + index as i32 * step,
+        card.w - 12,
+        step,
+    )
+}
+
 fn paint_bluetooth(pen: &mut Pen, view: &View) {
     let card = card_rect(Kind::Bluetooth);
     frame(pen, card);
@@ -1842,19 +1869,41 @@ fn paint_bluetooth(pen: &mut Pen, view: &View) {
     } else {
         MUTED
     };
-    let fitted = pen.fit(&status, (card.w - 20) as u32);
-    pen.text(card.x + 10, card.y + 34, &fitted, color);
+    let mut width = card.w - 20;
     if let bluetooth::State::Ready(adapter) = &view.state.bluetooth {
-        for (index, device) in adapter.devices.iter().enumerate() {
-            let y = card.y + 54 + index as i32 * 16;
-            pen.rect(card.x + 12, y + 3, 4, 4, GREEN);
-            let name = pen.fit(&device.name, (card.w - 36) as u32);
-            pen.text(card.x + 22, y, &name, INK);
-        }
         if adapter.more > 0 {
-            let y = card.y + 54 + adapter.devices.len() as i32 * 16;
-            pen.text(card.x + 22, y, &format!("+{} more", adapter.more), MUTED);
+            let more = tf("+{} more", &[&adapter.more]);
+            pen.text_right(card.x + card.w - 10, card.y + 34, &more, MUTED);
+            width -= rice_text_width(&more, pen.style) as i32 + 8;
         }
+    }
+    let fitted = pen.fit(&status, width.max(24) as u32);
+    pen.text(card.x + 10, card.y + 34, &fitted, color);
+    for (index, device) in choosable_devices(view.state).enumerate() {
+        let row = bt_device_rect(card, index);
+        let selected = view.selected == index + 1;
+        if selected {
+            pen.rect(row.x, row.y, row.w, row.h, SELECT);
+            pen.focus_ring(Rect::new(row.x + 1, row.y + 1, row.w - 2, row.h - 2));
+        }
+        let state = match (selected, device.connected) {
+            (true, true) => t("Disconnect"),
+            (true, false) => t("Connect"),
+            (false, true) => t("Connected"),
+            (false, false) => "",
+        };
+        let (ink, state_ink) = if selected {
+            (WHITE, WHITE)
+        } else {
+            (INK, GREEN)
+        };
+        let dot = if device.connected { GREEN } else { GRAY };
+        pen.rect(row.x + 5, row.y + 7, 5, 5, dot);
+        let right = row.x + row.w - 6;
+        pen.text_right(right, row.y + 3, state, state_ink);
+        let room = row.w - 32 - rice_text_width(state, pen.style) as i32;
+        let name = pen.fit(&device.name, room.max(24) as u32);
+        pen.text(row.x + 16, row.y + 3, &name, ink);
     }
     let toggle = Rect::new(card.x + 8, card.y + card.h - 54, card.w - 16, 22);
     let enabled = view.rows.first().is_some_and(|row| row.enabled);
@@ -2690,11 +2739,13 @@ mod tests {
                 devices: names
                     .iter()
                     .map(|n| bluetooth::Device {
+                        path: format!("/org/bluez/hci0/dev_{n}"),
                         name: (*n).into(),
                         connected: true,
                     })
                     .collect(),
                 more: 0,
+                known: Vec::new(),
             })
         };
         card.bluetooth = adapter(false, &[]);
@@ -2704,7 +2755,20 @@ mod tests {
         let rows = bluetooth_rows(&card);
         assert_eq!(rows.len(), 4);
         assert_eq!(rows[0].label, "Turn Bluetooth off");
-        assert!(rows[1].label.ends_with("connected") && !rows[1].enabled);
+        assert!(rows[1].label.ends_with("connected") && rows[1].enabled);
+        // Each device row is where it is painted, clear of the switch below.
+        let card_box = card_rect(Kind::Bluetooth);
+        for index in 0..BT_CHOICES {
+            let row = bt_device_rect(card_box, index);
+            assert!(row.y + row.h <= card_box.y + card_box.h - 54);
+            let (x, y) = (f64::from(row.x + 20), f64::from(row.y + row.h / 2));
+            let expected = if index < 2 {
+                Hit::Row(index + 1)
+            } else {
+                Hit::Inside
+            };
+            assert_eq!(hit(Kind::Bluetooth, rows.len(), 0, x, y), expected);
+        }
         assert_eq!(bluetooth_status_text(&card), "2 devices connected");
         card.bt_busy = true;
         assert!(!bluetooth_rows(&card)[0].enabled);
@@ -3555,10 +3619,12 @@ mod tests {
             path: "/org/bluez/hci0".into(),
             powered: true,
             devices: vec![bluetooth::Device {
+                path: "/org/bluez/hci0/dev_AA".into(),
                 name: "Headset".into(),
                 connected: true,
             }],
             more: 0,
+            known: Vec::new(),
         });
         let mut power = CardState::new(Kind::Power);
         power.brightness = Some(60);

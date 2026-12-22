@@ -172,7 +172,7 @@ impl<'a> Pen<'a> {
             style,
             colors: palette(style),
             y_shift: 0,
-            flat: style.has(Feature::Win10Taskbar),
+            flat: style.has(Feature::Win10Taskbar) || style.has(Feature::PhantomTopbar),
         }
     }
 
@@ -184,6 +184,10 @@ impl<'a> Pen<'a> {
     pub(crate) fn glyph_in(&mut self, layers: &glyphs::Layers, ink: u32) {
         glyphs::paint(self.canvas, W, H, &layers.dim, ink, 0.35);
         glyphs::paint(self.canvas, W, H, &layers.ink, ink, 1.0);
+    }
+
+    pub(crate) fn canvas(&mut self) -> &mut [u8] {
+        self.canvas
     }
 
     pub(crate) fn style(&self) -> &'a PanelStyle {

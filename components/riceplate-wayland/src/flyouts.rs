@@ -1,4 +1,4 @@
-//! Status flyouts of the Windows 10 and Meridian rices.
+//! Status flyouts of the Windows 10, Meridian and Phantom rices.
 //!
 //! State, rows and actions are the shared cards' (`luna_popups`); this module
 //! owns only their geometry and painting. One [`Layout`] feeds both the
@@ -12,6 +12,7 @@ use crate::{
     },
     meridian_cards::{Pen, RED},
     meridian_glyphs::{self as glyphs, Layers, Shape, WifiGlyph},
+    phantom_chrome,
     power::{ChargeState, PowerStatus},
     recipe::{Feature, PanelStyle},
     system_status::WifiRadio,
@@ -27,13 +28,14 @@ const H: i32 = tray::POPUP_HEIGHT as i32;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Look {
     Ten,
+    /// Phantom shares this geometry and draws its own frame, title and switch.
     Meridian,
 }
 
 fn look(style: &PanelStyle) -> Option<Look> {
     if style.has(Feature::Win10Taskbar) {
         Some(Look::Ten)
-    } else if style.has(Feature::MeridianMenubar) {
+    } else if style.has(Feature::MeridianMenubar) || style.has(Feature::PhantomTopbar) {
         Some(Look::Meridian)
     } else {
         None
@@ -46,6 +48,7 @@ pub fn handles(style: &PanelStyle, kind: Kind) -> bool {
         None => false,
         // The volume flyout of Windows 10 lives in `win10_tray`.
         Some(Look::Ten) => !matches!(kind, Kind::Volume | Kind::Notifications),
+        _ if style.has(Feature::PhantomTopbar) => matches!(kind, Kind::Network | Kind::Bluetooth),
         Some(Look::Meridian) => kind != Kind::Notifications,
     }
 }
@@ -144,7 +147,17 @@ fn layout(style: &PanelStyle, look: Look, kind: Kind, rows: usize, first: usize)
             }
         }
         Kind::Bluetooth => {
-            let end = bluetooth_top(look) + 24 * rows.saturating_sub(2) as i32;
+            let phantom = style.has(Feature::PhantomTopbar);
+            let devices = rows.saturating_sub(2);
+            // Phantom's card keeps its height while devices come and go.
+            let room = if phantom {
+                luna_popups::BT_CHOICES
+            } else {
+                devices
+            };
+            let end = bluetooth_top(look) + 24 * room as i32;
+            let place = |index| full(bluetooth_top(look) + 24 * index as i32, 24);
+            places.extend((0..devices).map(|index| (index + 1, place(index))));
             if rows >= 2 {
                 places.push((0, if ten { tile(end + 36) } else { header }));
                 places.push((
@@ -298,6 +311,11 @@ impl Card<'_, '_> {
 
     /// Meridian: capsule switch at the right end of a row.
     fn switch(&mut self, place: Rect, on: bool, enabled: bool) {
+        if self.phantom() {
+            let at = (W - 14 - 40, place.y + (place.h - 18) / 2);
+            phantom_chrome::paint_flyout_switch(self.pen.canvas(), (W, H), at, on, enabled);
+            return;
+        }
         let c = self.pen.colors;
         let (x, y) = (W - 14 - 34, place.y + (place.h - 20) / 2);
         let bg = match (enabled, on) {
@@ -320,18 +338,40 @@ impl Card<'_, '_> {
         );
     }
 
+    fn phantom(&self) -> bool {
+        self.pen.style().has(Feature::PhantomTopbar)
+    }
+
+    /// Colour of what a click on a row does: red on Phantom's black is too
+    /// faint for small text.
+    fn action_ink(&self) -> u32 {
+        if self.phantom() {
+            self.pen.colors.ink
+        } else {
+            self.pen.colors.accent_text
+        }
+    }
+
     /// Meridian: card title, with a switch for the row `toggle`.
     fn title(&mut self, text: &str, toggle: Option<(usize, bool)>) {
         let ink = self.pen.colors.ink;
+        if self.phantom() {
+            let card = self.layout.card;
+            phantom_chrome::paint_flyout_frame(self.pen.canvas(), (W, H), card.h, text);
+        }
         if let Some((index, on)) = toggle {
-            self.field(index);
+            if !self.phantom() {
+                self.field(index);
+            }
             if let Some(place) = self.layout.row(index) {
                 let enabled = self.enabled(index);
                 self.switch(place, on, enabled);
             }
         }
-        let y = self.y(11);
-        self.pen.text(self.margin(), y, text, ink);
+        if !self.phantom() {
+            let y = self.y(11);
+            self.pen.text(self.margin(), y, text, ink);
+        }
     }
 
     /// Windows 10: square quick-action tile with a glyph and its name.
@@ -558,7 +598,9 @@ fn paint_network(card: &mut Card) {
     };
     if !ten {
         card.title(t("Wi-Fi"), Some((networks, on)));
-        card.divider(34);
+        if !card.phantom() {
+            card.divider(34);
+        }
     }
     if let Some(prompt) = &view.state.prompt {
         let x = card.margin();
@@ -681,8 +723,8 @@ fn paint_network_row(card: &mut Card, index: usize, place: Rect, net: &WifiNetwo
             card.pen.glyph_in(&wifi, fg);
             let mut right = W - 14;
             if selected {
-                card.pen
-                    .text_right(right, middle - 7, action, c.accent_text);
+                let ink = card.action_ink();
+                card.pen.text_right(right, middle - 7, action, ink);
                 right -= action_width + 10;
             }
             if net.secured {
@@ -812,7 +854,9 @@ fn paint_bluetooth(card: &mut Card) {
         }
         Look::Meridian => {
             card.title(t("Bluetooth"), Some((0, on)));
-            card.divider(34);
+            if !card.phantom() {
+                card.divider(34);
+            }
         }
     }
     let color = if view.state.bt_error.is_some() {
@@ -830,24 +874,14 @@ fn paint_bluetooth(card: &mut Card) {
     }
     let y = card.y(top - 20);
     card.fitted(x, y, width, &status, color);
-    let devices = view.rows.len().saturating_sub(2);
-    if let Some(adapter) = adapter {
-        for (index, device) in adapter.devices.iter().take(devices).enumerate() {
-            let middle = card.y(top + 24 * index as i32 + 12);
-            let at = (x as f32 + 9.0, middle as f32);
-            let ink = match card.look {
-                Look::Ten => c.ink,
-                Look::Meridian => {
-                    card.pen
-                        .rounded(Rect::new(x - 1, middle - 10, 20, 20), 10, c.accent);
-                    0xffff_ffff
-                }
-            };
-            let glyph = glyphs::bluetooth_layers(at.0, at.1, true).scaled(0.75, at);
-            card.pen.glyph_in(&glyph, ink);
-            card.fitted(x + 28, middle - 7, W - 2 * x - 28, &device.name, c.ink);
-        }
+    for (index, device) in luna_popups::choosable_devices(view.state).enumerate() {
+        paint_device_row(card, index + 1, device);
     }
+    let devices = if card.phantom() {
+        luna_popups::BT_CHOICES
+    } else {
+        view.rows.len().saturating_sub(2)
+    };
     card.divider(top + 24 * devices as i32 + 3);
     if card.look == Look::Ten {
         card.tile(0, on, t("Bluetooth"), glyphs::bluetooth_layers);
@@ -857,6 +891,42 @@ fn paint_bluetooth(card: &mut Card) {
         t("Bluetooth Settings"),
         t("Bluetooth Settings..."),
     );
+}
+
+/// A paired device, with what a click on it does.
+fn paint_device_row(card: &mut Card, index: usize, device: &bluetooth::Device) {
+    let c = card.pen.colors;
+    let Some(place) = card.layout.row(index) else {
+        return;
+    };
+    card.field(index);
+    let middle = place.y + place.h / 2;
+    let (bg, ink) = if device.connected {
+        (c.accent, c.on_accent)
+    } else {
+        (c.track_bg, c.ink)
+    };
+    let (left, ink) = match card.look {
+        Look::Ten => (16, c.ink),
+        Look::Meridian => {
+            card.pen.rounded(Rect::new(13, middle - 10, 20, 20), 10, bg);
+            (14, ink)
+        }
+    };
+    let at = (left as f32 + 9.0, middle as f32);
+    let glyph = glyphs::bluetooth_layers(at.0, at.1, true).scaled(0.75, at);
+    card.pen.glyph_in(&glyph, ink);
+    let state = match (card.view.selected == index, device.connected) {
+        (true, true) => t("Disconnect"),
+        (true, false) => t("Connect"),
+        (false, true) => t("Connected"),
+        (false, false) => "",
+    };
+    let right = W - 14;
+    let ink = card.action_ink();
+    card.pen.text_right(right, middle - 7, state, ink);
+    let width = right - left - 28 - rice_text_width(state, card.pen.style()) as i32 - 8;
+    card.fitted(left + 28, middle - 7, width, &device.name, c.ink);
 }
 
 // ---- sound ------------------------------------------------------------------

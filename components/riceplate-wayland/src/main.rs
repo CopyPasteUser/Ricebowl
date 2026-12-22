@@ -88,6 +88,7 @@ mod native_clipboard;
 mod native_ime;
 mod native_menu;
 mod native_shaping;
+mod night_light;
 mod night_shift;
 mod osd;
 mod output_handoff;
@@ -141,6 +142,7 @@ mod win10_tray;
 mod window_close;
 mod window_lifecycle;
 mod window_preview;
+mod window_tiling;
 mod xp_menu;
 use control_feedback::ControlFeedback;
 use frame_scheduler::FrameGate;
@@ -326,6 +328,7 @@ use wayland_protocols::wp::viewporter::client::{
     wp_viewport::{self, WpViewport},
     wp_viewporter::{self, WpViewporter},
 };
+use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::zwp_virtual_keyboard_manager_v1::ZwpVirtualKeyboardManagerV1;
 use wayland_protocols_wlr::foreign_toplevel::v1::client::{
     zwlr_foreign_toplevel_handle_v1::{self, ZwlrForeignToplevelHandleV1},
     zwlr_foreign_toplevel_manager_v1::{self, ZwlrForeignToplevelManagerV1},
@@ -690,6 +693,10 @@ fn main() -> Result<(), Box<dyn Error>> {
             wallpaper_layer::run(rest)?;
             return Ok(());
         }
+        if flag == "--night-light" {
+            night_light::run(rest)?;
+            return Ok(());
+        }
         if flag == "--lock" {
             lock_screen::run(rest)?;
             return Ok(());
@@ -937,9 +944,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     {
         return Err("Native menu preview requires schema v4/v5".into());
     }
-    let clock_present = recipe
-        .all_bar_widgets()
-        .any(|widget| widget == Widget::Clock);
+    // Phantom's painted date opens the calendar without a clock widget.
+    let clock_present = recipe.has(Feature::PhantomTopbar)
+        || recipe
+            .all_bar_widgets()
+            .any(|widget| widget == Widget::Clock);
     let status_present = |widget| recipe.all_bar_widgets().any(|item| item == widget);
     // O-8: Luna's own network icon replaces nm-applet's duplicate SNI item.
     let hide_nm_applet = recipe.status_cards() && status_present(Widget::Network);
@@ -1097,6 +1106,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         .then(|| globals.bind(&qh, 1..=1, ()).ok())
         .flatten();
     let cursor_shape_manager: Option<WpCursorShapeManagerV1> = globals.bind(&qh, 1..=1, ()).ok();
+    let virtual_keyboards: Option<ZwpVirtualKeyboardManagerV1> = recipe
+        .has(Feature::MeridianMenubar)
+        .then(|| globals.bind(&qh, 1..=1, ()).ok())
+        .flatten();
     // Core wl_data_device protocol: no clipboard helper process or data-control privilege.
     let clipboard_manager: Option<
         wayland_client::protocol::wl_data_device_manager::WlDataDeviceManager,
@@ -1365,20 +1378,9 @@ fn main() -> Result<(), Box<dyn Error>> {
             Some("riceplate-native-calendar"),
             None,
         );
-        surface.set_anchor(
-            (if recipe.top {
-                Anchor::TOP
-            } else {
-                Anchor::BOTTOM
-            }) | Anchor::RIGHT,
-        );
+        surface.set_anchor(calendar_anchor(&recipe));
         surface.set_size(calendar::WIDTH, calendar::HEIGHT);
-        surface.set_margin(
-            if recipe.top { recipe.height as i32 } else { 0 },
-            MAX_WIDTH as i32, // Park beyond the visible output while closed.
-            if recipe.top { 0 } else { recipe.height as i32 },
-            0,
-        );
+        park_calendar(&surface, &recipe);
         surface.set_exclusive_zone(-1);
         surface.set_keyboard_interactivity(KeyboardInteractivity::None);
         surface.commit();
@@ -1422,7 +1424,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         && std::env::var("RICEBOWL_DE_NESTED").as_deref() == Ok("1")
         && std::env::var("RICEBOWL_DE_CALENDAR_OUTPUT").as_deref() == Ok("secondary");
 
-    let use_tray_popup = use_tray || recipe.has(Feature::MeridianMenubar);
+    let use_tray_popup =
+        use_tray || recipe.has(Feature::MeridianMenubar) || recipe.has(Feature::PhantomTopbar);
     let tray_popup_layer = use_tray_popup.then(|| {
         let surface = layer_shell.create_layer_surface(
             &qh,
@@ -1656,6 +1659,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         primary_output_seen: false,
         primary_output_handoff: output_handoff::PrimaryOutputHandoff::default(),
         toplevel_manager,
+        virtual_keyboards,
         surface_scales: surface_scale::SurfaceScales::new(
             enable_hidpi,
             fractional_manager.clone(),
@@ -2782,10 +2786,8 @@ struct DesktopKeyboardFocusLayer {
 }
 
 impl DesktopKeyboardFocusLayer {
-    fn pointer_left_panel(&mut self, now: Instant) {
-        if self.target.kind().releases_on_pointer_leave()
-            && self.expiry_before_pointer_leave.is_none()
-        {
+    fn pointer_left(&mut self, now: Instant) {
+        if self.expiry_before_pointer_leave.is_none() {
             self.expiry_before_pointer_leave = Some(self.expires);
             self.expires = input_core::expiry_after_pointer_leave(self.expires, now);
         }
@@ -2874,6 +2876,7 @@ struct WindowCloseJob {
 
 struct LunaDialogLayer {
     surface: LayerSurface,
+    size: (u32, u32),
     pool: Option<SlotPool>,
     configured: bool,
     state: luna_dialog::State,
@@ -3292,6 +3295,8 @@ struct MeridianLaunchpadLayer {
 }
 
 struct MeridianNotifDrawerLayer {
+    /// The mirrored bar it was opened from; the main bar without one.
+    mirror: Option<usize>,
     surface: LayerSurface,
     pool: Option<SlotPool>,
     configured: bool,
@@ -3608,6 +3613,8 @@ struct RicePlate {
     primary_output_seen: bool,
     primary_output_handoff: output_handoff::PrimaryOutputHandoff,
     toplevel_manager: Option<ZwlrForeignToplevelManagerV1>,
+    /// Meridian: presses the tiling chord for the menu bar's window menu.
+    virtual_keyboards: Option<ZwpVirtualKeyboardManagerV1>,
     fractional_manager: Option<WpFractionalScaleManagerV1>,
     viewporter: Option<WpViewporter>,
     /// P0-1: per-surface preferred buffer scale for every other shell surface.
@@ -5488,6 +5495,8 @@ impl RicePlate {
     }
 
     fn activate_file_icon(&mut self, key: &desktop_layout::inventory::Key) {
+        // The window that opens now must be able to take the keyboard.
+        self.close_desktop_keyboard_focus();
         let (Some(directory), Some(snapshot)) =
             (self.file_desktop.as_deref(), self.file_snapshot.as_ref())
         else {
@@ -8121,6 +8130,7 @@ impl RicePlate {
                 app_id: String::new(),
                 desktop_path: None,
                 has_focused_window: false,
+                can_tile: false,
                 focused_maximized: false,
                 app_window_count: 0,
                 app_visible_count: 0,
@@ -8155,6 +8165,7 @@ impl RicePlate {
             app_id: target_app_id,
             desktop_path,
             has_focused_window: true,
+            can_tile: self.virtual_keyboards.is_some(),
             focused_maximized: focused_task.maximized,
             app_window_count: app_windows.len(),
             app_visible_count,
@@ -8593,19 +8604,9 @@ impl RicePlate {
                     qh,
                 );
             }
-            MenuAction::Sleep | MenuAction::Restart | MenuAction::ShutDown => {
-                self.open_luna_dialog(luna_dialog::Kind::TurnOff, qh);
-                if let Some(dialog) = self.luna_dialog.as_mut() {
-                    let target = match row.action {
-                        MenuAction::Sleep => luna_dialog::Choice::StandBy,
-                        MenuAction::Restart => luna_dialog::Choice::Restart,
-                        _ => luna_dialog::Choice::TurnOff,
-                    };
-                    if let Some(pos) = dialog.state.choices().iter().position(|c| *c == target) {
-                        dialog.state.focus = pos;
-                    }
-                }
-            }
+            MenuAction::Sleep => self.open_power_dialog(luna_dialog::Choice::StandBy, qh),
+            MenuAction::Restart => self.open_power_dialog(luna_dialog::Choice::Restart, qh),
+            MenuAction::ShutDown => self.open_power_dialog(luna_dialog::Choice::TurnOff, qh),
             MenuAction::LockScreen => {
                 self.activate_action("lock", qh);
             }
@@ -8704,6 +8705,24 @@ impl RicePlate {
                         task.handle.unset_maximized();
                     } else {
                         task.handle.set_maximized();
+                    }
+                }
+            }
+            MenuAction::TileWindow(side) => {
+                let seat = self
+                    .seat_assignments
+                    .activation_seat_for(ActivationSource::Pointer);
+                if let (Some(seat), Some(manager), Some((_, task))) = (
+                    seat,
+                    self.virtual_keyboards.as_ref(),
+                    self.meridian_target_task(),
+                ) {
+                    // The closing menu had the keyboard: the chord acts on the
+                    // focused window, so focus it first.
+                    task.handle.activate(seat);
+                    if let Err(error) = window_tiling::press_chord(manager, seat, side, qh) {
+                        eprintln!("RicePlate: cannot tile the window: {error}");
+                        self.show_failure(osd::Failure::Command);
                     }
                 }
             }
@@ -9177,21 +9196,35 @@ impl RicePlate {
             Some("riceplate-meridian-control-center"),
             output.as_ref(),
         );
-        let (cc_w, cc_h, cc_anchor, cc_margin) = if self.recipe.has(Feature::PhantomTopbar) {
-            (
-                phantom_chrome::CC_W,
-                phantom_chrome::CC_H,
-                Anchor::BOTTOM | Anchor::RIGHT,
-                (0, 8, 56, 0),
-            )
-        } else {
-            (
-                meridian_control_center::WIDTH,
-                layout.height,
-                Anchor::TOP | Anchor::RIGHT,
-                (self.recipe.height as i32 + 6, 8, 0, 0),
-            )
-        };
+        let from_top_bar = source == self.layer.wl_surface()
+            || self
+                .mirrors
+                .iter()
+                .any(|mirror| mirror.surface.wl_surface() == source);
+        let (cc_w, cc_h, cc_anchor, cc_margin) =
+            if self.recipe.has(Feature::PhantomTopbar) && from_top_bar {
+                // Right under the star that opened it.
+                (
+                    phantom_chrome::CC_W,
+                    phantom_chrome::CC_H,
+                    Anchor::TOP | Anchor::RIGHT,
+                    (self.recipe.height as i32 + 4, 8, 0, 0),
+                )
+            } else if self.recipe.has(Feature::PhantomTopbar) {
+                (
+                    phantom_chrome::CC_W,
+                    phantom_chrome::CC_H,
+                    Anchor::BOTTOM | Anchor::RIGHT,
+                    (0, 8, 56, 0),
+                )
+            } else {
+                (
+                    meridian_control_center::WIDTH,
+                    layout.height,
+                    Anchor::TOP | Anchor::RIGHT,
+                    (self.recipe.height as i32 + 6, 8, 0, 0),
+                )
+            };
         surface.set_anchor(cc_anchor);
         surface.set_size(cc_w, cc_h);
         surface.set_margin(cc_margin.0, cc_margin.1, cc_margin.2, cc_margin.3);
@@ -9380,6 +9413,42 @@ impl RicePlate {
         let _ = color_scheme::save_override(next_mode, existing.accent);
         self.apply_meridian_scheme(self.portal_scheme, qh);
         self.redraw_control_center();
+    }
+
+    /// Networks or devices in place of the quick settings that opened them.
+    fn open_list_from_phantom_cc(&mut self, tile: phantom_chrome::CcTile, qh: &QueueHandle<Self>) {
+        let widget = match tile {
+            phantom_chrome::CcTile::Bluetooth => Widget::Bluetooth,
+            _ => Widget::Network,
+        };
+        let Some(source) = self
+            .control_center
+            .as_ref()
+            .map(|cc| cc.source_surface.clone())
+        else {
+            return;
+        };
+        // The dock has no popup of its own: it borrows the top bar's.
+        let from_dock = self.tray_popup_target(&source).is_none();
+        let source = if from_dock {
+            self.layer.wl_surface().clone()
+        } else {
+            source
+        };
+        self.close_control_center();
+        self.open_luna_status_menu(widget, &source, qh);
+        if let Some(layer) = self.tray_popup_layer.as_ref() {
+            let edge = if from_dock {
+                Anchor::BOTTOM
+            } else {
+                Anchor::TOP
+            };
+            layer.surface.set_anchor(edge | Anchor::RIGHT);
+            if from_dock && self.active_tray_popup.as_ref() == Some(layer.surface.wl_surface()) {
+                layer.surface.set_margin(0, 8, 82, 0);
+            }
+            layer.surface.commit();
+        }
     }
 
     fn toggle_night_shift_from_cc(&mut self) {
@@ -9593,6 +9662,7 @@ impl RicePlate {
             _ => Vec::new(),
         };
         let ten = self.recipe.has(Feature::Win10Taskbar);
+        let mut used_apps = 0;
         if ten {
             // What is used most comes first.
             let used = self.menu_state.frequency().ids();
@@ -9601,6 +9671,11 @@ impl RicePlate {
                 at.unwrap_or(usize::MAX)
             };
             self.dock_apps.sort_by_key(rank);
+            used_apps = self
+                .dock_apps
+                .iter()
+                .take_while(|app| used.contains(&app.action))
+                .count();
         }
         let output = self
             .primary_output
@@ -9630,7 +9705,8 @@ impl RicePlate {
             surface.set_size(win10_search::WIDTH, height);
             // A click beside takes the keyboard, which closes the flyout.
             surface.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
-            let state = meridian_spotlight::SpotlightState::for_win10(&self.dock_apps, &recents);
+            let state =
+                meridian_spotlight::SpotlightState::for_win10(&self.dock_apps, used_apps, &recents);
             (state, height)
         } else {
             let (x, y) = self.spotlight_origin(screen);
@@ -10037,6 +10113,7 @@ impl RicePlate {
         surface.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
         surface.commit();
         self.notif_drawer = Some(MeridianNotifDrawerLayer {
+            mirror: mirror_index,
             surface,
             pool: None,
             configured: false,
@@ -10886,11 +10963,9 @@ impl RicePlate {
             | PointerEventKind::Motion { .. }
             | PointerEventKind::Leave { .. } => {
                 let over = match target {
-                    Some(QuickHit::Tile(index))
-                        if !matches!(kind, PointerEventKind::Leave { .. }) =>
-                    {
-                        Some(index)
-                    }
+                    _ if matches!(kind, PointerEventKind::Leave { .. }) => None,
+                    Some(QuickHit::Tile(index)) => Some(index),
+                    Some(QuickHit::List(widget)) => win10_action_center::list_tile(widget),
                     _ => None,
                 };
                 if over != hovered {
@@ -10901,6 +10976,7 @@ impl RicePlate {
                 button: BTN_LEFT, ..
             } => match target {
                 Some(QuickHit::Tile(index)) => self.press_quick_tile(index, qh),
+                Some(QuickHit::List(widget)) => self.open_quick_list(widget, qh),
                 Some(QuickHit::Brightness(level)) => {
                     self.update_quick(|quick| quick.dragging = true);
                     self.set_quick_brightness(level);
@@ -10933,6 +11009,18 @@ impl RicePlate {
             _ => return,
         };
         self.update_quick(|quick| quick.step(delta));
+    }
+
+    /// Networks or devices in place of the Action Center.
+    fn open_quick_list(&mut self, widget: Widget, qh: &QueueHandle<Self>) {
+        let mirror = self.notif_drawer.as_ref().and_then(|drawer| drawer.mirror);
+        self.close_notif_drawer();
+        let source = mirror
+            .and_then(|index| self.mirrors.get(index))
+            .map_or(&self.layer, |mirror| &mirror.surface)
+            .wl_surface()
+            .clone();
+        self.open_luna_status_menu(widget, &source, qh);
     }
 
     /// Run a tile's real action; a tile without a backend does nothing.
@@ -10988,10 +11076,7 @@ impl RicePlate {
                 self.close_notif_drawer();
                 self.activate_action("settings", qh);
             }
-            Tile::Network => {
-                self.close_notif_drawer();
-                self.launch_luna_settings("network");
-            }
+            Tile::Network => self.open_quick_list(Widget::Network, qh),
             Tile::ScreenSnip => {
                 self.close_notif_drawer();
                 let child = Command::new(ricebowl_cli_program())
@@ -11888,6 +11973,34 @@ impl RicePlate {
         self.close_luna_dim();
     }
 
+    /// The confirmation dialog with the named choice focused; it never runs by itself.
+    fn open_power_dialog(&mut self, choice: luna_dialog::Choice, qh: &QueueHandle<Self>) {
+        self.open_luna_dialog(luna_dialog::Kind::TurnOff, qh);
+        if let Some(dialog) = self.luna_dialog.as_mut() {
+            if let Some(index) = dialog.state.choices().iter().position(|c| *c == choice) {
+                dialog.state.focus = index;
+            }
+        }
+    }
+
+    /// The taskbar on the monitor whose Start menu is open.
+    fn panel_surface_of_active_menu(&self) -> wl_surface::WlSurface {
+        let output = self.active_menu.as_ref().and_then(|surface| {
+            self.menu_layer
+                .iter()
+                .chain(self.menu_mirrors.iter())
+                .find(|menu| menu.surface.wl_surface() == surface)
+                .and_then(|menu| menu.output.clone())
+        });
+        self.mirrors
+            .iter()
+            .find(|mirror| output.is_some() && Some(&mirror.output) == output.as_ref())
+            .map_or(self.layer.wl_surface(), |mirror| {
+                mirror.surface.wl_surface()
+            })
+            .clone()
+    }
+
     fn open_luna_dialog(&mut self, kind: luna_dialog::Kind, qh: &QueueHandle<Self>) {
         // The opt-in themed two-column Start is the only source of these
         // actions; non-Luna and X11 profiles retain their original behavior.
@@ -11911,10 +12024,16 @@ impl RicePlate {
             self.redraw_menu(qh);
             return;
         };
+        let ten_dialog = self.recipe.has(Feature::Win10Taskbar) && win10_power::handles(kind);
+        let height = if ten_dialog {
+            win10_power::height(kind)
+        } else {
+            luna_dialog::HEIGHT
+        };
         let placed = if kind == luna_dialog::Kind::CloseApps {
             luna_dialog::position_top(size, self.recipe.height, self.recipe.top)
         } else {
-            luna_dialog::position(size, self.recipe.height, self.recipe.top)
+            luna_dialog::position_sized(size, self.recipe.height, self.recipe.top, height)
         };
         let Some((x, y)) = placed else {
             self.menu_state.notice = Some("Screen too small");
@@ -11926,7 +12045,6 @@ impl RicePlate {
         self.close_file_context();
         self.close_luna_dialog();
         // The Windows 10 Shut Down dialog leaves the screen as it is.
-        let ten_dialog = self.recipe.has(Feature::Win10Taskbar) && win10_power::handles(kind);
         if luna_dim::wanted(kind) && !ten_dialog {
             // Created first, so the dialog maps above it on the same layer.
             self.open_luna_dim(&output, qh);
@@ -11939,7 +12057,7 @@ impl RicePlate {
             Some(&output),
         );
         surface.set_anchor(Anchor::TOP | Anchor::LEFT);
-        surface.set_size(luna_dialog::WIDTH, luna_dialog::HEIGHT);
+        surface.set_size(luna_dialog::WIDTH, height);
         surface.set_margin(y as i32, 0, 0, x as i32);
         surface.set_exclusive_zone(-1);
         // This is an explicit modal dialog; only while open may it own
@@ -11964,6 +12082,7 @@ impl RicePlate {
         }
         self.luna_dialog = Some(LunaDialogLayer {
             surface,
+            size: (luna_dialog::WIDTH, height),
             pool: None,
             configured: false,
             state,
@@ -12301,10 +12420,9 @@ impl RicePlate {
         let Some(pool) = dialog.pool.as_mut() else {
             return;
         };
-        let plan = self.surface_scales.prepare(
-            dialog.surface.wl_surface(),
-            (luna_dialog::WIDTH, luna_dialog::HEIGHT),
-        );
+        let plan = self
+            .surface_scales
+            .prepare(dialog.surface.wl_surface(), dialog.size);
         let (buffer, canvas) = match pool.create_buffer(
             plan.buffer.0 as i32,
             plan.buffer.1 as i32,
@@ -12322,7 +12440,7 @@ impl RicePlate {
             paint_luna_dialog(canvas, &self.recipe, &dialog.state)
         });
         let surface = dialog.surface.wl_surface();
-        let logical = (luna_dialog::WIDTH, luna_dialog::HEIGHT);
+        let logical = dialog.size;
         self.surface_scales.apply(surface, logical, plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if let Err(error) = buffer.attach_to(surface) {
@@ -16343,28 +16461,9 @@ impl RicePlate {
                     Some("riceplate-output-calendar"),
                     Some(output),
                 );
-                surface.set_anchor(
-                    (if self.recipe.top {
-                        Anchor::TOP
-                    } else {
-                        Anchor::BOTTOM
-                    }) | Anchor::RIGHT,
-                );
+                surface.set_anchor(calendar_anchor(&self.recipe));
                 surface.set_size(calendar::WIDTH, calendar::HEIGHT);
-                surface.set_margin(
-                    if self.recipe.top {
-                        self.recipe.height as i32
-                    } else {
-                        0
-                    },
-                    MAX_WIDTH as i32,
-                    if self.recipe.top {
-                        0
-                    } else {
-                        self.recipe.height as i32
-                    },
-                    0,
-                );
+                park_calendar(&surface, &self.recipe);
                 surface.set_exclusive_zone(-1);
                 surface.set_keyboard_interactivity(KeyboardInteractivity::None);
                 surface.commit();
@@ -17077,6 +17176,13 @@ impl RicePlate {
             return;
         }
         if action == "notifications" {
+            if self.recipe.has(Feature::StartMenuColumns) && self.recipe.status_cards() {
+                // The same small window as the bell in the notification area.
+                let source = self.panel_surface_of_active_menu();
+                self.set_menu_visible(false, qh);
+                self.open_luna_status_menu(Widget::Notifications, &source, qh);
+                return;
+            }
             self.request_notifications(NotificationIntent::Refresh, qh);
             return;
         }
@@ -17885,20 +17991,7 @@ impl RicePlate {
             layer
                 .surface
                 .set_keyboard_interactivity(KeyboardInteractivity::None);
-            layer.surface.set_margin(
-                if self.recipe.top {
-                    self.recipe.height as i32
-                } else {
-                    0
-                },
-                MAX_WIDTH as i32,
-                if self.recipe.top {
-                    0
-                } else {
-                    self.recipe.height as i32
-                },
-                0,
-            );
+            park_calendar(&layer.surface, &self.recipe);
             layer.surface.commit();
         }
         self.maybe_collapse_luna_panel(qh);
@@ -17936,20 +18029,11 @@ impl RicePlate {
             } else {
                 KeyboardInteractivity::None
             });
-            layer.surface.set_margin(
-                if self.recipe.top {
-                    self.recipe.height as i32
-                } else {
-                    0
-                },
-                if active { gap } else { MAX_WIDTH as i32 },
-                if self.recipe.top {
-                    0
-                } else {
-                    self.recipe.height as i32
-                },
-                0,
-            );
+            if active {
+                place_calendar(&layer.surface, &self.recipe, gap);
+            } else {
+                park_calendar(&layer.surface, &self.recipe);
+            }
             layer.surface.commit();
         }
         self.redraw_calendar(qh);
@@ -18035,6 +18119,8 @@ impl RicePlate {
             if self.recipe.has(Feature::Win10Taskbar) {
                 let clock = Local::now().format("%H:%M").to_string();
                 win10_tray::paint_calendar(canvas, &self.recipe, &self.calendar_state, &clock);
+            } else if self.recipe.has(Feature::PhantomTopbar) {
+                phantom_chrome::paint_calendar(canvas, &self.recipe, &self.calendar_state);
             } else {
                 paint_calendar(canvas, &self.recipe, &self.calendar_state)
             }
@@ -19469,7 +19555,10 @@ impl RicePlate {
         source: &wl_surface::WlSurface,
         qh: &QueueHandle<Self>,
     ) {
-        if !(self.recipe.status_cards() || self.recipe.has(Feature::MeridianMenubar)) {
+        if !(self.recipe.status_cards()
+            || self.recipe.has(Feature::MeridianMenubar)
+            || self.recipe.has(Feature::PhantomTopbar))
+        {
             return;
         }
         if self.recipe.has(Feature::Win10Taskbar) {
@@ -19887,6 +19976,26 @@ impl RicePlate {
         self.refresh_luna_status_menu();
     }
 
+    /// Connect or disconnect the paired device behind a card row.
+    fn switch_bluetooth_device(&mut self, index: usize) {
+        let Some(sender) = self.status_sender.clone() else {
+            return;
+        };
+        let Some(card) = self.luna_card.as_mut().filter(|c| !c.bt_busy) else {
+            return;
+        };
+        let Some(device) = luna_popups::choosable_devices(card).nth(index).cloned() else {
+            return;
+        };
+        card.bt_busy = true;
+        card.bt_error = None;
+        std::thread::spawn(move || {
+            let (state, error) = bluetooth::set_connected(&device, !device.connected);
+            let _ = sender.send(StatusEvent::Bluetooth { state, error });
+        });
+        self.refresh_luna_status_menu();
+    }
+
     /// Fn keys with visible feedback: the work runs on a worker, the notice
     /// is built from the read-back outcome.
     fn run_key(&mut self, key: media_keys::Key) {
@@ -19949,10 +20058,16 @@ impl RicePlate {
             return;
         };
         card.wifi = list;
+        let joined = matches!(change, Some((true, Ok(()))));
         match change {
             Some((_, Ok(()))) => card.busy = luna_popups::Busy::Idle,
             Some((_, Err(reason))) => card.busy = luna_popups::Busy::Failed(reason),
             None => {}
+        }
+        if joined {
+            // The network in use is the first row: show it, not where it was.
+            self.tray_menu_state.first = 0;
+            self.tray_menu_state.selected = 0;
         }
         self.refresh_luna_status_menu();
     }
@@ -20503,7 +20618,10 @@ impl RicePlate {
                 self.choose_sink(id)
             }
             id if (luna_popups::ID_BT_DEVICE_BASE..luna_popups::ID_BT_DEVICE_BASE + 16)
-                .contains(&id) => {}
+                .contains(&id) =>
+            {
+                self.switch_bluetooth_device((id - luna_popups::ID_BT_DEVICE_BASE) as usize)
+            }
             luna_popups::ID_MUTE | luna_popups::ID_NET_TOGGLE => {
                 self.activate_luna_status_action(id, qh)
             }
@@ -27515,19 +27633,20 @@ impl LayerShellHandler for RicePlate {
             self.redraw_desktop_keyboard_focus();
             return;
         }
-        if self
+        if let Some(size) = self
             .luna_dialog
             .as_ref()
-            .is_some_and(|dialog| dialog.surface.wl_surface() == layer.wl_surface())
+            .filter(|dialog| dialog.surface.wl_surface() == layer.wl_surface())
+            .map(|dialog| dialog.size)
         {
-            if config.new_size != (luna_dialog::WIDTH, luna_dialog::HEIGHT) {
+            if config.new_size != size {
                 eprintln!("RicePlate: compositor proposed unsupported Luna dialog size");
                 self.close_luna_dialog();
                 return;
             }
             let dialog = self.luna_dialog.as_mut().expect("matched Luna dialog");
             if dialog.pool.is_none() {
-                let bytes = (luna_dialog::WIDTH * luna_dialog::HEIGHT * 4 * 2) as usize;
+                let bytes = (size.0 * size.1 * 4 * 2) as usize;
                 match SlotPool::new(bytes, &self.shm) {
                     Ok(pool) => dialog.pool = Some(pool),
                     Err(error) => {
@@ -28728,27 +28847,8 @@ impl KeyboardHandler for RicePlate {
                 .desktop_keyboard_focus_lease
                 .compositor_enter(&seat, surface)
             {
-                // Exclusive is needed only for acquiring initial focus from
-                // labwc when Bottom-layer desktop icons cannot focus directly.
-                // (A panel lease is the exception, see DesktopFocusKind: on
-                // labwc >= 0.7.2 the downgrade makes the compositor drop the
-                // keyboard it just granted; it is released on pointer leave.)
-                // Downgrade the confirmed, 8px temporary Overlay surface to
-                // OnDemand immediately. Retaining Exclusive here can prevent
-                // ordinary XDG toplevels from obtaining keyboard focus even
-                // after they map and receive a real pointer gesture.
-                // Ownership still requires the exact compositor-confirmed
-                // wl_keyboard.enter, and Leave always revokes the lease.
-                if let Some(focus) = self.desktop_keyboard_focus_layer.as_ref() {
-                    if focus.surface.wl_surface() == surface
-                        && focus.target.kind().downgrades_to_on_demand()
-                    {
-                        focus
-                            .surface
-                            .set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
-                        focus.surface.commit();
-                    }
-                }
+                // The lease stays Exclusive until it ends, see
+                // input_core::DesktopFocusKind.
                 if std::env::var("RICEBOWL_DE_TRACE_FOCUS").as_deref() == Ok("1") {
                     match self
                         .desktop_keyboard_focus_layer
@@ -28850,13 +28950,22 @@ impl KeyboardHandler for RicePlate {
             let groups = self.grouped_tasks();
             let active = groups.iter().position(|group| group.active);
             self.focused_panel = Some(surface.clone());
-            self.focused_target = task_navigation::initial(
-                &self.recipe,
-                width,
-                groups.len(),
-                active,
-                self.tray_keyboard_slots(),
-            );
+            // The pointer brought the keyboard here: no ring until a key moves it.
+            let pointed = self
+                .hovered_panel
+                .as_ref()
+                .is_some_and(|(hovered, _)| hovered == surface);
+            self.focused_target = if pointed {
+                None
+            } else {
+                task_navigation::initial(
+                    &self.recipe,
+                    width,
+                    groups.len(),
+                    active,
+                    self.tray_keyboard_slots(),
+                )
+            };
             let next = task_navigation::reveal(
                 &self.recipe,
                 width,
@@ -30794,11 +30903,36 @@ impl PointerHandler for RicePlate {
                 }
             }
         }
+        self.track_desktop_lease(events);
         self.handle_pointer_events(qh, events);
     }
 }
 
 impl RicePlate {
+    /// The keyboard lease of a desktop icon lasts while the pointer is on the
+    /// desktop; over a window or panel it is spent after a short grace.
+    fn track_desktop_lease(&mut self, events: &[PointerEvent]) {
+        let Some(focus) = self
+            .desktop_keyboard_focus_layer
+            .as_mut()
+            .filter(|focus| focus.target.kind().belongs_to_desktop())
+        else {
+            return;
+        };
+        for event in events {
+            let surface = &event.surface;
+            let on_desktop = focus.surface.wl_surface() == surface
+                || (self.icon_layers.iter()).any(|icon| icon.surface.wl_surface() == surface)
+                || (self.file_layers.iter()).any(|file| file.surface.wl_surface() == surface)
+                || (self.desktop_canvases.iter()).any(|c| c.surface.wl_surface() == surface);
+            if !on_desktop || matches!(event.kind, PointerEventKind::Leave { .. }) {
+                focus.pointer_left(Instant::now());
+            } else {
+                focus.pointer_leave_was_provisional();
+            }
+        }
+    }
+
     /// Light up the desktop icon under the pointer (Windows 10 and Meridian).
     fn track_desktop_hover(&mut self, event: &PointerEvent) {
         if desktop_art::set(&self.recipe).is_none() {
@@ -31428,6 +31562,9 @@ impl RicePlate {
                             if let Some(h) = phit {
                                 phantom_chrome::play_ui_sound("click");
                                 match h {
+                                    phantom_chrome::CcHit::List(tile) => {
+                                        self.open_list_from_phantom_cc(tile, qh);
+                                    }
                                     phantom_chrome::CcHit::Tile(phantom_chrome::CcTile::Wifi) => {
                                         self.activate_action("wifi-toggle", qh);
                                     }
@@ -32397,10 +32534,13 @@ impl RicePlate {
                                         self.activate_action("log-off", qh);
                                     }
                                     // Never on one click: both open the confirmation dialog.
-                                    phantom_chrome::StartHit::PowerReboot
-                                    | phantom_chrome::StartHit::PowerShutdown => {
+                                    phantom_chrome::StartHit::PowerReboot => {
                                         self.set_menu_visible(false, qh);
-                                        self.activate_action("turn-off", qh);
+                                        self.open_power_dialog(luna_dialog::Choice::Restart, qh);
+                                    }
+                                    phantom_chrome::StartHit::PowerShutdown => {
+                                        self.set_menu_visible(false, qh);
+                                        self.open_power_dialog(luna_dialog::Choice::TurnOff, qh);
                                     }
                                 }
                             }
@@ -33788,7 +33928,7 @@ impl RicePlate {
                 if matches!(&focus.target, DesktopFocusTarget::Panel(panel) if panel == &event.surface)
                 {
                     if matches!(event.kind, PointerEventKind::Leave { .. }) {
-                        focus.pointer_left_panel(Instant::now());
+                        focus.pointer_left(Instant::now());
                     } else {
                         focus.pointer_leave_was_provisional();
                     }
@@ -33992,6 +34132,9 @@ impl RicePlate {
                                 }
                                 phantom_chrome::TopbarTab::System => {
                                     self.activate_action("settings", qh);
+                                }
+                                phantom_chrome::TopbarTab::Date => {
+                                    self.toggle_calendar_for_panel(mirror_index, qh);
                                 }
                                 phantom_chrome::TopbarTab::ControlCenter => {
                                     self.toggle_control_center(&event.surface, mirror_index, qh);
@@ -34438,6 +34581,31 @@ fn spawn_native_replacement(
         "ricebowl"
     };
     Some(Command::new(cli).args(args).spawn())
+}
+
+/// The calendar opens at the clock: on the right, for Phantom on the left.
+fn calendar_anchor(recipe: &PanelStyle) -> Anchor {
+    let edge = if recipe.top {
+        Anchor::TOP
+    } else {
+        Anchor::BOTTOM
+    };
+    if recipe.has(Feature::PhantomTopbar) {
+        edge | Anchor::LEFT
+    } else {
+        edge | Anchor::RIGHT
+    }
+}
+
+/// Only the margins of the anchored sides count.
+fn place_calendar(surface: &LayerSurface, recipe: &PanelStyle, side: i32) {
+    let edge = recipe.height as i32;
+    surface.set_margin(edge, side, edge, side);
+}
+
+/// Beyond the visible output while closed.
+fn park_calendar(surface: &LayerSurface, recipe: &PanelStyle) {
+    place_calendar(surface, recipe, MAX_WIDTH as i32);
 }
 
 fn spawn_desktop_fallback(path: &std::path::Path) -> Option<std::process::Child> {
@@ -36680,6 +36848,27 @@ mod tests {
         assert!(popup.open_local("Network Connections", ready));
         assert!(popup.replace_local_rows(failed));
         assert_eq!(popup.rows()[0].label, "Turn Wi-Fi off (failed)");
+        // Rows that are off for a moment do not carry the selection away.
+        let choices = |on: bool| -> Vec<tray::MenuRow> {
+            (0..3)
+                .map(|id| tray::MenuRow {
+                    id,
+                    label: id.to_string(),
+                    enabled: on || id == 2,
+                    kind: tray::MenuKind::Action {
+                        checked: false,
+                        radio: false,
+                    },
+                })
+                .collect()
+        };
+        let mut card = tray::MenuPopup::default();
+        assert!(card.open_local("Bluetooth", choices(true)));
+        card.selected = 1;
+        assert!(card.replace_local_rows(choices(false)));
+        assert_eq!(card.selected, 2);
+        assert!(card.replace_local_rows(choices(true)));
+        assert_eq!(card.selected, 1);
         let mut closed = tray::MenuPopup::default();
         assert!(!closed.replace_local_rows(rows(Widget::Network, None, None)));
     }

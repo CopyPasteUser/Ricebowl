@@ -10,9 +10,13 @@ use serde_json::Value;
 pub const MAX_DEVICES: usize = 4;
 const OUTPUT_LIMIT: usize = 128 * 1024;
 const TIMEOUT_MS: u64 = 3000;
+/// BlueZ itself gives up on a silent device after about 20 s.
+const CONNECT_TIMEOUT_MS: u64 = 25_000;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Device {
+    /// D-Bus object path, e.g. `/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF`.
+    pub path: String,
     pub name: String,
     pub connected: bool,
 }
@@ -26,6 +30,8 @@ pub struct Adapter {
     pub devices: Vec<Device>,
     /// Connected devices beyond [`MAX_DEVICES`].
     pub more: usize,
+    /// Paired devices that are not connected (at most [`MAX_DEVICES`]).
+    pub known: Vec<Device>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -94,17 +100,20 @@ pub fn parse_managed_objects(json: &str) -> State {
         .unwrap_or(false);
     let prefix = format!("{path}/");
     let mut connected = Vec::new();
+    let mut known = Vec::new();
     for device_path in &paths {
         if !device_path.starts_with(&prefix) {
             continue;
         }
         let object = &objects[*device_path];
-        if object.get("org.bluez.Device1").is_none()
-            || property(object, "org.bluez.Device1", "Connected").and_then(Value::as_bool)
-                != Some(true)
-        {
-            continue;
-        }
+        let flag = |name| {
+            property(object, "org.bluez.Device1", name).and_then(Value::as_bool) == Some(true)
+        };
+        let list = match (flag("Connected"), flag("Paired")) {
+            (true, _) => &mut connected,
+            (false, true) => &mut known,
+            (false, false) => continue,
+        };
         let name = ["Alias", "Name", "Address"]
             .iter()
             .filter_map(|key| property(object, "org.bluez.Device1", key))
@@ -112,18 +121,21 @@ pub fn parse_managed_objects(json: &str) -> State {
             .map(clean)
             .find(|text| !text.is_empty())
             .unwrap_or_else(|| crate::ui_language::t("Unnamed device").into());
-        connected.push(Device {
+        list.push(Device {
+            path: (*device_path).clone(),
             name,
-            connected: true,
+            connected: flag("Connected"),
         });
     }
     let more = connected.len().saturating_sub(MAX_DEVICES);
     connected.truncate(MAX_DEVICES);
+    known.truncate(MAX_DEVICES);
     State::Ready(Adapter {
         path: (*path).clone(),
         powered,
         devices: connected,
         more,
+        known,
     })
 }
 
@@ -165,6 +177,7 @@ fn with_soft_block(state: State, soft_blocked: bool) -> State {
             powered: false,
             devices: Vec::new(),
             more: 0,
+            known: Vec::new(),
         }),
         other => other,
     }
@@ -257,6 +270,38 @@ pub fn set_powered(path: &str, on: bool) -> Result<(), String> {
     }
 }
 
+/// `busctl` arguments that connect or disconnect one paired device; `None` if
+/// `path` is not a BlueZ device object.
+fn connect_args(path: &str, connect: bool) -> Option<[&str; 6]> {
+    let (adapter, device) = path.rsplit_once('/')?;
+    let plain = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    (adapter_path_ok(adapter) && device.starts_with("dev_") && device.chars().all(plain)).then_some(
+        [
+            "--system",
+            "call",
+            "org.bluez",
+            path,
+            "org.bluez.Device1",
+            if connect { "Connect" } else { "Disconnect" },
+        ],
+    )
+}
+
+/// Blocking: connect or disconnect a paired device and return the state read
+/// back after, with the error to show when it did not work.
+pub fn set_connected(device: &Device, connect: bool) -> (State, Option<String>) {
+    let done = connect_args(&device.path, connect)
+        .and_then(|args| spawn_bounded_with("busctl", &args, false, 256, CONNECT_TIMEOUT_MS))
+        .is_some_and(|(ok, _)| ok);
+    let reason = if connect {
+        "Could not connect to {}"
+    } else {
+        "Could not disconnect from {}"
+    };
+    let error = (!done).then(|| crate::ui_language::tf(reason, &[&device.name]));
+    (read(), error)
+}
+
 /// Blocking: flip the adapter's power and return the state read back after.
 /// Used by the card row and the Bluetooth Fn key; the second value is the
 /// error to show when the change was refused or did not take effect.
@@ -336,6 +381,35 @@ mod tests {
             State::Unavailable(_)
         ));
         assert!(!parse_managed_objects("").present());
+    }
+
+    #[test]
+    fn paired_devices_out_of_use_are_known_and_only_real_devices_are_called() {
+        let State::Ready(adapter) = parse_managed_objects(
+            &fixture()
+                .replace("{powered}", "true")
+                .replace("{yes}", "true"),
+        ) else {
+            panic!()
+        };
+        assert!(adapter.known.iter().all(|device| !device.connected));
+        assert_eq!(adapter.known.len(), 1);
+        let path = adapter.known[0].path.as_str();
+        assert_eq!(path, "/org/bluez/hci0/dev_BB");
+        assert_eq!(
+            connect_args(path, true).unwrap()[3..],
+            [path, "org.bluez.Device1", "Connect"]
+        );
+        assert_eq!(connect_args(path, false).unwrap()[5], "Disconnect");
+        for bad in [
+            "",
+            "/org/bluez/hci0",
+            "/org/bluez/hci0/x",
+            "/etc/dev_A",
+            "/org/bluez/hci0/dev_A;b",
+        ] {
+            assert!(connect_args(bad, true).is_none(), "{bad}");
+        }
     }
 
     #[test]

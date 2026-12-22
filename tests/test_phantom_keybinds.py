@@ -23,7 +23,8 @@ def test_patch_labwc_rc_installs_phantom_keybinds_and_replaces_base():
 
     assert "Super_L" in by_key
     assert "ISO_Level3_Shift" not in by_key
-    assert _cmd(by_key["Control_R"]) == "riceplate-native --desktop-command control-center"
+    # A bare modifier fires on press and would hijack every right-Ctrl combination.
+    assert "Control_R" not in by_key
     assert _cmd(by_key["W-space"]) == "riceplate-native --desktop-command start-menu"
     assert _cmd(by_key["W-a"]) == "riceplate-native --desktop-command control-center"
     assert _cmd(by_key["W-e"]).endswith("ricefield")

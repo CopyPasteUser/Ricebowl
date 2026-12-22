@@ -580,6 +580,7 @@ pub enum MenuAction {
     CloseWindow,
     MinimizeWindow,
     ZoomWindow,
+    TileWindow(crate::window_tiling::Side),
     BringAllToFront,
     FocusWindow(usize),
     InfoOnly,
@@ -630,6 +631,8 @@ pub struct ActiveAppContext {
     pub app_id: String,
     pub desktop_path: Option<PathBuf>,
     pub has_focused_window: bool,
+    /// The compositor lets the shell press the tiling chord.
+    pub can_tile: bool,
     pub focused_maximized: bool,
     pub app_window_count: usize,
     pub app_visible_count: usize,
@@ -713,19 +716,17 @@ pub fn build_window_menu(ctx: &ActiveAppContext) -> Vec<DropdownRow> {
             ctx.has_focused_window,
         ),
         DropdownRow::item(t("Zoom"), MenuAction::ZoomWindow, ctx.has_focused_window),
-        // SnapToEdge is a labwc compositor action (M5 binds Super+Alt+Left/Right);
-        // keep these rows honestly disabled here rather than faking a no-op click.
         DropdownRow::item(
             t("Tile Window to Left of Screen"),
-            MenuAction::InfoOnly,
-            false,
+            MenuAction::TileWindow(crate::window_tiling::Side::Left),
+            ctx.has_focused_window && ctx.can_tile,
         )
         .with_sep()
         .with_shortcut(t("Super+Alt+Left")),
         DropdownRow::item(
             t("Tile Window to Right of Screen"),
-            MenuAction::InfoOnly,
-            false,
+            MenuAction::TileWindow(crate::window_tiling::Side::Right),
+            ctx.has_focused_window && ctx.can_tile,
         )
         .with_shortcut(t("Super+Alt+Right")),
         DropdownRow::item(
@@ -1543,6 +1544,7 @@ mod tests {
             app_id: String::new(),
             desktop_path: None,
             has_focused_window: false,
+            can_tile: false,
             focused_maximized: false,
             app_window_count: 0,
             app_visible_count: 0,

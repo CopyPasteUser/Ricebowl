@@ -328,6 +328,7 @@ mod tests {
             powered,
             devices: Vec::new(),
             more: 0,
+            known: Vec::new(),
         })
     }
 

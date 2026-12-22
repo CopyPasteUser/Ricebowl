@@ -114,11 +114,14 @@ impl DockPrefs {
         max_tile + PILL_PAD_CROSS * 2 + EDGE_MARGIN + DOT_BAND + 32
     }
 
-    /// Logical exclusive zone: always `0` (S1.4). The Dock floats over windows, so maximized
-    /// and fullscreen windows use the whole output below the menu bar. `0` (not `-1`) keeps
-    /// the menu bar's own zone honoured.
+    /// Logical exclusive zone: the resting pill with the same gap on both sides, so a
+    /// maximized window ends above the Dock. An auto-hiding Dock reserves nothing; `0`
+    /// (not `-1`) keeps the menu bar's own zone honoured.
     pub fn exclusive_zone(&self) -> i32 {
-        0
+        if self.auto_hide {
+            return 0;
+        }
+        (self.tile_size + PILL_PAD_CROSS * 2 + DOT_BAND + EDGE_MARGIN * 2) as i32
     }
 }
 
@@ -1942,15 +1945,18 @@ mod tests {
     }
 
     #[test]
-    fn dock_never_reserves_screen_space() {
-        // S1.4: floating or auto-hide, maximized windows must not end at the Dock.
-        for auto_hide in [false, true] {
-            let prefs = DockPrefs {
-                auto_hide,
-                ..DockPrefs::default()
-            };
-            assert_eq!(prefs.exclusive_zone(), 0);
-        }
+    fn a_resting_dock_reserves_its_pill_and_a_hidden_one_nothing() {
+        let prefs = |auto_hide| DockPrefs {
+            auto_hide,
+            magnification: true,
+            ..DockPrefs::default()
+        };
+        let resting = prefs(false);
+        let zone = resting.exclusive_zone();
+        assert!(zone as u32 >= resting.tile_size + EDGE_MARGIN);
+        // The room for magnified tiles and tooltips still floats over windows.
+        assert!((zone as u32) < resting.surface_thickness());
+        assert_eq!(prefs(true).exclusive_zone(), 0);
     }
 
     #[test]

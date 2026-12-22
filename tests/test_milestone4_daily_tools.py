@@ -5,7 +5,9 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+import time
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -23,6 +25,54 @@ class Milestone4DailyToolsTests(unittest.TestCase):
             self.assertFalse(status["active"])
             with self.assertRaises(RuntimeError):
                 daily_tools.set_night_light(True, temp_k=4200)
+
+    def test_the_shell_itself_is_the_night_light_of_last_resort(self):
+        with mock.patch.object(daily_tools.shutil, "which",
+                               side_effect=lambda name: f"/usr/bin/{name}"
+                               if name == "riceplate-native" else None):
+            self.assertEqual(daily_tools.night_light_backend(), "riceplate-native")
+        with mock.patch.object(daily_tools.shutil, "which", side_effect=lambda name: name):
+            self.assertEqual(daily_tools.night_light_backend(), "wlsunset")
+        argv = daily_tools.night_light_argv
+        base = ["/b", "--night-light", "3800"]
+        self.assertEqual(argv("riceplate-native", "/b", 3800, None), base)
+        self.assertEqual(argv("riceplate-native", "/b", 3800,
+                              {"mode": "custom", "from": "21:00", "to": "07:00"}),
+                         [*base, "21:00", "07:00"])
+        sun = argv("riceplate-native", "/b", 3800, {"mode": "sun", "lat": 50.0, "lon": 8.0})
+        self.assertEqual(sun[:3], base)
+        self.assertTrue(all(len(at) == 5 for at in sun[3:]))
+
+    def test_sun_times_are_right_to_a_few_minutes(self):
+        utc = timezone.utc
+        minutes = lambda text: int(text[:2]) * 60 + int(text[3:])
+        with mock.patch.dict(os.environ, {"TZ": "UTC"}):
+            time.tzset()
+            try:
+                # Greenwich: 21 June 03:43 to 20:21, 21 December 08:04 to 15:53 (UTC).
+                for day, rise, down in ((datetime(2026, 6, 21, 12, tzinfo=utc), "03:43", "20:21"),
+                                        (datetime(2026, 12, 21, 12, tzinfo=utc), "08:04", "15:53")):
+                    sunset, sunrise = daily_tools.sunset_and_sunrise(51.48, 0.0, day)
+                    self.assertLess(abs(minutes(sunset) - minutes(down)), 8)
+                    self.assertLess(abs(minutes(sunrise) - minutes(rise)), 8)
+                with self.assertRaises(RuntimeError):
+                    daily_tools.sunset_and_sunrise(80.0, 0.0, datetime(2026, 6, 21, tzinfo=utc))
+            finally:
+                os.environ.pop("TZ")
+                time.tzset()
+
+    def test_a_running_shell_is_never_taken_for_the_night_light(self):
+        with tempfile.TemporaryDirectory() as runtime, \
+             mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": runtime}):
+            record = {"pid": os.getpid(), "backend": "riceplate-native", "temp_k": 4200}
+            Path(runtime, "ricebowl-nightlight.json").write_text(json.dumps(record))
+            real = Path.read_text
+            with mock.patch.object(Path, "read_text", lambda path, **kw: "riceplate-nativ\n"
+                                   if path.name == "comm" else real(path, **kw)):
+                self.assertIsNone(daily_tools._read_night_light_record())
+                with mock.patch.object(Path, "read_bytes",
+                                       return_value=b"riceplate-native\0--night-light\x004200\0"):
+                    self.assertEqual(daily_tools._read_night_light_record()["pid"], os.getpid())
 
     def test_removable_drives_filters_system_mounts_and_eject_validates_path(self):
         sample_lsblk = json.dumps({

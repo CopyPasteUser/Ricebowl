@@ -23,10 +23,10 @@ class WaylandSessionEntryTests(unittest.TestCase):
     def test_packaged_templates_have_reviewed_entrypoints(self):
         verify_session_entry(TEMPLATES / "ricebowl.desktop")
 
-    def test_the_login_screen_offers_one_ricebowl_entry(self):
-        entries = [path.name for path in TEMPLATES.glob("*.desktop")
-                   if "ricebowl-wayland-session" in path.read_text(encoding="utf-8")]
-        self.assertEqual(entries, ["ricebowl.desktop"])
+    def test_the_login_screen_offers_ricebowl_and_its_recovery_entry(self):
+        entries = sorted(path.name for path in TEMPLATES.glob("*.desktop")
+                         if "ricebowl-wayland-session" in path.read_text(encoding="utf-8"))
+        self.assertEqual(entries, ["ricebowl-recovery.desktop", "ricebowl.desktop"])
 
     def test_wrapper_accepts_no_fixed_rice_and_survives_a_missing_native_shell(self):
         wrapper = TEMPLATES / "ricebowl-wayland-session"
