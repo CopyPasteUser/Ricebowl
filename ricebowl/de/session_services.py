@@ -13,9 +13,9 @@ import stat
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
-POLKIT_AGENTS = ("lxpolkit", "mate-polkit", "polkit-gnome-authentication-agent-1",
-                 "polkit-mate-authentication-agent-1", "lxqt-policykit-agent",
-                 "polkit-kde-authentication-agent-1")
+POLKIT_AGENTS = ("polkit-mate-authentication-agent-1", "mate-polkit",
+                 "polkit-kde-authentication-agent-1", "lxqt-policykit-agent",
+                 "lxpolkit", "polkit-gnome-authentication-agent-1")
 # Distribution libexec locations that are not on PATH.
 POLKIT_DIRS = ("/usr/lib/policykit-1-gnome", "/usr/libexec", "/usr/lib/mate-polkit",
                "/usr/lib/polkit-gnome", "/usr/libexec/polkit-gnome",
