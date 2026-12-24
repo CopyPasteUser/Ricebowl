@@ -35,6 +35,11 @@
 - labwc 0.7.x ends the whole session when a menu or window closes while no screen is
   on. The fix is in `packaging/labwc/`; `scripts/build_labwc.sh` builds labwc with
   it. Checked with 0.7.4 in all four rices, without a real second monitor.
+- **New pictures in the terminal greeting**, four times as fine as before: a filled
+  rice bowl in Meridian, a top hat in Phantom, glossy tiles in Cobalt, and in Luna a
+  night landscape whose moon shows the real phase of the day. Long lines are shortened
+  instead of tearing the picture apart, and new terminal windows open with 82 × 26
+  characters. All drawn by `scripts/build_fetch_art.py`.
 
 ## 1.0.0 — first stable release (22 December 2026)
 

@@ -23,6 +23,15 @@ def test_ini_has_full_palette(look):
     assert f"style={skin['cursor']}" in text
 
 
+@pytest.mark.parametrize("look", ts.LOOKS)
+def test_new_windows_have_room_for_the_greeting(look):
+    assert "initial-window-size-chars=82x26" in ts.foot_ini(look, set())
+    kitty = ts.kitty_conf(look, set())
+    assert "initial_window_width 82c" in kitty and "initial_window_height 26c" in kitty
+    assert "remember_window_size no" in kitty
+    assert "dimensions = { columns = 82, lines = 26 }" in ts.alacritty_toml(look, set())
+
+
 def test_look_specifics():
     assert "background=0C0C0C" in ts.foot_ini("win10", set())
     assert "regular1=C50F1F" in ts.foot_ini("win10", set())

@@ -8,7 +8,9 @@ from __future__ import annotations
 import getpass
 import os
 import re
+import shutil
 import socket
+import time
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -49,61 +51,17 @@ _LABELS = {
     },
 }
 
-# Original geometric / landscape ANSI emblems (width ~22 chars).
-_LOGOS: dict[str, tuple[str, list[str]]] = {
-    "win10": (
-        "\x1b[38;2;0;120;215m",
-        [
-            "  \x1b[38;2;0;120;215m▄██████▄  \x1b[38;2;76;194;255m▄██████▄\x1b[0m  ",
-            "  \x1b[38;2;0;120;215m████████  \x1b[38;2;76;194;255m████████\x1b[0m  ",
-            "  \x1b[38;2;0;120;215m████████  \x1b[38;2;76;194;255m████████\x1b[0m  ",
-            "  \x1b[38;2;0;120;215m▀██████▀  \x1b[38;2;76;194;255m▀██████▀\x1b[0m  ",
-            "                    ",
-            "  \x1b[38;2;0;99;177m▄██████▄  \x1b[38;2;40;155;230m▄██████▄\x1b[0m  ",
-            "  \x1b[38;2;0;99;177m████████  \x1b[38;2;40;155;230m████████\x1b[0m  ",
-            "  \x1b[38;2;0;99;177m████████  \x1b[38;2;40;155;230m████████\x1b[0m  ",
-            "  \x1b[38;2;0;99;177m▀██████▀  \x1b[38;2;40;155;230m▀██████▀\x1b[0m  ",
-        ],
-    ),
-    "luna": (
-        "\x1b[94m",
-        [
-            "  \x1b[38;5;39m▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄\x1b[0m  ",
-            "  \x1b[38;5;39m█████\x1b[38;5;226m ▄▄▄ \x1b[38;5;39m████████\x1b[0m  ",
-            "  \x1b[38;5;39m████ \x1b[38;5;226m█████\x1b[38;5;39m ███████\x1b[0m  ",
-            "  \x1b[38;5;75m█████\x1b[38;5;226m ▀▀▀ \x1b[38;5;75m████████\x1b[0m  ",
-            "  \x1b[38;5;75m▄▄▄▄\x1b[38;5;70m▄▄▄▄▄\x1b[38;5;75m▄▄▄▄▄▄▄▄▄\x1b[0m  ",
-            "  \x1b[38;5;70m███████████\x1b[38;5;40m███████\x1b[0m  ",
-            "  \x1b[38;5;34m█████████████\x1b[38;5;40m█████\x1b[0m  ",
-            "  \x1b[38;5;28m▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀\x1b[0m  ",
-        ],
-    ),
-    "meridian": (
-        "\x1b[38;5;110m",
-        [
-            "         \x1b[38;5;153m▄▄▄▄\x1b[0m         ",
-            "      \x1b[38;5;110m▄▀▀\x1b[38;5;222m    \x1b[38;5;110m▀▀▄\x1b[0m      ",
-            "     \x1b[38;5;110m█\x1b[38;5;222m   ▄▄▄▄   \x1b[38;5;110m█\x1b[0m     ",
-            "    \x1b[38;5;74m█\x1b[38;5;222m  ▄██████▄  \x1b[38;5;74m█\x1b[0m    ",
-            "  \x1b[38;5;74m──┴──────────────┴──\x1b[0m  ",
-            "    \x1b[38;5;67m▀▀▄▄\x1b[38;5;103m ▀▀▀▀ \x1b[38;5;67m▄▄▀▀\x1b[0m    ",
-            "       \x1b[38;5;67m▀▀▀▀▀▀▀▀\x1b[0m       ",
-            "    \x1b[38;5;245mM E R I D I A N\x1b[0m   ",
-        ],
-    ),
-    "phantom": (
-        "\x1b[38;2;217;4;22m",
-        [
-            "         \x1b[38;2;255;255;255m▄▄\x1b[0m         ",
-            "        \x1b[38;2;217;4;22m████\x1b[0m        ",
-            "   \x1b[38;2;255;255;255m▄▄▄▄\x1b[38;2;217;4;22m██████\x1b[38;2;255;255;255m▄▄▄▄\x1b[0m   ",
-            "     \x1b[38;2;217;4;22m▀████████▀\x1b[0m     ",
-            "       \x1b[38;2;255;255;255m██\x1b[38;2;217;4;22m██\x1b[38;2;255;255;255m██\x1b[0m       ",
-            "      \x1b[38;2;217;4;22m██▀  ▀██\x1b[0m      ",
-            "    \x1b[38;2;255;255;255mP H A N T O M\x1b[0m   ",
-        ],
-    ),
+# Colour of the labels. The pictures live in resources/fetch, drawn by
+# scripts/build_fetch_art.py.
+_ACCENTS = {
+    "win10": "\x1b[38;2;0;120;215m",
+    "luna": "\x1b[38;2;127;178;255m",
+    "meridian": "\x1b[38;5;110m",
+    "phantom": "\x1b[38;2;217;4;22m",
 }
+_ART_DIR = Path(__file__).with_name("resources") / "fetch"
+_GAP = 3            # columns between picture and text
+_MIN_TEXT = 24      # narrower than this beside the picture: text only
 
 _ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 _PALETTE_BLOCKS = {
@@ -122,13 +80,13 @@ def _norm_look(look: str | None, env: Mapping[str, str]) -> str:
     token = (look or env.get("RICEBOWL_TERMINAL_LOOK") or "").strip().lower()
     if token == "cobalt":
         return "win10"
-    if token in _LOGOS:
+    if token in _ACCENTS:
         return token
     if look is None:
         try:
             from . import terminal_skins
             detected = terminal_skins.current_look(None if env is os.environ else env)
-            if detected in _LOGOS:
+            if detected in _ACCENTS:
                 return detected
         except Exception:  # noqa: BLE001 - fall back cleanly when outside a full DE session
             pass
@@ -156,6 +114,7 @@ def _read_cpu(cpuinfo: Path = Path("/proc/cpuinfo")) -> str | None:
         model = None
     if not model:
         return None
+    model = " ".join(re.sub(r"\((R|TM)\)|\bCPU\b|@.*$|\b\w+-Core Processor\b", " ", model).split())
     count = os.cpu_count()
     return f"{model} ({count})" if count else model
 
@@ -252,6 +211,22 @@ def collect_info(look: str, env: Mapping[str, str], lang: str) -> list[tuple[str
     return rows
 
 
+def moon_phase(now: float) -> int:
+    """Today's moon in eighths: 0 = new, 2 = first quarter, 4 = full (mean synodic month)."""
+    return round((now - 947182440) / 86400 / 29.530588853 % 1 * 8) % 8
+
+
+def _picture(look: str, env: Mapping[str, str], now: float | None = None) -> list[str]:
+    """The rice's picture; empty where it cannot be shown (Linux console, missing file)."""
+    if env.get("TERM") == "linux":
+        return []
+    name = f"luna{moon_phase(time.time() if now is None else now)}" if look == "luna" else look
+    try:
+        return (_ART_DIR / f"{name}.ans").read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError):
+        return []
+
+
 def render(
     look: str | None = None,
     *,
@@ -267,7 +242,7 @@ def render(
         except Exception:  # noqa: BLE001
             lang = "en"
     resolved = _norm_look(look, env)
-    accent, logo_lines = _LOGOS[resolved]
+    accent = _ACCENTS[resolved]
     try:
         user = env.get("USER") or getpass.getuser()
     except Exception:  # noqa: BLE001
@@ -277,8 +252,21 @@ def render(
     except OSError:
         host = "linux"
 
+    # A line longer than the window would wrap and tear the picture apart.
+    columns = shutil.get_terminal_size((0, 0)).columns if color else 0
+    art = _picture(resolved, env) if color else []
+    art_width = max((len(_strip_ansi(line)) for line in art), default=0)
+    room = columns - 1 - (art_width + _GAP if art else 0)
+    if columns and art and room < _MIN_TEXT:
+        art, art_width, room = [], 0, columns - 1
+
+    def fit(text: str, used: int = 0) -> str:
+        if not columns or len(text) + used <= room:
+            return text
+        return text[:max(1, room - used - 1)] + "…"
+
     info_lines: list[str] = []
-    header = f"{user}@{host}"
+    header = fit(f"{user}@{host}")
     if color:
         info_lines.append(f"{_BOLD}{accent}{header}{_RESET}")
         info_lines.append(f"{_DIM}{'─' * len(header)}{_RESET}")
@@ -287,24 +275,25 @@ def render(
         info_lines.append("-" * len(header))
 
     for key, val in collect_info(resolved, env, lang):
+        val = fit(val, len(key) + 2)
         if color:
             info_lines.append(f"{_BOLD}{accent}{key}{_RESET}: {val}")
         else:
             info_lines.append(f"{key}: {val}")
 
     if color:
-        swatches = "".join(_hex_bg(h) for h in _PALETTE_BLOCKS[resolved])
+        swatches = "".join(_hex_bg(h) for h in _PALETTE_BLOCKS[resolved][1:])
         info_lines.append("")
         info_lines.append(swatches)
 
-    logo_width = max(len(_strip_ansi(line)) for line in logo_lines)
-    total_rows = max(len(logo_lines), len(info_lines))
-    out: list[str] = []
-    for i in range(total_rows):
-        left = logo_lines[i] if i < len(logo_lines) else ""
-        if not color:
-            left = _strip_ansi(left)
-        pad = " " * max(0, logo_width - len(_strip_ansi(left)))
-        right = info_lines[i] if i < len(info_lines) else ""
-        out.append(f"{left}{pad}  {right}".rstrip())
-    return "\n".join(out) + "\n"
+    if not art:
+        return "\n".join(info_lines) + "\n"
+    rows = max(len(art), len(info_lines))
+    top = (rows - len(info_lines)) // 2
+    out = [""]
+    for i in range(rows):
+        left = art[i] if i < len(art) else ""
+        pad = " " * (art_width - len(_strip_ansi(left)) + _GAP)
+        right = info_lines[i - top] if 0 <= i - top < len(info_lines) else ""
+        out.append(f" {left}{pad}{right}".rstrip())
+    return "\n".join(out) + "\n\n"
