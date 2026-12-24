@@ -8,7 +8,7 @@ from __future__ import annotations
 import unittest
 from unittest import mock
 
-from ricebowl.de import session
+from ricebowl.de import session, session_services
 
 
 class FakeProcess:
@@ -36,13 +36,21 @@ class OptionalWaylandServiceTests(unittest.TestCase):
         self.tools = {tool: "/usr/bin/" + tool for tool in (
             "waybar", "swaybg", "mako", "lxpolkit", "mate-polkit",
             "riceplate-native", "swayidle", "swaylock")}
+        # Only the agents named above exist, whatever this computer has installed.
+        patcher = mock.patch("ricebowl.de.session_services.POLKIT_DIRS", ())
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_mate_agent_is_preferred_and_lxpolkit_stays_a_fallback(self):
+        self.assertEqual(session_services.polkit_agents(self.tools.get),
+                         ["/usr/bin/mate-polkit", "/usr/bin/lxpolkit"])
 
     def test_optional_spawn_failure_falls_through_to_next_polkit_agent(self):
         attempts = []
 
         def spawn(command, **kwargs):
             attempts.append(command[0])
-            if command[0] in ("/usr/bin/swaybg", "/usr/bin/mako", "/usr/bin/lxpolkit"):
+            if command[0] in ("/usr/bin/swaybg", "/usr/bin/mako", "/usr/bin/mate-polkit"):
                 raise OSError("executable failed after PATH lookup")
             return FakeProcess()
 
@@ -108,7 +116,7 @@ class OptionalWaylandServiceTests(unittest.TestCase):
             self.assertEqual(session.shell(environment=env, which=tools.get, spawn=spawn), 0)
         self.assertEqual(attempts.count("/usr/bin/mako"), 2)
         self.assertEqual(attempts.count("/usr/bin/orca"), 2)
-        self.assertEqual(attempts.count("/usr/bin/lxpolkit"), 1)
+        self.assertEqual(attempts.count("/usr/bin/mate-polkit"), 1)
         self.assertTrue(all(child.terminated for child in children))
 
     def test_one_crash_retry_and_no_restart_storm(self):
@@ -195,7 +203,7 @@ class OptionalWaylandServiceTests(unittest.TestCase):
 
         def spawn(command, **kwargs):
             attempts.append(command[0])
-            if command[0] == "/usr/bin/lxpolkit":
+            if command[0] == "/usr/bin/mate-polkit":
                 return FakeProcess(exit_code=7)
             return FakeProcess()
 

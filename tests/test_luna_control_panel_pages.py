@@ -558,6 +558,11 @@ def test_no_page_of_the_german_control_panel_shows_english_service_words(monkeyp
     (tmp_path / "xdg/autostart/applet.desktop").write_text(
         "[Desktop Entry]\nType=Application\nName=Applet\nExec=nm-applet\n")
     monkeypatch.setenv("XDG_CONFIG_DIRS", str(tmp_path / "xdg"))
+    # So are the names of the updates waiting on this computer.
+    monkeypatch.setattr(ricecooker, "available", lambda: None)
+    monkeypatch.setattr(ricecooker, "check", lambda **_k: [
+        ricecooker.Update("beispiel;2;amd64;main", "beispiel", "2", "amd64", "main",
+                          "normal", "Beispielpaket")])
     Gtk, Gdk, GLib, window, _fake = _open(monkeypatch, tmp_path, "power", "de_DE.UTF-8")
     leaks = []
     try:

@@ -20,6 +20,8 @@ for _name in ("LABWC_PID", "WAYLAND_DISPLAY", "WAYLAND_SOCKET", "RICEBOWL_DE_LIV
 _runtime = tempfile.mkdtemp(prefix="ricebowl-test-runtime-")
 os.chmod(_runtime, 0o700)
 os.environ["XDG_RUNTIME_DIR"] = _runtime
+# Nor may a test write the developer's state, such as the time of the last update check.
+os.environ["XDG_STATE_HOME"] = os.path.join(_runtime, "state")
 # No test may become root: recipe switches would rebuild the real boot splash.
 _bin = os.path.join(_runtime, "bin")
 os.mkdir(_bin)

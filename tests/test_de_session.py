@@ -76,6 +76,10 @@ class WaylandSessionTests(unittest.TestCase):
         patcher = mock.patch("ricebowl.de.autostart.plan", return_value=([], []))
         patcher.start()
         self.addCleanup(patcher.stop)
+        # Nor the update check, which is due or not depending on the day.
+        patcher = mock.patch("ricebowl.de.ricecooker.check_due", return_value=False)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         # Nor let the host's installed polkit agents (libexec fallback) leak in.
         patcher = mock.patch("ricebowl.de.session_services.POLKIT_DIRS", ())
         patcher.start()
