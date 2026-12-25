@@ -293,6 +293,47 @@ class MeridianWindowChromeTests(unittest.TestCase):
             self.assertEqual(rows["meridian_cursor"], "ok")
             self.assertEqual(rows["meridian_app_font"], "ok")
 
+    def test_window_buttons_setting_drives_gtk_and_labwc_08(self):
+        meridian = self._meridian()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            home = root / "home"
+            home.mkdir(mode=0o700)
+            rb_cfg = home / ".config/ricebowl"
+            rb_cfg.mkdir(parents=True, mode=0o700)
+            config = root / "runtime/ricebowl-labwc-test"
+            config.mkdir(parents=True, mode=0o700)
+            base_env = {
+                "HOME": str(home),
+                "XDG_CONFIG_HOME": str(home / ".config"),
+                "XDG_CONFIG_DIRS": "/etc/xdg",
+            }
+            app_json = rb_cfg / "meridian-appearance.json"
+            app_json.write_text('{"version":1,"mode":"dark","window_buttons":"left"}\n', encoding="utf-8")
+            os.chmod(app_json, 0o600)
+
+            meridian_appearance.prepare(config, meridian, base_env, dark=True)
+            for subdir in ("gtk-3.0", "gtk-4.0"):
+                ini = (config / "meridian-gtk" / subdir / "settings.ini").read_text(encoding="utf-8")
+                self.assertIn("gtk-decoration-layout=close,minimize,maximize:", ini)
+
+            with mock.patch.dict(os.environ, {"RICEBOWL_LABWC_VERSION": "labwc 0.7.4"}):
+                rc_07 = ET.fromstring(labwc_rc(BASE_RC, meridian, dark=True, env=base_env))
+                self.assertIsNone(rc_07.find("theme/titlebar"))
+            with mock.patch.dict(os.environ, {"RICEBOWL_LABWC_VERSION": "labwc 0.8.0"}):
+                rc_left = ET.fromstring(labwc_rc(BASE_RC, meridian, dark=True, env=base_env))
+                self.assertEqual(rc_left.findtext("theme/titlebar/layout"), "close,iconify,max:")
+                rc_right = ET.fromstring(
+                    labwc_rc(BASE_RC, meridian, dark=True, button_side="right", env=base_env)
+                )
+                self.assertEqual(rc_right.findtext("theme/titlebar/layout"), "icon:iconify,max,close")
+
+            app_json.write_text('{"version":1,"mode":"dark","window_buttons":"right"}\n', encoding="utf-8")
+            os.chmod(app_json, 0o600)
+            meridian_appearance.prepare(config, meridian, base_env, dark=True)
+            ini_r = (config / "meridian-gtk/gtk-3.0/settings.ini").read_text(encoding="utf-8")
+            self.assertIn("gtk-decoration-layout=:minimize,maximize,close", ini_r)
+
 
 if __name__ == "__main__":
     unittest.main()

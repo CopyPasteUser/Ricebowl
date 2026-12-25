@@ -232,6 +232,17 @@ def installed_labwc_version() -> tuple[int, int, int] | None:
     return parse_labwc_version(done.stdout or done.stderr)
 
 
+MERIDIAN_TITLEBAR_LAYOUT_RIGHT = "icon:iconify,max,close"
+MERIDIAN_TITLEBAR_LAYOUT_LEFT = "close,iconify,max:"
+
+
+def labwc_has_titlebar_layout(version: tuple[int, int, int] | None = None) -> bool:
+    """labwc >= 0.8.0 supports ``<theme><titlebar><layout>`` for SSD button placement."""
+    if version is None:
+        version = installed_labwc_version()
+    return version is not None and version >= (0, 8, 0)
+
+
 def labwc_has_shadows(version: tuple[int, int, int] | None = None) -> bool:
     """True when the installed labwc supports window drop shadows (>= 0.7.2)."""
     ver = installed_labwc_version() if version is None else version
@@ -417,10 +428,16 @@ def without_luna_rc(source: str) -> str:
     return ET.tostring(root, encoding="unicode") if removed else source
 
 
-def _meridian_rc_elements(*, dark: bool = False) -> tuple[ET.Element, ET.Element, ET.Element]:
+def _meridian_rc_elements(*, dark: bool = False, button_side: str = "right",
+                          titlebar_layout: bool = False) -> tuple[ET.Element, ET.Element, ET.Element]:
     theme = ET.Element("theme")
     ET.SubElement(theme, "name").text = (MERIDIAN_DARK_THEME_NAME if dark else MERIDIAN_THEME_NAME)
     ET.SubElement(theme, "cornerRadius").text = str(MERIDIAN_CORNER_RADIUS)
+    if titlebar_layout:
+        titlebar = ET.SubElement(theme, "titlebar")
+        ET.SubElement(titlebar, "layout").text = (
+            MERIDIAN_TITLEBAR_LAYOUT_LEFT if button_side == "left" else MERIDIAN_TITLEBAR_LAYOUT_RIGHT
+        )
     for place, size, weight in (("ActiveWindow", "10", "semibold"),
                                 ("InactiveWindow", "10", "normal"),
                                 ("MenuItem", "10", "normal"), ("OSD", "10", "normal")):
@@ -437,7 +454,8 @@ def _meridian_rc_elements(*, dark: bool = False) -> tuple[ET.Element, ET.Element
     return theme, switcher, core
 
 
-def labwc_rc(base: str, recipe: PanelRecipe | None, *, dark: bool = False) -> str:
+def labwc_rc(base: str, recipe: PanelRecipe | None, *, dark: bool = False,
+             button_side: str | None = None, env: Mapping[str, str] | None = None) -> str:
     """Compile the rice's labwc <theme>/<windowSwitcher>/<core> into a private rc.
 
     Every rice without a dedicated compositor theme gets ``base`` back byte for
@@ -446,7 +464,11 @@ def labwc_rc(base: str, recipe: PanelRecipe | None, *, dark: bool = False) -> st
     if uses_luna_theme(recipe):
         theme, switcher, core = _luna_rc_elements()
     elif uses_meridian_theme(recipe):
-        theme, switcher, core = _meridian_rc_elements(dark=dark)
+        from . import meridian_appearance
+        side = (button_side if button_side in meridian_appearance.WINDOW_BUTTON_SIDES
+                else meridian_appearance.window_buttons_side(env))
+        theme, switcher, core = _meridian_rc_elements(
+            dark=dark, button_side=side, titlebar_layout=labwc_has_titlebar_layout())
     elif uses_win10_theme(recipe):
         from . import ten_chrome
         theme = ET.Element("theme")

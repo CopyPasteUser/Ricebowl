@@ -8372,6 +8372,34 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             subtitle="Applies at once to the menu bar, Dock, menus and panels of the desktop "
                      "shell; this window follows the next time it opens. GTK and Qt apps keep "
                      "their own blue accent: they are themed by their own toolkit.")
+        btn_side_row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
+        current_side = meridian_settings.load_window_buttons()
+        for side_id, side_label in (("left", "Left"), ("right", "Right")):
+            side_btn = self.Gtk.Button(label=_(side_label))
+            if side_id == current_side:
+                side_btn.get_style_context().add_class("suggested-action")
+            side_btn.connect(
+                "clicked",
+                lambda _b, s=side_id: self._background(
+                    lambda: meridian_settings.save_window_buttons(s),
+                    lambda saved: (
+                        self._state(str(saved) if isinstance(saved, Exception)
+                                    else "Window buttons saved"),
+                        None if isinstance(saved, Exception) else self.show_page("wallpaper"),
+                    ),
+                ),
+            )
+            btn_side_row.pack_start(side_btn, False, False, 0)
+        from . import window_chrome as _wc
+        btn_side_sub = (
+            "Places close, minimize and maximize buttons on the left or right across windows, "
+            "GTK/Electron apps and Waterfox/Firefox (restart open browser windows to apply)."
+            if _wc.labwc_has_titlebar_layout()
+            else "Places buttons on the left or right in GTK/Electron apps and Waterfox/Firefox "
+                 "(restart open browser windows). Server-side window titlebars stay on the right "
+                 "under labwc 0.7.x (left requires labwc 0.8+)."
+        )
+        self._meridian_row(card, "Window buttons", btn_side_row, subtitle=btn_side_sub)
         for flag, label, subtitle in (
             ("reduce_motion", "Reduce motion",
              "Menus, the Dock and Launchpad change at once instead of animating. Applies "

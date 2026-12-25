@@ -32,7 +32,11 @@ from pathlib import Path
 
 from . import luna_appearance, window_chrome
 
-DECORATION_LAYOUT = ":minimize,maximize,close"
+WINDOW_BUTTON_SIDES = ("right", "left")
+DEFAULT_WINDOW_BUTTONS = "right"
+DECORATION_LAYOUT_RIGHT = ":minimize,maximize,close"
+DECORATION_LAYOUT_LEFT = "close,minimize,maximize:"
+DECORATION_LAYOUT = DECORATION_LAYOUT_RIGHT
 MANAGED = ("GTK_THEME", "XDG_CONFIG_DIRS", "DCONF_PROFILE", "QT_QPA_PLATFORMTHEME",
            "XCURSOR_THEME", "XCURSOR_PATH", "MOZ_ENABLE_WAYLAND", "MOZ_DBUS_REMOTE")
 WAYLAND_BROWSER_ENV = {"MOZ_ENABLE_WAYLAND": "1", "MOZ_DBUS_REMOTE": "1"}
@@ -134,6 +138,20 @@ def _auto_scheme_now(data: Mapping[str, object]) -> str:
     return "dark" if dark else "light"
 
 
+def window_buttons_side(env: Mapping[str, str] | None = None) -> str:
+    """Return 'left' or 'right' for Meridian window buttons (default: 'right')."""
+    data = _read_appearance_json(env)
+    if data is not None and data.get("window_buttons") == "left":
+        return "left"
+    return DEFAULT_WINDOW_BUTTONS
+
+
+def decoration_layout(env: Mapping[str, str] | None = None, *, button_side: str | None = None) -> str:
+    """Return GTK/dconf decoration-layout string matching the chosen Meridian button side."""
+    side = button_side if button_side in WINDOW_BUTTON_SIDES else window_buttons_side(env)
+    return DECORATION_LAYOUT_LEFT if side == "left" else DECORATION_LAYOUT_RIGHT
+
+
 def prefers_inter_app_font(env: Mapping[str, str] | None = None) -> bool:
     """O-M5 owner decision (2026-12-09): use Inter for GTK apps in Meridian unless opted out."""
     data = _read_appearance_json(env)
@@ -200,11 +218,12 @@ def environment(env: Mapping[str, str], values: Mapping[str, str]) -> dict[str, 
 
 def gtk_settings_ini(*, dark: bool = False, theme_name: str | None = None,
                      icon_theme_name: str | None = None,
-                     inter_font: bool = True, cursor_theme: str | None = None) -> str:
+                     inter_font: bool = True, cursor_theme: str | None = None,
+                     decoration_layout: str = DECORATION_LAYOUT) -> str:
     lines = [
         "# RiceBowl Meridian: session-only GTK appearance; never writes ~/.config/gtk-*.",
         "[Settings]",
-        f"gtk-decoration-layout={DECORATION_LAYOUT}",
+        f"gtk-decoration-layout={decoration_layout}",
         f"gtk-application-prefer-dark-theme={'1' if dark else '0'}",
     ]
     if theme_name:
@@ -286,6 +305,7 @@ def _write_dconf(config: Path, *, dark: bool, theme_name: str | None,
                  icon_theme_name: str | None, inter_font: bool,
                  env: Mapping[str, str], dconf: str,
                  cursor_theme: str | None = None,
+                 decoration_layout: str = DECORATION_LAYOUT,
                  run: Callable[..., subprocess.CompletedProcess]) -> Path | None:
     share = window_chrome.private_data_dir(config)
     lines = luna_appearance.base_profile(env, share)
@@ -316,7 +336,7 @@ def _write_dconf(config: Path, *, dark: bool, theme_name: str | None,
     _write(
         source / "00-ricebowl-meridian",
         f"[{WM_PREFS}]\n"
-        f"button-layout='{DECORATION_LAYOUT}'\n\n"
+        f"button-layout='{decoration_layout}'\n\n"
         + "\n".join(iface_lines) + "\n",
     )
     _write(locks / "00-ricebowl-meridian", "\n".join(lock_lines) + "\n")
@@ -415,6 +435,82 @@ def refresh_session_scheme(
     return updated
 
 
+def refresh_session_button_layout(
+    side: str,
+    env: Mapping[str, str],
+    *,
+    which: Callable[[str], str | None] = shutil.which,
+    run: Callable[..., subprocess.CompletedProcess] = subprocess.run,
+) -> bool:
+    """Update existing session-private GTK ``settings.ini`` and dconf ``button-layout``.
+
+    Never touches the user's global ``~/.config/dconf/user`` or ``~/.config/gtk-*``.
+    Returns ``True`` if at least one session file was updated.
+    """
+    if side not in WINDOW_BUTTON_SIDES:
+        raise ValueError("Window buttons must be left or right")
+    raw = env.get("RICEBOWL_DE_SESSION_CONFIG")
+    if not raw:
+        return False
+    config = Path(raw)
+    if not config.is_dir():
+        return False
+    layout = decoration_layout(button_side=side)
+    updated = False
+    for sub in ("gtk-3.0", "gtk-4.0"):
+        ini = config / "meridian-gtk" / sub / "settings.ini"
+        if not ini.is_file() or ini.is_symlink():
+            continue
+        try:
+            old = ini.read_text(encoding="utf-8")
+            new = re.sub(
+                r"^gtk-decoration-layout=.*$",
+                f"gtk-decoration-layout={layout}",
+                old,
+                flags=re.MULTILINE,
+            )
+            if new != old:
+                _write(ini, new)
+                updated = True
+        except OSError as error:
+            _warn(f"session GTK button layout unchanged: {error}")
+
+    directory = config / "meridian-dconf"
+    source = directory / "ricebowl-meridian.d"
+    conf = source / "00-ricebowl-meridian"
+    database = directory / "ricebowl-meridian"
+    dconf = which("dconf")
+    if conf.is_file() and not conf.is_symlink() and dconf:
+        try:
+            old = conf.read_text(encoding="utf-8")
+            new = re.sub(
+                r"^button-layout='[^']*'$",
+                f"button-layout='{layout}'",
+                old,
+                flags=re.MULTILINE,
+            )
+            if new != old:
+                _write(conf, new)
+                temporary = directory / ".ricebowl-meridian.tmp"
+                temporary.unlink(missing_ok=True)
+                run(
+                    [dconf, "compile", str(temporary), str(source)],
+                    check=True,
+                    timeout=10,
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.PIPE,
+                    env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"},
+                )
+                if temporary.is_file() and not temporary.is_symlink():
+                    os.chmod(temporary, 0o600)
+                    os.replace(temporary, database)
+                    updated = True
+        except (OSError, subprocess.SubprocessError) as error:
+            _warn(f"session dconf button-layout unchanged: {error}")
+    return updated
+
+
 def prepare(config: Path, recipe: object | None, env: Mapping[str, str], *,
             dark: bool | None = None,
             which: Callable[[str], str | None] = shutil.which,
@@ -435,6 +531,7 @@ def prepare(config: Path, recipe: object | None, env: Mapping[str, str], *,
     use_dark = prefers_dark(recipe, base) if dark is None else dark
     high_contrast = base.get("GTK_THEME") in luna_appearance.HIGH_CONTRAST_THEMES
     inter_font = prefers_inter_app_font(base)
+    layout = decoration_layout(base)
     values: dict[str, str] = {}
 
     theme_name: str | None = None
@@ -460,7 +557,7 @@ def prepare(config: Path, recipe: object | None, env: Mapping[str, str], *,
         ini = gtk_settings_ini(
             dark=use_dark, theme_name=theme_name,
             icon_theme_name=icon_theme_name, inter_font=inter_font,
-            cursor_theme=cursor_theme,
+            cursor_theme=cursor_theme, decoration_layout=layout,
         )
         for subdir in ("gtk-3.0", "gtk-4.0"):
             target = _private_dir(gtk_root / subdir)
@@ -481,6 +578,7 @@ def prepare(config: Path, recipe: object | None, env: Mapping[str, str], *,
                 config, dark=use_dark, theme_name=theme_name,
                 icon_theme_name=icon_theme_name, inter_font=inter_font,
                 env=base, dconf=host.dconf, run=run, cursor_theme=cursor_theme,
+                decoration_layout=layout,
             )
         except (OSError, subprocess.SubprocessError) as error:
             _warn(f"session dconf profile unavailable: {error}")
@@ -522,7 +620,7 @@ def checks(env: Mapping[str, str] | None = None,
          if (light_ok and dark_ok) else "Meridian GTK3/GTK4 CSS overlays are missing."),
         ("meridian_dconf", "ok" if host.dconf else "optional",
          "Meridian session dconf color-scheme & CSD layout",
-         "dconf available for session-private color-scheme and right-side CSD button-layout."
+         f"dconf available for session-private color-scheme and {window_buttons_side(source)}-side CSD button-layout."
          if host.dconf else "dconf-cli missing; GTK falls back to session settings.ini."),
         ("meridian_qt", "ok" if (host.qt or which("qt6ct")) else "optional",
          "Meridian Qt palette integration", qt_note),

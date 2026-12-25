@@ -66,3 +66,61 @@ def test_ten_appearance_refresh_updates_css_and_session_scheme(tmp_path):
         tmp_path / "ten-gtk/gtk-3.0/settings.ini"
     ).read_text(encoding="utf-8")
     assert (theme_dir / "gtk-3.0/gtk.css").is_file()
+
+
+def test_refresh_session_button_layout_updates_ini_and_dconf(tmp_path):
+    for sub in ("gtk-3.0", "gtk-4.0"):
+        d = tmp_path / "meridian-gtk" / sub
+        d.mkdir(parents=True)
+        (d / "settings.ini").write_text(
+            "[Settings]\ngtk-decoration-layout=:minimize,maximize,close\n",
+            encoding="utf-8",
+        )
+    src = tmp_path / "meridian-dconf" / "ricebowl-meridian.d"
+    src.mkdir(parents=True)
+    (src / "00-ricebowl-meridian").write_text(
+        "[org/gnome/desktop/wm/preferences]\nbutton-layout=':minimize,maximize,close'\n",
+        encoding="utf-8",
+    )
+    calls = []
+
+    def fake_run(argv, **_kw):
+        calls.append(argv)
+        Path(argv[2]).write_bytes(b"compiled")
+        return SimpleNamespace(returncode=0)
+
+    ok = meridian_appearance.refresh_session_button_layout(
+        "left",
+        {"RICEBOWL_DE_SESSION_CONFIG": str(tmp_path)},
+        which=lambda name: "/usr/bin/dconf" if name == "dconf" else None,
+        run=fake_run,
+    )
+    assert ok is True
+    assert "gtk-decoration-layout=close,minimize,maximize:" in (
+        tmp_path / "meridian-gtk/gtk-3.0/settings.ini"
+    ).read_text(encoding="utf-8")
+    assert "button-layout='close,minimize,maximize:'" in (
+        tmp_path / "meridian-dconf/ricebowl-meridian.d/00-ricebowl-meridian"
+    ).read_text(encoding="utf-8")
+    assert calls and calls[0][0] == "/usr/bin/dconf" and calls[0][1] == "compile"
+
+
+def test_save_window_buttons_preserves_appearance_fields(tmp_path):
+    import json
+    from ricebowl.de import meridian_settings
+
+    env = {"HOME": str(tmp_path), "XDG_CONFIG_HOME": str(tmp_path / ".config")}
+    meridian_settings.save_appearance_mode("dark", env=env)
+    meridian_settings.save_appearance_accent("#8f5bd6", env=env)
+    meridian_settings.save_appearance_flag("reduce_transparency", True, env=env)
+    meridian_settings.save_window_buttons("left", env=env)
+    saved = json.loads((tmp_path / ".config/ricebowl/meridian-appearance.json").read_text(encoding="utf-8"))
+    assert saved["mode"] == "dark"
+    assert saved["accent"] == "#8f5bd6"
+    assert saved["reduce_transparency"] is True
+    assert saved["window_buttons"] == "left"
+    assert meridian_settings.load_window_buttons(env=env) == "left"
+
+    meridian_settings.save_appearance_flag("reduce_motion", True, env=env)
+    meridian_settings.save_appearance_mode("light", env=env)
+    assert meridian_settings.load_window_buttons(env=env) == "left"

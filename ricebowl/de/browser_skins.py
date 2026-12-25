@@ -757,14 +757,123 @@ def _meridian_tokens(dark: bool, accent: str | None) -> dict[str, str]:
     }
 
 
-def _chrome_meridian(dark: bool, accent: str | None, follow_system: bool) -> str:
+def _chrome_meridian(
+    dark: bool,
+    accent: str | None,
+    follow_system: bool,
+    *,
+    button_side: str = "right",
+) -> str:
+    side = "left" if str(button_side or "").strip().lower() == "left" else "right"
     vars_css = _emit_themed_vars(
         _meridian_tokens(False, accent),
         _meridian_tokens(True, accent),
         is_dark=dark,
         follow_system=follow_system,
     )
-    return vars_css + """/* Meridian / macOS unified top chrome */
+    if side == "left":
+        controls_css = """/* Meridian / macOS traffic-light window controls (left side: red / yellow / green) */
+.titlebar-buttonbox-container {
+  order: -1 !important;
+  margin-inline-start: 6px !important;
+  margin-inline-end: 8px !important;
+}
+
+.titlebar-buttonbox {
+  align-items: center !important;
+  gap: 7px !important;
+  padding-inline: 4px !important;
+}
+
+.titlebar-button {
+  width: 13px !important;
+  height: 13px !important;
+  min-width: 13px !important;
+  min-height: 13px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(0, 0, 0, 0.16) !important;
+  list-style-image: none !important;
+}
+
+.titlebar-button .toolbarbutton-icon {
+  opacity: 0 !important;
+  width: 9px !important;
+  height: 9px !important;
+}
+
+.titlebar-button:hover .toolbarbutton-icon {
+  opacity: 0.75 !important;
+}
+
+.titlebar-close {
+  order: 1 !important;
+  background-color: #ff5f57 !important;
+}
+
+.titlebar-min {
+  order: 2 !important;
+  background-color: #febc2e !important;
+}
+
+.titlebar-max,
+.titlebar-restore {
+  order: 3 !important;
+  background-color: #28c840 !important;
+}"""
+    else:
+        controls_css = """/* Meridian / macOS traffic-light window controls (right side: yellow / green / red) */
+.titlebar-buttonbox-container {
+  order: 100 !important;
+  margin-inline-start: 8px !important;
+  margin-inline-end: 6px !important;
+}
+
+.titlebar-buttonbox {
+  align-items: center !important;
+  gap: 7px !important;
+  padding-inline: 4px !important;
+}
+
+.titlebar-button {
+  width: 13px !important;
+  height: 13px !important;
+  min-width: 13px !important;
+  min-height: 13px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(0, 0, 0, 0.16) !important;
+  list-style-image: none !important;
+}
+
+.titlebar-button .toolbarbutton-icon {
+  opacity: 0 !important;
+  width: 9px !important;
+  height: 9px !important;
+}
+
+.titlebar-button:hover .toolbarbutton-icon {
+  opacity: 0.75 !important;
+}
+
+.titlebar-min {
+  order: 1 !important;
+  background-color: #febc2e !important;
+}
+
+.titlebar-max,
+.titlebar-restore {
+  order: 2 !important;
+  background-color: #28c840 !important;
+}
+
+.titlebar-close {
+  order: 3 !important;
+  background-color: #ff5f57 !important;
+}"""
+    body = vars_css + """/* Meridian / macOS unified top chrome */
 :root {
   --toolbar-bgcolor: var(--rb-surface) !important;
   --toolbar-color: var(--rb-text) !important;
@@ -861,56 +970,7 @@ toolbar .toolbarbutton-1:hover:not([disabled]) > .toolbarbutton-badge-stack {
   background-color: var(--rb-surface-alt) !important;
 }
 
-/* Authentic macOS traffic-light window controls (left side: red / yellow / green) */
-.titlebar-buttonbox-container {
-  order: -1 !important;
-  margin-inline-start: 6px !important;
-  margin-inline-end: 8px !important;
-}
-
-.titlebar-buttonbox {
-  align-items: center !important;
-  gap: 7px !important;
-  padding-inline: 4px !important;
-}
-
-.titlebar-button {
-  width: 13px !important;
-  height: 13px !important;
-  min-width: 13px !important;
-  min-height: 13px !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  border-radius: 999px !important;
-  border: 1px solid rgba(0, 0, 0, 0.16) !important;
-  list-style-image: none !important;
-}
-
-.titlebar-button .toolbarbutton-icon {
-  opacity: 0 !important;
-  width: 9px !important;
-  height: 9px !important;
-}
-
-.titlebar-button:hover .toolbarbutton-icon {
-  opacity: 0.75 !important;
-}
-
-.titlebar-close {
-  order: 1 !important;
-  background-color: #ff5f57 !important;
-}
-
-.titlebar-min {
-  order: 2 !important;
-  background-color: #febc2e !important;
-}
-
-.titlebar-max,
-.titlebar-restore {
-  order: 3 !important;
-  background-color: #28c840 !important;
-}
+__RB_MERIDIAN_CONTROLS__
 
 menupopup,
 panelview,
@@ -933,6 +993,7 @@ menuitem[_moz-menuactive="true"] {
   background-color: var(--rb-canvas) !important;
 }
 """
+    return body.replace("__RB_MERIDIAN_CONTROLS__", controls_css)
 
 
 def _phantom_tokens(dark: bool) -> dict[str, str]:
@@ -1160,6 +1221,7 @@ def render_user_chrome(
     accent: str | None = None,
     custom_palette: Mapping[str, Any] | None = None,
     follow_system: bool = True,
+    button_side: str | None = None,
 ) -> str:
     """Render ``userChrome.css`` for the given RiceBowl look (Light & Dark aware)."""
     norm = _normalize_look(look)
@@ -1170,7 +1232,12 @@ def render_user_chrome(
     elif norm == "phantom":
         body = _chrome_phantom(dark=dark, follow_system=follow_system)
     else:
-        body = _chrome_meridian(dark=dark, accent=accent, follow_system=follow_system)
+        body = _chrome_meridian(
+            dark=dark,
+            accent=accent,
+            follow_system=follow_system,
+            button_side=button_side or "right",
+        )
     return _header(norm, dark=dark, kind="chrome") + body.lstrip() + _custom_palette_override(custom_palette)
 
 
@@ -1476,8 +1543,15 @@ def apply(
         set_enabled(True, env)
     profiles = discover_profiles(env)
     resolved_look, dark, accent, custom_palette = resolve_look_and_mode(recipe=recipe, look=look, env=env)
+    from . import meridian_appearance
+    button_side = meridian_appearance.window_buttons_side(env)
     chrome_css = render_user_chrome(
-        resolved_look, dark=dark, accent=accent, custom_palette=custom_palette, follow_system=follow_system
+        resolved_look,
+        dark=dark,
+        accent=accent,
+        custom_palette=custom_palette,
+        follow_system=follow_system,
+        button_side=button_side,
     )
     content_css = render_user_content(
         resolved_look, dark=dark, accent=accent, custom_palette=custom_palette, follow_system=follow_system
@@ -1515,7 +1589,7 @@ def apply(
         custom_palette=custom_palette,
         env=env,
     )
-    return {
+    result = {
         "ok": True,
         "look": resolved_look,
         "dark": dark,
@@ -1526,6 +1600,9 @@ def apply(
         "chromium_theme_dir": str(chromium_dir),
         "restart_required": bool(updated),
     }
+    if resolved_look == "meridian":
+        result["window_buttons"] = button_side
+    return result
 
 
 def restore(env: Mapping[str, str] | None = None) -> dict[str, Any]:

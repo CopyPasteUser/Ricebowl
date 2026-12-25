@@ -101,12 +101,49 @@ def test_resolve_look_and_mode_uses_live_recipe_settings(tmp_path: Path) -> None
     assert accent == "#8f5bd6"
 
 
-def test_meridian_traffic_lights_are_left_ordered() -> None:
-    css = browser_skins.render_user_chrome("meridian", dark=True)
-    assert "order: -1 !important;" in css
-    assert ".titlebar-close {\n  order: 1 !important;" in css
-    assert ".titlebar-min {\n  order: 2 !important;" in css
-    assert "order: 3 !important;" in css
+def test_meridian_traffic_lights_respect_button_side() -> None:
+    right_css = browser_skins.render_user_chrome("meridian", dark=True)
+    assert "order: 100 !important;" in right_css
+    assert ".titlebar-min {\n  order: 1 !important;" in right_css
+    assert ".titlebar-max,\n.titlebar-restore {\n  order: 2 !important;" in right_css
+    assert ".titlebar-close {\n  order: 3 !important;" in right_css
+    assert _balanced_braces(right_css)
+
+    left_css = browser_skins.render_user_chrome("meridian", dark=True, button_side="left")
+    assert "order: -1 !important;" in left_css
+    assert ".titlebar-close {\n  order: 1 !important;" in left_css
+    assert ".titlebar-min {\n  order: 2 !important;" in left_css
+    assert ".titlebar-max,\n.titlebar-restore {\n  order: 3 !important;" in left_css
+    assert _balanced_braces(left_css)
+
+
+def test_apply_meridian_follows_saved_window_buttons(tmp_path: Path) -> None:
+    cfg = tmp_path / ".config" / "ricebowl"
+    cfg.mkdir(parents=True, mode=0o700)
+    appearance = cfg / "meridian-appearance.json"
+    appearance.write_text(
+        json.dumps({"version": 1, "mode": "dark", "window_buttons": "left"}),
+        encoding="utf-8",
+    )
+    appearance.chmod(0o600)
+    prof = tmp_path / ".waterfox" / "Firefox-Import"
+    (prof / "chrome").mkdir(parents=True)
+    (tmp_path / ".waterfox" / "installs.ini").write_text(
+        "[ABC]\nDefault=Firefox-Import\n", encoding="utf-8"
+    )
+    env = {"HOME": str(tmp_path), "XDG_CONFIG_HOME": str(tmp_path / ".config")}
+    res = browser_skins.apply("meridian", env=env)
+    assert res["window_buttons"] == "left"
+    assert "order: -1 !important;" in (prof / "chrome" / "userChrome.css").read_text(encoding="utf-8")
+
+    appearance.write_text(
+        json.dumps({"version": 1, "mode": "dark", "window_buttons": "right"}),
+        encoding="utf-8",
+    )
+    appearance.chmod(0o600)
+    res2 = browser_skins.apply("meridian", env=env)
+    assert res2["window_buttons"] == "right"
+    assert "order: 100 !important;" in (prof / "chrome" / "userChrome.css").read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("look", ("win10", "luna", "meridian", "phantom"))

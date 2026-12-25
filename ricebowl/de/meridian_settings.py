@@ -80,7 +80,8 @@ _SEARCH_KEYWORDS: dict[str, tuple[str, ...]] = {
     "focus": ("dnd", "do not disturb", "quiet", "silence", "nicht stören"),
     "displays": ("monitor", "resolution", "scale", "hidpi", "screen"),
     "wallpaper": ("background", "dark mode", "light mode", "appearance", "theme", "rice",
-                  "desktop icons", "symbole", "papierkorb", "trash", "downloads"),
+                  "desktop icons", "symbole", "papierkorb", "trash", "downloads",
+                  "window buttons", "titlebar", "traffic lights", "fensterknöpfe", "titelleiste"),
     "widgets": ("widget", "clock", "calendar", "weather", "vitals", "media", "wetter", "uhr", "kalender"),
     "battery": ("power", "suspend", "sleep", "energy", "akku"),
     "lockscreen": ("lock", "password", "swaylock", "timeout", "sperrbildschirm"),
@@ -669,6 +670,8 @@ _ACCENT_RE = re.compile(r"^#[0-9a-f]{6}$")
 # Boolean switches stored next to the mode: the first two are Settings > Appearance switches,
 # the last two are the documented opt-outs (read by the session setup).
 APPEARANCE_FLAGS = ("reduce_motion", "reduce_transparency", "cursor_theme", "app_font_inter")
+WINDOW_BUTTON_SIDES = ("right", "left")
+DEFAULT_WINDOW_BUTTONS = "right"
 
 
 def _appearance_file(env: Mapping[str, str] | None) -> dict[str, Any]:
@@ -685,6 +688,101 @@ def load_appearance_accent(env: Mapping[str, str] | None = None) -> str:
     return DEFAULT_ACCENT
 
 
+def load_window_buttons(env: Mapping[str, str] | None = None) -> str:
+    """Return saved Meridian window-button side ('left' or 'right'; default 'right')."""
+    value = _appearance_file(env).get("window_buttons")
+    return "left" if value == "left" else DEFAULT_WINDOW_BUTTONS
+
+
+def apply_window_buttons_live(side: str, env: Mapping[str, str] | None = None) -> bool:
+    """Update ``<theme><titlebar><layout>`` in a running labwc >= 0.8 Meridian session."""
+    import shutil
+    import subprocess
+    import xml.etree.ElementTree as ET
+    from . import window_chrome
+
+    if side not in WINDOW_BUTTON_SIDES or not window_chrome.labwc_has_titlebar_layout():
+        return False
+    source = os.environ if env is None else env
+    raw_dir = source.get("RICEBOWL_DE_SESSION_CONFIG", "")
+    if not raw_dir:
+        return False
+    cfg_dir = Path(raw_dir)
+    rc_path = cfg_dir / "rc.xml"
+    if not cfg_dir.is_absolute() or not cfg_dir.name.startswith("ricebowl-labwc-") or not rc_path.is_file():
+        return False
+    try:
+        root = ET.fromstring(rc_path.read_text(encoding="utf-8"))
+        theme = root.find("theme")
+        if theme is None:
+            return False
+        if theme.findtext("name") not in (
+            window_chrome.MERIDIAN_THEME_NAME,
+            window_chrome.MERIDIAN_DARK_THEME_NAME,
+        ):
+            return False
+        titlebar = theme.find("titlebar")
+        if titlebar is None:
+            titlebar = ET.SubElement(theme, "titlebar")
+        layout = titlebar.find("layout")
+        if layout is None:
+            layout = ET.SubElement(titlebar, "layout")
+        layout.text = (
+            window_chrome.MERIDIAN_TITLEBAR_LAYOUT_LEFT
+            if side == "left"
+            else window_chrome.MERIDIAN_TITLEBAR_LAYOUT_RIGHT
+        )
+        text = ET.tostring(root, encoding="unicode")
+        tmp = rc_path.with_name(".rc.xml.tmp")
+        tmp.unlink(missing_ok=True)
+        with os.fdopen(
+            os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600),
+            "w", encoding="utf-8",
+        ) as fh:
+            fh.write(text)
+        os.replace(tmp, rc_path)
+        labwc = shutil.which("labwc")
+        if labwc:
+            subprocess.run(
+                [labwc, "--reconfigure"], check=False, timeout=5,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+        return True
+    except (OSError, ET.ParseError, subprocess.SubprocessError):
+        return False
+
+
+def save_window_buttons(side: str, env: Mapping[str, str] | None = None) -> str:
+    """Save Meridian window-button side ('left' or 'right') and refresh live layers."""
+    if side not in WINDOW_BUTTON_SIDES:
+        raise ValueError("Window buttons must be left or right")
+    cfg = _config_dir(env, create=True)
+    if cfg is None:
+        raise OSError("Owner-private RiceBowl config directory is unavailable")
+    existing = _appearance_file(env)
+    body: dict[str, Any] = {"version": 1, "mode": load_appearance_mode(env)}
+    accent = load_appearance_accent(env)
+    if accent != DEFAULT_ACCENT:
+        body["accent"] = accent
+    if body["mode"] == "auto":
+        body["auto_from"], body["auto_to"] = load_appearance_auto(env)
+    for key in APPEARANCE_FLAGS:
+        current = existing.get(key)
+        if isinstance(current, bool):
+            body[key] = current
+    body["window_buttons"] = side
+    _write_private_json(cfg / "meridian-appearance.json", body)
+    try:
+        from . import active_theme, meridian_appearance, recipes
+        run_env = os.environ if env is None else env
+        meridian_appearance.refresh_session_button_layout(side, run_env)
+        apply_window_buttons_live(side, run_env)
+        active_theme.sync_best_effort(recipes.load("meridian"), run_env)
+    except Exception:  # noqa: BLE001 - saving must never fail because of optional live hooks
+        pass
+    return side
+
+
 def _save_appearance(mode: str, accent: str | None, env: Mapping[str, str] | None,
                      auto: tuple[str, str] | None = None) -> None:
     cfg = _config_dir(env, create=True)
@@ -694,11 +792,13 @@ def _save_appearance(mode: str, accent: str | None, env: Mapping[str, str] | Non
     if accent is not None and accent != DEFAULT_ACCENT:
         body["accent"] = accent
     # Keep the other owner choices that live in the same file (Reduce motion, Reduce
-    # transparency and the two documented opt-outs) when mode or accent change.
+    # transparency, window_buttons and the two documented opt-outs) when mode or accent change.
     existing = _appearance_file(env)
     for key in APPEARANCE_FLAGS:
         if isinstance(existing.get(key), bool):
             body[key] = existing[key]
+    if existing.get("window_buttons") in WINDOW_BUTTON_SIDES:
+        body["window_buttons"] = existing["window_buttons"]
     if mode == "auto":
         start, end = auto or load_appearance_auto(env)
         body["auto_from"], body["auto_to"] = start, end
@@ -769,6 +869,8 @@ def save_appearance_flag(name: str, value: bool, env: Mapping[str, str] | None =
         current = data.get(key)
         if isinstance(current, bool):
             body[key] = current
+    if data.get("window_buttons") in WINDOW_BUTTON_SIDES:
+        body["window_buttons"] = data["window_buttons"]
     body[name] = bool(value)
     _write_private_json(cfg / "meridian-appearance.json", body)
     return bool(value)
