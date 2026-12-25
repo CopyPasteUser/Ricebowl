@@ -23,22 +23,53 @@ use std::{
 };
 
 pub const SIZE: u32 = 16;
-const MAX_FILE_BYTES: u64 = 512 * 1024;
-const MAX_DIMENSION: u32 = 512;
+const MAX_FILE_BYTES: u64 = 2 * 1024 * 1024;
+const MAX_DIMENSION: u32 = 1024;
 const MAX_DESKTOP_BYTES: u64 = 64 * 1024;
 const MAX_SCANNED_DESKTOP_FILES: usize = 4000;
 const CACHE_LIMIT: usize = 64;
-const THEMES: [&str; 3] = ["RiceHub-Luna-Icons", "hicolor", "Adwaita"];
-const MERIDIAN_LIGHT_THEMES: [&str; 4] =
-    ["RiceBowl-Meridian-Icons", "Papirus", "hicolor", "Adwaita"];
-const MERIDIAN_DARK_THEMES: [&str; 5] = [
+const LUNA_PRIMARY_THEMES: [&str; 2] = ["RiceHub-Luna-Icons", "hicolor"];
+const MERIDIAN_LIGHT_PRIMARY_THEMES: [&str; 3] = ["RiceBowl-Meridian-Icons", "Papirus", "hicolor"];
+const MERIDIAN_DARK_PRIMARY_THEMES: [&str; 4] = [
     "RiceBowl-Meridian-Icons",
     "Papirus-Dark",
     "Papirus",
     "hicolor",
-    "Adwaita",
 ];
-const SIZES: [u32; 10] = [16, 22, 24, 32, 48, 64, 96, 128, 256, 512];
+const FALLBACK_THEMES: [&str; 11] = [
+    "Adwaita",
+    "Papirus",
+    "Papirus-Dark",
+    "Mint-Y",
+    "Mint-L",
+    "Yaru",
+    "breeze",
+    "elementary-xfce",
+    "Humanity",
+    "gnome",
+    "WhiteSur",
+];
+const SIZES: [u32; 11] = [16, 22, 24, 32, 48, 64, 96, 128, 256, 512, 1024];
+const SVG_SUBDIRS: &[(&str, &str)] = &[
+    ("scalable", "apps"),
+    ("scalable", "categories"),
+    ("scalable", "places"),
+    ("scalable", "devices"),
+    ("64x64", "apps"),
+    ("48x48", "apps"),
+    ("32x32", "apps"),
+    ("64x64", "categories"),
+    ("48x48", "categories"),
+    ("32x32", "categories"),
+    ("64x64", "places"),
+    ("48x48", "places"),
+    ("64x64", "devices"),
+    ("48x48", "devices"),
+    ("apps", "scalable"),
+    ("categories", "scalable"),
+    ("categories", "48"),
+    ("categories", "32"),
+];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ThemeProfile {
@@ -48,11 +79,11 @@ enum ThemeProfile {
 }
 
 impl ThemeProfile {
-    fn themes(self) -> &'static [&'static str] {
+    fn primary_themes(self) -> &'static [&'static str] {
         match self {
-            Self::Luna => &THEMES,
-            Self::MeridianLight => &MERIDIAN_LIGHT_THEMES,
-            Self::MeridianDark => &MERIDIAN_DARK_THEMES,
+            Self::Luna => &LUNA_PRIMARY_THEMES,
+            Self::MeridianLight => &MERIDIAN_LIGHT_PRIMARY_THEMES,
+            Self::MeridianDark => &MERIDIAN_DARK_PRIMARY_THEMES,
         }
     }
 }
@@ -130,11 +161,26 @@ fn user_theme() -> Option<String> {
     USER_THEME.with(|slot| slot.borrow().clone())
 }
 
-/// Search order: the owner's theme, then the rice's own themes.
-fn theme_order() -> Vec<String> {
+/// Search order for primary themes: the owner's theme, then the rice's own themes.
+fn primary_themes() -> Vec<String> {
     user_theme()
         .into_iter()
-        .chain(active_profile().themes().iter().map(|t| (*t).to_owned()))
+        .chain(
+            active_profile()
+                .primary_themes()
+                .iter()
+                .map(|t| (*t).to_owned()),
+        )
+        .collect()
+}
+
+/// System fallback themes checked after primary themes and pixmaps.
+fn fallback_themes() -> Vec<String> {
+    let primary = primary_themes();
+    FALLBACK_THEMES
+        .iter()
+        .filter(|t| !primary.iter().any(|p| p == *t))
+        .map(|t| (*t).to_owned())
         .collect()
 }
 
@@ -462,59 +508,141 @@ pub fn start_icon_in(
     icon_dirs: &[PathBuf],
 ) -> Option<Bitmap> {
     let name = read_icon(desktop_file, None)?;
-    let path = if name.starts_with('/') {
-        let path = PathBuf::from(&name);
-        (path.extension().is_some_and(|e| e == "png" || e == "svg") && path.is_file())
-            .then_some(path)
-    } else if name.contains('/') || name.contains("..") {
-        None
-    } else {
-        let lower = name.to_lowercase();
-        let candidates = [name.as_str(), lower.as_str()];
-        candidates
-            .iter()
-            .find_map(|candidate| theme_png_for(candidate, icon_dirs, size))
-            .or_else(|| {
-                data_dirs
-                    .iter()
-                    .map(|dir| dir.join("pixmaps").join(format!("{name}.png")))
-                    .find(|path| path.is_file())
-            })
-            .or_else(|| {
-                candidates
-                    .iter()
-                    .find_map(|candidate| theme_svg(candidate, icon_dirs))
-            })
-            .or_else(|| {
-                data_dirs
-                    .iter()
-                    .map(|dir| dir.join("pixmaps").join(format!("{name}.svg")))
-                    .find(|path| path.is_file())
-            })
-    }?;
+    let path = find_icon_path(&name, size, data_dirs, icon_dirs)?;
     let (rgba, n) = decode_icon(&path, size)?;
     Some(finish_bitmap(&path, rgba, n, size, true))
 }
 
-/// Theme PNG whose edge is closest to `size` without upscaling when possible.
-fn theme_png_for(name: &str, icon_dirs: &[PathBuf], size: u32) -> Option<PathBuf> {
-    theme_png_sized(name, icon_dirs, size).map(|(path, _)| path)
+/// Resolve an icon name or absolute path across primary themes, pixmaps, and
+/// system fallback themes (preferring SVG over upscaling a too-small PNG).
+fn find_icon_path(
+    raw_icon: &str,
+    size: u32,
+    data_dirs: &[PathBuf],
+    icon_dirs: &[PathBuf],
+) -> Option<PathBuf> {
+    if raw_icon.starts_with('/') {
+        let path = PathBuf::from(raw_icon);
+        return (path.extension().is_some_and(|e| e == "png" || e == "svg") && path.is_file())
+            .then_some(path);
+    }
+    if raw_icon.is_empty() || raw_icon.contains('/') || raw_icon.contains("..") {
+        return None;
+    }
+    let icon = strip_icon_ext(raw_icon);
+    if icon.is_empty() {
+        return None;
+    }
+    let lower = icon.to_lowercase();
+    let candidates: Vec<&str> = if lower == icon {
+        vec![icon]
+    } else {
+        vec![icon, lower.as_str()]
+    };
+    let primary = primary_themes();
+    let fallback = fallback_themes();
+    // 1. Primary themes: PNG (preferring SVG when PNG would be upscaled).
+    for name in &candidates {
+        if let Some((path, edge)) = theme_png_sized_in(name, &primary, icon_dirs, size) {
+            if edge < size {
+                if let Some(svg) = theme_svg_in(name, &primary, icon_dirs) {
+                    return Some(svg);
+                }
+            }
+            return Some(path);
+        }
+    }
+    // 2. Primary themes: SVG.
+    for name in &candidates {
+        if let Some(path) = theme_svg_in(name, &primary, icon_dirs) {
+            return Some(path);
+        }
+    }
+    // 3. Pixmaps PNG.
+    for name in &candidates {
+        if let Some(path) = data_dirs
+            .iter()
+            .map(|dir| dir.join("pixmaps").join(format!("{name}.png")))
+            .find(|path| path.is_file())
+        {
+            return Some(path);
+        }
+    }
+    // 4. Pixmaps SVG.
+    for name in &candidates {
+        if let Some(path) = data_dirs
+            .iter()
+            .map(|dir| dir.join("pixmaps").join(format!("{name}.svg")))
+            .find(|path| path.is_file())
+        {
+            return Some(path);
+        }
+    }
+    // 5. Fallback themes: PNG (preferring SVG when PNG would be upscaled).
+    for name in &candidates {
+        if let Some((path, edge)) = theme_png_sized_in(name, &fallback, icon_dirs, size) {
+            if edge < size {
+                if let Some(svg) = theme_svg_in(name, &fallback, icon_dirs) {
+                    return Some(svg);
+                }
+            }
+            return Some(path);
+        }
+    }
+    // 6. Fallback themes: SVG.
+    for name in &candidates {
+        if let Some(path) = theme_svg_in(name, &fallback, icon_dirs) {
+            return Some(path);
+        }
+    }
+    None
 }
 
-/// [`theme_png_for`] plus the edge of the PNG found.
+fn strip_icon_ext(name: &str) -> &str {
+    for ext in [".png", ".svg", ".xpm"] {
+        if let Some(stem) = name
+            .len()
+            .checked_sub(ext.len())
+            .filter(|&i| name.is_char_boundary(i) && name[i..].eq_ignore_ascii_case(ext))
+            .map(|i| &name[..i])
+        {
+            return stem;
+        }
+    }
+    name
+}
+
+/// [`theme_png_for`] plus the edge of the PNG found (primary themes, then fallback).
 fn theme_png_sized(name: &str, icon_dirs: &[PathBuf], size: u32) -> Option<(PathBuf, u32)> {
+    theme_png_sized_in(name, &primary_themes(), icon_dirs, size)
+        .or_else(|| theme_png_sized_in(name, &fallback_themes(), icon_dirs, size))
+}
+
+fn theme_png_sized_in(
+    name: &str,
+    themes: &[String],
+    icon_dirs: &[PathBuf],
+    size: u32,
+) -> Option<(PathBuf, u32)> {
     let mut order: Vec<u32> = SIZES.iter().copied().filter(|s| *s >= size).collect();
     order.extend(SIZES.iter().rev().copied().filter(|s| *s < size));
-    for theme in &theme_order() {
+    for theme in themes {
         for edge in &order {
             for root in icon_dirs {
-                let path = root
-                    .join(theme)
-                    .join(format!("{edge}x{edge}"))
-                    .join("apps")
-                    .join(format!("{name}.png"));
-                if path.is_file() {
-                    return Some((path, *edge));
+                let base = root.join(theme);
+                let size_dir = format!("{edge}x{edge}");
+                let edge_dir = edge.to_string();
+                let filename = format!("{name}.png");
+                for path in [
+                    base.join(&size_dir).join("apps").join(&filename),
+                    base.join(&size_dir).join("categories").join(&filename),
+                    base.join("apps").join(&edge_dir).join(&filename),
+                    base.join("categories").join(&edge_dir).join(&filename),
+                    base.join("legacy").join(&edge_dir).join(&filename),
+                ] {
+                    if path.is_file() {
+                        return Some((path, *edge));
+                    }
                 }
             }
         }
@@ -523,30 +651,12 @@ fn theme_png_sized(name: &str, icon_dirs: &[PathBuf], size: u32) -> Option<(Path
 }
 
 /// Scalable SVG fallback in XDG themes when no PNG rendition exists (P2-7).
-fn theme_svg(name: &str, icon_dirs: &[PathBuf]) -> Option<PathBuf> {
-    let profile = active_profile();
-    let subdirs: &[(&str, &str)] = match profile {
-        ThemeProfile::Luna if user_theme().is_none() => &[("scalable", "apps")],
-        _ => &[
-            ("scalable", "apps"),
-            ("scalable", "places"),
-            ("scalable", "devices"),
-            ("64x64", "apps"),
-            ("48x48", "apps"),
-            ("64x64", "places"),
-            ("48x48", "places"),
-            ("64x64", "devices"),
-            ("48x48", "devices"),
-        ],
-    };
-    for theme in &theme_order() {
-        for &(size_dir, category) in subdirs {
+fn theme_svg_in(name: &str, themes: &[String], icon_dirs: &[PathBuf]) -> Option<PathBuf> {
+    let filename = format!("{name}.svg");
+    for theme in themes {
+        for &(first, second) in SVG_SUBDIRS {
             for root in icon_dirs {
-                let path = root
-                    .join(theme)
-                    .join(size_dir)
-                    .join(category)
-                    .join(format!("{name}.svg"));
+                let path = root.join(theme).join(first).join(second).join(&filename);
                 if path.is_file() {
                     return Some(path);
                 }
@@ -659,42 +769,67 @@ pub fn resolve_sized(
     if app_id.is_empty() || app_id.contains('/') || app_id.contains("..") {
         return None;
     }
-    let icon = desktop_icon(app_id, data_dirs).unwrap_or_else(|| app_id.to_string());
-    if icon.starts_with('/') {
-        let path = PathBuf::from(&icon);
-        return (path.extension().is_some_and(|e| e == "png" || e == "svg") && path.is_file())
-            .then_some(path);
+    if let Some(icon) = desktop_icon(app_id, data_dirs) {
+        if let Some(path) = find_icon_path(&icon, size, data_dirs, icon_dirs) {
+            return Some(path);
+        }
+        if icon.eq_ignore_ascii_case(app_id) {
+            return None;
+        }
     }
-    if icon.contains('/') || icon.contains("..") || icon.is_empty() {
-        return None;
-    }
-    let lower = icon.to_lowercase();
-    for name in [icon.as_str(), lower.as_str()] {
-        if let Some((path, edge)) = theme_png_sized(name, icon_dirs, size) {
-            if edge < size {
-                if let Some(svg) = theme_svg(name, icon_dirs) {
-                    return Some(svg);
-                }
+    find_icon_path(app_id, size, data_dirs, icon_dirs)
+}
+
+#[derive(Default)]
+struct DesktopMeta {
+    icon: Option<String>,
+    wm_class: Option<String>,
+    exec: Option<String>,
+    no_display: bool,
+}
+
+fn read_desktop_meta(path: &Path) -> Option<DesktopMeta> {
+    let mut data = String::new();
+    fs::File::open(path)
+        .ok()?
+        .take(MAX_DESKTOP_BYTES)
+        .read_to_string(&mut data)
+        .ok()?;
+    let mut in_entry = false;
+    let mut meta = DesktopMeta::default();
+    for line in data.lines() {
+        let line = line.trim();
+        if line.starts_with('[') {
+            in_entry = line == "[Desktop Entry]";
+        } else if in_entry {
+            if let Some(value) = line.strip_prefix("Icon=") {
+                meta.icon.get_or_insert_with(|| value.trim().to_string());
+            } else if let Some(value) = line.strip_prefix("StartupWMClass=") {
+                meta.wm_class
+                    .get_or_insert_with(|| value.trim().to_string());
+            } else if let Some(value) = line.strip_prefix("Exec=") {
+                meta.exec.get_or_insert_with(|| value.trim().to_string());
+            } else if let Some(value) = line.strip_prefix("NoDisplay=") {
+                meta.no_display = value.trim().eq_ignore_ascii_case("true");
             }
-            return Some(path);
         }
     }
-    if let Some(path) = data_dirs
-        .iter()
-        .map(|dir| dir.join("pixmaps").join(format!("{icon}.png")))
-        .find(|path| path.is_file())
-    {
-        return Some(path);
-    }
-    for name in [icon.as_str(), lower.as_str()] {
-        if let Some(path) = theme_svg(name, icon_dirs) {
-            return Some(path);
+    Some(meta)
+}
+
+fn exec_basename(exec: &str) -> Option<&str> {
+    let mut tokens = exec.split_whitespace();
+    let mut tok = tokens.next()?;
+    if Path::new(tok).file_name().and_then(|n| n.to_str()) == Some("env") {
+        loop {
+            tok = tokens.next()?;
+            if !tok.contains('=') {
+                break;
+            }
         }
     }
-    data_dirs
-        .iter()
-        .map(|dir| dir.join("pixmaps").join(format!("{icon}.svg")))
-        .find(|path| path.is_file())
+    let trimmed = tok.trim_matches(|c| c == '"' || c == '\'');
+    Path::new(trimmed).file_name()?.to_str()
 }
 
 fn desktop_icon(app_id: &str, data_dirs: &[PathBuf]) -> Option<String> {
@@ -707,8 +842,10 @@ fn desktop_icon(app_id: &str, data_dirs: &[PathBuf]) -> Option<String> {
             }
         }
     }
-    // StartupWMClass match (bounded scan, one level).
+    // Bounded scan: exact StartupWMClass wins immediately; reverse-DNS stem or
+    // Exec= basename serves as a fallback for non-NoDisplay entries.
     let mut scanned = 0;
+    let mut fallback: Option<String> = None;
     for dir in data_dirs {
         let Ok(entries) = fs::read_dir(dir.join("applications")) else {
             continue;
@@ -716,48 +853,59 @@ fn desktop_icon(app_id: &str, data_dirs: &[PathBuf]) -> Option<String> {
         for entry in entries.flatten() {
             scanned += 1;
             if scanned > MAX_SCANNED_DESKTOP_FILES {
-                return None;
+                return fallback;
             }
             let path = entry.path();
-            if path.extension().is_some_and(|e| e == "desktop") {
-                if let Some(icon) = read_icon(&path, Some(app_id)) {
-                    return Some(icon);
+            if !path.extension().is_some_and(|e| e == "desktop") {
+                continue;
+            }
+            let Some(meta) = read_desktop_meta(&path) else {
+                continue;
+            };
+            let Some(icon) = meta.icon.filter(|value| !value.is_empty()) else {
+                continue;
+            };
+            if meta
+                .wm_class
+                .as_deref()
+                .is_some_and(|c| c.eq_ignore_ascii_case(app_id))
+            {
+                return Some(icon);
+            }
+            if fallback.is_none() && !meta.no_display {
+                let stem_match = path
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .and_then(|s| s.rsplit('.').next())
+                    .is_some_and(|last| last.eq_ignore_ascii_case(app_id));
+                let exec_match = meta
+                    .exec
+                    .as_deref()
+                    .and_then(exec_basename)
+                    .is_some_and(|b| b.eq_ignore_ascii_case(app_id));
+                if stem_match || exec_match {
+                    fallback = Some(icon);
                 }
             }
         }
     }
-    None
+    fallback
 }
 
 /// `Icon=` from `[Desktop Entry]`; with `wm_class` it must match
 /// `StartupWMClass` (case-insensitive).
 fn read_icon(path: &Path, wm_class: Option<&str>) -> Option<String> {
-    let mut data = String::new();
-    fs::File::open(path)
-        .ok()?
-        .take(MAX_DESKTOP_BYTES)
-        .read_to_string(&mut data)
-        .ok()?;
-    let mut in_entry = false;
-    let (mut icon, mut class) = (None, None);
-    for line in data.lines() {
-        let line = line.trim();
-        if line.starts_with('[') {
-            in_entry = line == "[Desktop Entry]";
-        } else if in_entry {
-            if let Some(value) = line.strip_prefix("Icon=") {
-                icon.get_or_insert(value.trim().to_string());
-            } else if let Some(value) = line.strip_prefix("StartupWMClass=") {
-                class.get_or_insert(value.trim().to_string());
-            }
-        }
-    }
+    let meta = read_desktop_meta(path)?;
     if let Some(wanted) = wm_class {
-        if !class.is_some_and(|c| c.eq_ignore_ascii_case(wanted)) {
+        if !meta
+            .wm_class
+            .as_deref()
+            .is_some_and(|c| c.eq_ignore_ascii_case(wanted))
+        {
             return None;
         }
     }
-    icon.filter(|value| !value.is_empty())
+    meta.icon.filter(|value| !value.is_empty())
 }
 
 pub fn load_png(path: &Path) -> Option<Icon> {
@@ -815,7 +963,7 @@ pub(crate) fn decode_png_bytes(bytes: &[u8]) -> Option<(Vec<u8>, usize)> {
     let mut reader = decoder.read_info().ok()?;
     let info = reader.info();
     if info.width == 0
-        || info.width != info.height
+        || info.height == 0
         || info.width > MAX_DIMENSION
         || info.height > MAX_DIMENSION
     {
@@ -823,27 +971,40 @@ pub(crate) fn decode_png_bytes(bytes: &[u8]) -> Option<(Vec<u8>, usize)> {
     }
     let mut buffer = vec![0; reader.output_buffer_size()];
     let frame = reader.next_frame(&mut buffer).ok()?;
-    let n = frame.width as usize;
+    let (w, h) = (frame.width as usize, frame.height as usize);
+    let pixels = w.checked_mul(h)?;
     let rgba: Vec<u8> = match frame.color_type {
-        png::ColorType::Rgba => buffer.get(..n * n * 4)?.to_vec(),
+        png::ColorType::Rgba => buffer.get(..pixels * 4)?.to_vec(),
         png::ColorType::Rgb => buffer
-            .get(..n * n * 3)?
+            .get(..pixels * 3)?
             .chunks_exact(3)
             .flat_map(|p| [p[0], p[1], p[2], 255])
             .collect(),
         png::ColorType::GrayscaleAlpha => buffer
-            .get(..n * n * 2)?
+            .get(..pixels * 2)?
             .chunks_exact(2)
             .flat_map(|p| [p[0], p[0], p[0], p[1]])
             .collect(),
         png::ColorType::Grayscale => buffer
-            .get(..n * n)?
+            .get(..pixels)?
             .iter()
             .flat_map(|&g| [g, g, g, 255])
             .collect(),
         png::ColorType::Indexed => return None,
     };
-    Some((rgba, n))
+    if w == h {
+        return Some((rgba, w));
+    }
+    let n = w.max(h);
+    let mut square = vec![0_u8; n * n * 4];
+    let ox = (n - w) / 2;
+    let oy = (n - h) / 2;
+    for row in 0..h {
+        let src = row * w * 4;
+        let dst = ((oy + row) * n + ox) * 4;
+        square[dst..dst + w * 4].copy_from_slice(&rgba[src..src + w * 4]);
+    }
+    Some((square, n))
 }
 
 /// Alpha-weighted area average to `s` x `s` (nearest when upscaling).
@@ -1009,7 +1170,7 @@ mod tests {
         assert!(resolve("", &data, &icons).is_none());
         assert!(resolve("nothing-here", &data, &icons).is_none());
         let big = root.join("big.png");
-        write_png(&big, 600, [0, 0, 0, 255]);
+        write_png(&big, MAX_DIMENSION + 1, [0, 0, 0, 255]);
         assert!(load_png(&big).is_none());
         let junk = root.join("junk.png");
         fs::write(&junk, vec![0_u8; 1024]).unwrap();
@@ -1352,6 +1513,105 @@ mod tests {
             assert_eq!(bmp.size, 32);
             assert!(bmp.rgba[1] > 140 && bmp.rgba[3] == 255);
         }
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn large_1024_and_nonsquare_pngs_decode_without_falling_back_to_generic() {
+        let root = temp();
+        let big = root.join("vscodium.png");
+        write_png(&big, 1024, [0x21, 0x96, 0xf3, 255]);
+        let icon = load_png(&big).expect("1024x1024 PNG must decode");
+        assert!(!icon.generic);
+        assert_eq!(icon.rgba.len(), (SIZE * SIZE * 4) as usize);
+        assert_eq!(&icon.rgba[..4], &[0x21, 0x96, 0xf3, 255]);
+
+        let rect = root.join("rect.png");
+        let (w, h) = (64_u32, 48_u32);
+        let mut encoder = png::Encoder::new(fs::File::create(&rect).unwrap(), w, h);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder.write_header().unwrap();
+        let data: Vec<u8> = (0..(w * h)).flat_map(|_| [0xaa, 0x33, 0x44, 255]).collect();
+        writer.write_image_data(&data).unwrap();
+        drop(writer);
+        let (sq, n) = decode_png(&rect).expect("non-square PNG must center-pad");
+        assert_eq!(n, 64);
+        assert_eq!(sq[3], 0, "top padding row must be transparent");
+        assert_eq!(sq[(32 * 64 + 32) * 4 + 3], 255, "center must be opaque");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn fallback_themes_categories_and_pixmaps_order_work_for_luna_and_cobalt() {
+        let root = temp();
+        let data = vec![root.join("share")];
+        let icons = vec![root.join("share/icons")];
+        fs::create_dir_all(root.join("share/applications")).unwrap();
+        fs::write(
+            root.join("share/applications/antigravity.desktop"),
+            "[Desktop Entry]\nName=Antigravity\nIcon=applications-engineering\nStartupWMClass=Antigravity\n",
+        )
+        .unwrap();
+        let papirus_svg = root.join("share/icons/Papirus/48x48/apps/applications-engineering.svg");
+        fs::create_dir_all(papirus_svg.parent().unwrap()).unwrap();
+        fs::write(&papirus_svg, "<svg xmlns='http://www.w3.org/2000/svg'/>").unwrap();
+        assert_eq!(
+            resolve("Antigravity", &data, &icons),
+            Some(papirus_svg.clone())
+        );
+        // Cobalt user theme (RiceHub-Ten-Penguin) also resolves Papirus fallback.
+        set_user_theme(Some("RiceHub-Ten-Penguin".to_owned()));
+        assert_eq!(
+            resolve("Antigravity", &data, &icons),
+            Some(papirus_svg.clone())
+        );
+        set_user_theme(None);
+
+        // Pixmaps beats Papirus fallback when hicolor/primary lacks the icon.
+        fs::write(
+            root.join("share/applications/com.visualstudio.CodeOSS.desktop"),
+            "[Desktop Entry]\nName=VSCodium\nIcon=vscodium\nStartupWMClass=VSCodium\n",
+        )
+        .unwrap();
+        let papirus_codium = root.join("share/icons/Papirus/48x48/apps/vscodium.svg");
+        fs::create_dir_all(papirus_codium.parent().unwrap()).unwrap();
+        fs::write(&papirus_codium, "<svg xmlns='http://www.w3.org/2000/svg'/>").unwrap();
+        let pixmap = root.join("share/pixmaps/vscodium.png");
+        write_png(&pixmap, 1024, [0, 120, 215, 255]);
+        assert_eq!(resolve("VSCodium", &data, &icons), Some(pixmap));
+
+        // hicolor still beats pixmaps and Papirus.
+        let hicolor = root.join("share/icons/hicolor/48x48/apps/vscodium.png");
+        write_png(&hicolor, 48, [10, 20, 30, 255]);
+        assert_eq!(resolve("VSCodium", &data, &icons), Some(hicolor));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn desktop_lookup_matches_exec_basename_strips_extension_and_falls_back_to_app_id() {
+        let root = temp();
+        let data = vec![root.join("share")];
+        let icons = vec![root.join("share/icons")];
+        fs::create_dir_all(root.join("share/applications")).unwrap();
+        fs::write(
+            root.join("share/applications/com.visualstudio.CodeOSS.desktop"),
+            "[Desktop Entry]\nName=VSCodium\nExec=/usr/share/codium/codium %F\nIcon=vscodium.png\n",
+        )
+        .unwrap();
+        let pixmap = root.join("share/pixmaps/vscodium.png");
+        write_png(&pixmap, 64, [0, 120, 215, 255]);
+        assert_eq!(resolve("codium", &data, &icons), Some(pixmap));
+
+        // Missing Icon= falls back to app_id lookup.
+        fs::write(
+            root.join("share/applications/broken.desktop"),
+            "[Desktop Entry]\nName=Broken\nStartupWMClass=mytool\nIcon=does-not-exist\n",
+        )
+        .unwrap();
+        let fallback = root.join("share/icons/hicolor/48x48/apps/mytool.png");
+        write_png(&fallback, 48, [9, 8, 7, 255]);
+        assert_eq!(resolve("mytool", &data, &icons), Some(fallback));
         let _ = fs::remove_dir_all(&root);
     }
 }
