@@ -1172,7 +1172,8 @@ fn draw_slider(canvas: &mut [u8], w: u32, h: u32, track: Rect, value: Option<u16
     }
     let thumb_x = (track.x as u32 + fill_w.saturating_sub(17))
         .clamp((track.x + 1) as u32, (track.x + track.w - 19) as u32);
-    raster::fill_rounded_rect(canvas, w, h, thumb_x, bar_y + 1, 18, 18, 9, 0x3300_0000);
+    let knob_ring = menu_chrome::blend(c.track, 0xff00_0000, 48);
+    raster::fill_rounded_rect(canvas, w, h, thumb_x, bar_y + 1, 18, 18, 9, knob_ring);
     raster::fill_rounded_rect(canvas, w, h, thumb_x + 1, bar_y + 2, 16, 16, 8, 0xffff_ffff);
 }
 

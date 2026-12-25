@@ -321,7 +321,8 @@ sleep 0.35
 click --right-click 190 150
 sleep 0.5
 if [ -n "$CAPTURE_DIR" ]; then capture "$CAPTURE_DIR/meridian-launchpad-menu.png"; fi
-run_wtype -k Down
+# Pointer right-click opens the menu with menu_fresh=true: first Down marks row 0 ("Open").
+run_wtype -k Down -k Down
 run_wtype -k Return
 on_desktop demo-app-27.desktop
 sleep 0.4

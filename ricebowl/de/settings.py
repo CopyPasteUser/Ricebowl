@@ -5893,9 +5893,14 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             def _draw_preview(widget, cr):
                 alloc = widget.get_allocation()
                 w, h = max(1, alloc.width), max(1, alloc.height)
+                m_dark = False
                 if getattr(self, "meridian", False):
-                    # Big Sur: light neutral well with soft rounded monitor tiles.
-                    cr.set_source_rgb(0.90, 0.91, 0.94)
+                    try:
+                        m_dark = meridian_appearance.prefers_dark(recipes.load("meridian"))
+                    except Exception:  # noqa: BLE001
+                        m_dark = False
+                    # Sonoma: neutral well matching active light/dark mode.
+                    cr.set_source_rgb(*((0.15, 0.16, 0.19) if m_dark else (0.90, 0.91, 0.94)))
                     cr.rectangle(0, 0, w, h)
                     cr.fill()
                 else:
@@ -5931,7 +5936,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                         cr.arc(rx + r, ry + rh - r, r, 1.5708, 3.1416)
                         cr.arc(rx + r, ry + r, r, 3.1416, 4.7124)
                         cr.close_path()
-                        cr.set_source_rgb(1.0, 1.0, 1.0)
+                        cr.set_source_rgb(*((0.22, 0.24, 0.29) if m_dark else (1.0, 1.0, 1.0)))
                         cr.fill_preserve()
                         cr.set_source_rgb(0.17, 0.43, 0.95)
                         cr.set_line_width(2.0)
@@ -5944,7 +5949,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                         cr.set_line_width(2.0)
                         cr.rectangle(rx + 1, ry + 1, rw - 2, rh - 2)
                         cr.stroke()
-                    cr.set_source_rgb(0.08, 0.14, 0.24)
+                    cr.set_source_rgb(*((0.92, 0.94, 0.97) if m_dark else (0.08, 0.14, 0.24)))
                     cr.select_font_face("Sans", 0, 1)
                     cr.set_font_size(11.0)
                     cr.move_to(rx + 6, ry + 16)

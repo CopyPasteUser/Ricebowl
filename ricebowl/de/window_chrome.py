@@ -715,6 +715,7 @@ MERIDIAN_LABWC_KEYBINDS: tuple[tuple[str, str, dict[str, str]], ...] = (
     ("W-w", "Close", {}),
     ("W-m", "Iconify", {}),
     ("W-Return", "ToggleMaximize", {}),
+    ("C-W-f", "ToggleFullscreen", {}),
     ("C-Left", "GoToDesktop", {"to": "left", "wrap": "no"}),
     ("C-Right", "GoToDesktop", {"to": "right", "wrap": "no"}),
     ("C-S-Left", "SendToDesktop", {"to": "left", "follow": "yes", "wrap": "no"}),

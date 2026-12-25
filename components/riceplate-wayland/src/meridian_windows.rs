@@ -285,8 +285,9 @@ pub fn paint_app_switcher(canvas: &mut [u8], state: &AppSwitcherState, style: &P
         let tx = state.tile_x(i);
         let ty = SWITCHER_PAD_TOP;
         if i == active_idx {
-            let sel_edge = if is_dark { 0x66ff_ffff } else { 0x4400_0000 };
-            let sel_fill = if is_dark { 0x38ff_ffff } else { 0x1e00_0000 };
+            let mix = if is_dark { 0xffff_ffff } else { 0xff00_0000 };
+            let sel_edge = menu_chrome::premultiply(menu_chrome::blend(surface, mix, 85), 0xf2);
+            let sel_fill = menu_chrome::premultiply(menu_chrome::blend(surface, mix, 36), 0xec);
             raster::fill_rounded_rect(
                 canvas,
                 w,
@@ -745,7 +746,15 @@ pub fn paint_mission_control_with_previews(
                 let tw = rice_text_width(&fitted, style) + 34;
                 let cap_y = cy + ch.saturating_sub(28);
                 raster::fill_rounded_rect(
-                    canvas, w, h, cx + 10, cap_y, tw.min(cw.saturating_sub(20)), 20, 7, 0xb818_1c24,
+                    canvas,
+                    w,
+                    h,
+                    cx + 10,
+                    cap_y,
+                    tw.min(cw.saturating_sub(20)),
+                    20,
+                    7,
+                    menu_chrome::premultiply(0xff18_1c24, 0xd4),
                 );
                 draw_app_icon_or_monogram(
                     canvas, w, h, cx + 14, cap_y + 2, 16, &card.app_id, &card.app_name, accent, style,

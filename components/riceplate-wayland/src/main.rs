@@ -29274,7 +29274,14 @@ impl LayerShellHandler for RicePlate {
             .as_ref()
             .is_some_and(|osd| osd.surface.wl_surface() == layer.wl_surface())
         {
-            if config.new_size != (osd::WIDTH, osd::HEIGHT) {
+            let expected = if self.recipe.has(Feature::Win10Taskbar) {
+                (win10_tray::WIN10_OSD_WIDTH, win10_tray::WIN10_OSD_HEIGHT)
+            } else if self.recipe.has(Feature::MeridianDock) {
+                (MERIDIAN_OSD_SIZE, MERIDIAN_OSD_SIZE)
+            } else {
+                (osd::WIDTH, osd::HEIGHT)
+            };
+            if config.new_size != expected {
                 eprintln!("RicePop: compositor proposed invalid OSD size");
                 self.osd_layer = None;
                 return;

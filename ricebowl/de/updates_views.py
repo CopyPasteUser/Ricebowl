@@ -1159,6 +1159,8 @@ def _render_meridian(win, rc_status: dict[str, Any]) -> None:
             win._text(item["display"] + ": " + _(item["reason"]), css="ricespice-note")
 
     updates_card = win._meridian_card("Available updates")
+    updates_card.set_no_show_all(True)
+    updates_card.hide()
     listing = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
     listing_scroll = _scrolled_list(Gtk, listing, min_height=0, max_height=215, css="meridian-update-scroll")
     updates_card.pack_start(listing_scroll, False, False, 0)
@@ -1192,11 +1194,13 @@ def _render_meridian(win, rc_status: dict[str, Any]) -> None:
             headline.set_text(_headline_for_state(st))
             checked_lbl.set_text(format_checked_time(ricecooker.load_state()["checked"]))
         if not updates_list:
+            updates_card.hide()
             none_lbl = Gtk.Label(xalign=0, label=_("Your software is up to date"))
             none_lbl.get_style_context().add_class("ricespice-note")
             listing.pack_start(none_lbl, False, False, 4)
             listing_scroll.set_min_content_height(32)
         else:
+            updates_card.show_all()
             listing_scroll.set_min_content_height(min(215, max(120, len(updates_list) * 34)))
             for u in updates_list[:100]:
                 row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)

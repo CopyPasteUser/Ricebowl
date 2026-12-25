@@ -1053,20 +1053,21 @@ pub fn paint_launchpad(
             let row = rel / cols;
             let cx = ox + col as u32 * cw;
             let cy = oy + row as u32 * ch;
-            let icon_size = 58_u32;
+            let icon_size = 54_u32;
             let ix = cx + cw.saturating_sub(icon_size) / 2;
-            let iy = cy + 6;
+            let iy = cy + 8;
             if slot == active_slot {
+                let halo = menu_chrome::premultiply(0xff3c_465a, 0xf2);
                 raster::fill_rounded_rect(
                     canvas,
                     w,
                     h,
-                    ix.saturating_sub(8),
-                    iy.saturating_sub(8),
-                    icon_size + 16,
-                    icon_size + 16,
-                    16,
-                    0x36ff_ffff,
+                    ix.saturating_sub(6),
+                    iy.saturating_sub(6),
+                    icon_size + 12,
+                    icon_size + 12,
+                    14,
+                    halo,
                 );
             }
             let app_id = app
@@ -1257,7 +1258,9 @@ fn draw_symbol_badge(
     bg: u32,
     style: &PanelStyle,
 ) {
-    raster::fill_rounded_rect(canvas, w, h, x, y, size, size, (size / 4).max(5), bg);
+    let inset = if size >= 40 { 2 } else { 0 };
+    let (bx, by, bs) = (x + inset, y + inset, size.saturating_sub(inset * 2));
+    raster::fill_rounded_rect(canvas, w, h, bx, by, bs, bs, (bs / 4).max(5), bg);
     if sym == "=" {
         let bw = (size / 2).max(8);
         let bx = x + (size - bw) / 2;
