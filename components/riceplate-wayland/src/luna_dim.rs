@@ -10,9 +10,9 @@
 
 use std::time::Duration;
 
-/// Smooth 60 Hz fade steps after the first paint (~320 ms total).
-pub const STEPS: u8 = 20;
-pub const STEP_DELAY: Duration = Duration::from_millis(16);
+/// Smooth ~50 Hz fade steps after the first paint (~240 ms total).
+pub const STEPS: u8 = 12;
+pub const STEP_DELAY: Duration = Duration::from_millis(20);
 /// Final opacity (0–255): darkens without hiding the desktop.
 pub const MAX_ALPHA: u8 = 0x78;
 /// Neutral grey before premultiplication. A flat scrim pulls every pixel

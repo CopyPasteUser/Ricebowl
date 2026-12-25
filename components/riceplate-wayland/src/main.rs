@@ -2545,6 +2545,20 @@ fn main() -> Result<(), Box<dyn Error>> {
             app.redraw_notif_drawer();
             app.redraw_app_switcher();
             app.redraw_meridian_dock_menu();
+            if app
+                .task_menu
+                .as_ref()
+                .is_some_and(|l| l.fade.active(Instant::now()))
+            {
+                app.redraw_task_menu();
+            }
+            if app
+                .luna_dialog
+                .as_ref()
+                .is_some_and(|l| l.fade.active(Instant::now()))
+            {
+                app.redraw_luna_dialog();
+            }
         }
         if !startup_trimmed && Instant::now() >= startup_trim_at {
             startup_trimmed = true;
@@ -2989,6 +3003,7 @@ struct LunaDialogLayer {
     pool: Option<SlotPool>,
     configured: bool,
     state: luna_dialog::State,
+    fade: anim::Tween,
 }
 
 /// P2-3: the grey scrim under the Turn Off / Log Off dialog (`luna_dim`).
@@ -3292,6 +3307,7 @@ struct TaskMenuLayer {
     selected: usize,
     hovered: Option<usize>,
     pressed: Option<usize>,
+    fade: anim::Tween,
 }
 
 struct MeridianDockMenuLayer {
@@ -6842,6 +6858,11 @@ impl RicePlate {
             rows,
             hovered: None,
             pressed: None,
+            fade: anim::Tween::new(
+                Instant::now(),
+                Duration::from_millis(130),
+                self.recipe.look.reduce_motion,
+            ),
         });
     }
 
@@ -7106,6 +7127,7 @@ impl RicePlate {
         raster::with_paint_scale(plan.scale120, || {
             paint_task_menu(canvas, &self.recipe, rows, selected, hovered)
         });
+        anim::scale_alpha(canvas, menu.fade.fade(Instant::now()));
         let surface = menu.surface.wl_surface();
         self.surface_scales.apply(surface, (w, h), plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
@@ -10229,6 +10251,11 @@ impl RicePlate {
                 .as_ref()
                 .is_some_and(|l| l.fade.active(now))
             || self.dock_menu.as_ref().is_some_and(|l| l.fade.active(now))
+            || self.task_menu.as_ref().is_some_and(|l| l.fade.active(now))
+            || self
+                .luna_dialog
+                .as_ref()
+                .is_some_and(|l| l.fade.active(now))
     }
 
     fn close_launchpad(&mut self) {
@@ -12416,6 +12443,11 @@ impl RicePlate {
             pool: None,
             configured: false,
             state,
+            fade: anim::Tween::new(
+                Instant::now(),
+                Duration::from_millis(130),
+                self.recipe.look.reduce_motion,
+            ),
         });
         self.power_generation = self.power_generation.wrapping_add(1);
         if std::env::var_os("RICEBOWL_DE_TRACE_MENU").is_some() {
@@ -12769,6 +12801,7 @@ impl RicePlate {
         raster::with_paint_scale(plan.scale120, || {
             paint_luna_dialog(canvas, &self.recipe, &dialog.state)
         });
+        anim::scale_alpha(canvas, dialog.fade.fade(Instant::now()));
         let surface = dialog.surface.wl_surface();
         let logical = dialog.size;
         self.surface_scales.apply(surface, logical, plan);

@@ -447,8 +447,8 @@ def render(scene: Scene, *, name: str, avatar, logical: tuple[int, int], factor:
         label = _fit(name, name_font, limit)
         put(text_x, ring_y - px(logical[1] * 0.012), label, name_font, colors["text"], "ls")
         put(text_x, ring_y + px(logical[1] * 0.026), heading, state_font, colors["muted"], "ls")
-        put(text_x, ring_y + px(logical[1] * 0.062), _fit(prompt, plain_font, limit),
-            plain_font, colors["text"], "ls")
+        put(text_x, ring_y + px(logical[1] * 0.062), _fit(prompt, hint_font, limit),
+            hint_font, colors["text"], "ls")
         divider_x = round(width * layout["divider_x"])
         fade = Image.linear_gradient("L").resize((1, bottom - top - edge * 4)).point(
             lambda value: 255 - abs(value - 128) * 2)
