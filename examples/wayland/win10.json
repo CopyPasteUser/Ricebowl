@@ -213,25 +213,25 @@
         "label": "Recycle Bin",
         "action": "trash",
         "x": 24,
-        "y": 88
+        "y": 72
       },
       {
         "label": "This PC",
         "action": "computer",
         "x": 24,
-        "y": 192
+        "y": 176
       },
       {
         "label": "Network",
         "action": "network",
         "x": 24,
-        "y": 296
+        "y": 280
       },
       {
         "label": "Documents",
         "action": "documents",
         "x": 24,
-        "y": 400
+        "y": 384
       }
     ]
   },
@@ -254,6 +254,10 @@
         {
           "type": "widget",
           "id": "launcher"
+        },
+        {
+          "type": "widget",
+          "id": "tasks"
         }
       ],
       "center": [],

@@ -79,6 +79,49 @@ pub(crate) fn rice_text_height(style: &PanelStyle) -> u32 {
     }
 }
 
+/// Measure `text` at an explicit logical pixel size (vector font when present).
+pub(crate) fn rice_text_width_sized(text: &str, px: f32, style: &PanelStyle) -> u32 {
+    if let Some(font) = style.native_art.as_ref().and_then(|art| art.font.as_ref()) {
+        return font.measure_sized(px, text);
+    }
+    let zoom = (px / 8.0).round().max(1.0) as u32;
+    text_pixel_width(text, zoom)
+}
+
+/// Paint `text` crisply at an explicit logical pixel size (falls back to zoomed
+/// bitmap text only when no vector font is loaded).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn draw_rice_text_sized(
+    canvas: &mut [u8],
+    width: u32,
+    height: u32,
+    x: u32,
+    y: u32,
+    px: f32,
+    text: &str,
+    color: u32,
+    style: &PanelStyle,
+) {
+    if let Some(font) = style.native_art.as_ref().and_then(|art| art.font.as_ref()) {
+        font.draw_sized(canvas, width, height, x, y, px, text, color);
+        return;
+    }
+    let zoom = (px / 8.0).round().max(1.0) as u32;
+    crate::raster::with_paint_zoom(zoom, || {
+        draw_bitmap_text(
+            canvas,
+            width / zoom,
+            height / zoom,
+            x / zoom,
+            y / zoom,
+            text,
+            color,
+            1,
+            style.font_bold,
+        );
+    });
+}
+
 /// Constrain labels to their actual task/menu hit rectangles, preserving
 /// extended grapheme clusters (UAX #29) rather than only UTF-8 scalar values.
 /// This prevents dangling accents, half of a regional flag or a partial ZWJ

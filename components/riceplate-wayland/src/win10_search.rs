@@ -328,6 +328,21 @@ pub fn paint(
         raster::fill_rect(canvas, w, h, r.x, r.y, r.w, r.h, color);
     };
     let whole = Rect { x: 0, y: 0, w, h };
+    let border = if prefs.dark_mode {
+        0xff3a_3a3a
+    } else {
+        0xffc8_c8c8
+    };
+    let elevated = if prefs.dark_mode {
+        0xff2a_2a2a
+    } else {
+        0xffff_ffff
+    };
+    let hover_bg = if prefs.dark_mode {
+        0xff35_3535
+    } else {
+        0xffe4_e4e4
+    };
     fill(canvas, whole, colors.body);
     if !home {
         let details = Rect {
@@ -335,8 +350,11 @@ pub fn paint(
             w: w - LIST,
             ..whole
         };
-        fill(canvas, details, colors.rail);
+        fill(canvas, details, elevated);
     }
+    raster::fill_rect(canvas, w, h, 0, 0, w, 1, border);
+    raster::fill_rect(canvas, w, h, 0, 0, 1, h, border);
+    raster::fill_rect(canvas, w, h, w.saturating_sub(1), 0, 1, h, border);
     for (slot, rect) in layout(state, h) {
         match slot {
             Slot::Heading(title) => {
@@ -350,7 +368,7 @@ pub fn paint(
                     fill(
                         canvas,
                         rect,
-                        if chosen { colors.hover } else { colors.rail },
+                        if chosen { hover_bg } else { elevated },
                     );
                     let icon = (rect.x + (rect.w - 40) / 2, rect.y + 14, 40);
                     paint_result_icon(canvas, size, icon, item, accent);
@@ -361,10 +379,10 @@ pub fn paint(
                     continue;
                 }
                 if chosen {
-                    fill(canvas, rect, colors.hover);
+                    fill(canvas, rect, hover_bg);
                     fill(canvas, Rect { w: 3, ..rect }, accent);
                 } else if state.hovered == Some(index) {
-                    fill(canvas, rect, colors.rail);
+                    fill(canvas, rect, elevated);
                 }
                 let best = rect.h == BEST;
                 let edge = if best { 40 } else { 24 };

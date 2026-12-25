@@ -758,8 +758,8 @@ fn paint_power(card: &mut Card) {
                 let at = (36.0, card.y(26) as f32);
                 let battery = win10_tray::battery(at.0, at.1, &status).scaled(1.8, at);
                 card.pen.glyph_in(&battery, level_ink);
-                let y = card.y(12);
-                card.pen.big_text(2, 64, y, percent, level_ink);
+                let y = card.y(10);
+                card.pen.sized_text(26.0, 64, y, percent, level_ink);
             }
             43
         }

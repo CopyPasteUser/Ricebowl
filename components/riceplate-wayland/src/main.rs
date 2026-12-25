@@ -1439,9 +1439,20 @@ fn main() -> Result<(), Box<dyn Error>> {
                 Some("ricepop-audio-osd"),
                 None,
             );
-            surface.set_anchor(Anchor::TOP | Anchor::RIGHT);
-            surface.set_size(osd::WIDTH, osd::HEIGHT);
-            surface.set_margin(osd_top_margin(&recipe), MAX_WIDTH as i32, 0, 0);
+            let (ow, oh) = if recipe.has(Feature::Win10Taskbar) {
+                (win10_tray::WIN10_OSD_WIDTH, win10_tray::WIN10_OSD_HEIGHT)
+            } else {
+                (osd::WIDTH, osd::HEIGHT)
+            };
+            if recipe.has(Feature::Win10Taskbar) {
+                surface.set_anchor(Anchor::TOP | Anchor::LEFT);
+                surface.set_size(ow, oh);
+                surface.set_margin(48, 0, 0, -(MAX_WIDTH as i32));
+            } else {
+                surface.set_anchor(Anchor::TOP | Anchor::RIGHT);
+                surface.set_size(ow, oh);
+                surface.set_margin(osd_top_margin(&recipe), MAX_WIDTH as i32, 0, 0);
+            }
             surface.set_exclusive_zone(-1);
             surface.set_keyboard_interactivity(KeyboardInteractivity::None);
             let empty_input = Region::new(&compositor)?;
@@ -2777,6 +2788,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             if app.calendar_state.visible {
                 app.redraw_calendar(&qh);
             }
+        } else if app.calendar_state.visible && app.recipe.has(Feature::Win10Taskbar) {
+            app.redraw_calendar(&qh);
         }
     }
     app.save_icon_positions();
@@ -9885,7 +9898,12 @@ impl RicePlate {
             let edge = self.recipe.height as i32;
             let top = self.recipe.top;
             surface.set_anchor(if top { Anchor::TOP } else { Anchor::BOTTOM } | Anchor::LEFT);
-            surface.set_margin(if top { edge } else { 0 }, 0, if top { 0 } else { edge }, 0);
+            surface.set_margin(
+                if top { edge } else { 0 },
+                0,
+                if top { 0 } else { edge },
+                win10_taskbar::START_WIDTH as i32,
+            );
             surface.set_size(win10_search::WIDTH, height);
             // A click beside takes the keyboard, which closes the flyout.
             surface.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
@@ -11230,7 +11248,7 @@ impl RicePlate {
                 status: &self.system_status,
                 notifications: &drawer.state.card_state,
                 dnd_busy: drawer.state.dnd_busy,
-                dark_mode: true,
+                dark_mode: win10_taskbar::Win10Prefs::load_default().dark_mode,
             };
             let quick = drawer.state.quick.as_ref();
             quick.is_some_and(|quick| quick.state(tile, &sources).1)
@@ -12784,7 +12802,14 @@ impl RicePlate {
             }
         };
         if let Some(band) = band {
-            paint_rubber_band_scaled(pixels, logical, plan.scale120, &band);
+            if self.recipe.has(Feature::Win10Taskbar) {
+                let accent = win10_taskbar::Win10Prefs::load_default().accent_argb();
+                raster::with_paint_scale(plan.scale120, || {
+                    paint_rubber_band_accent(pixels, logical.0, logical.1, &band, accent);
+                });
+            } else {
+                paint_rubber_band_scaled(pixels, logical, plan.scale120, &band);
+            }
         } else {
             pixels.fill(0);
         }
@@ -18578,7 +18603,7 @@ impl RicePlate {
         };
         raster::with_paint_scale(plan.scale120, || {
             if self.recipe.has(Feature::Win10Taskbar) {
-                let clock = Local::now().format("%H:%M").to_string();
+                let clock = Local::now().format("%H:%M:%S").to_string();
                 win10_tray::paint_calendar(canvas, &self.recipe, &self.calendar_state, &clock);
             } else if self.recipe.has(Feature::PhantomTopbar) {
                 phantom_chrome::paint_calendar(canvas, &self.recipe, &self.calendar_state);
@@ -18607,8 +18632,13 @@ impl RicePlate {
         if !layer.configured {
             return;
         }
+        let (ow, oh) = if self.recipe.has(Feature::Win10Taskbar) {
+            (win10_tray::WIN10_OSD_WIDTH, win10_tray::WIN10_OSD_HEIGHT)
+        } else {
+            (osd::WIDTH, osd::HEIGHT)
+        };
         if layer.pool.is_none() {
-            let bytes = (osd::WIDTH * osd::HEIGHT * 4 * 2) as usize;
+            let bytes = (ow * oh * 4 * 2) as usize;
             match SlotPool::new(bytes, &self.shm) {
                 Ok(pool) => layer.pool = Some(pool),
                 Err(error) => {
@@ -18622,7 +18652,7 @@ impl RicePlate {
         };
         let plan = self
             .surface_scales
-            .prepare(layer.surface.wl_surface(), (osd::WIDTH, osd::HEIGHT));
+            .prepare(layer.surface.wl_surface(), (ow, oh));
         let (buffer, canvas) = match pool.create_buffer(
             plan.buffer.0 as i32,
             plan.buffer.1 as i32,
@@ -18636,12 +18666,16 @@ impl RicePlate {
             }
         };
         raster::with_paint_scale(plan.scale120, || paint_osd(canvas, &self.recipe, notice));
-        layer
-            .surface
-            .set_margin(osd_top_margin(&self.recipe), 16, 0, 0);
+        if self.recipe.has(Feature::Win10Taskbar) {
+            layer.surface.set_margin(48, 0, 0, 48);
+        } else {
+            layer
+                .surface
+                .set_margin(osd_top_margin(&self.recipe), 16, 0, 0);
+        }
         let surface = layer.surface.wl_surface();
         self.surface_scales
-            .apply(surface, (osd::WIDTH, osd::HEIGHT), plan);
+            .apply(surface, (ow, oh), plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if let Err(error) = buffer.attach_to(surface) {
             eprintln!("RicePop: OSD attach failed: {error}");
@@ -18654,9 +18688,13 @@ impl RicePlate {
     fn hide_osd(&mut self) {
         if let Some(layer) = self.osd_layer.as_mut() {
             layer.pool = None;
-            layer
-                .surface
-                .set_margin(osd_top_margin(&self.recipe), MAX_WIDTH as i32, 0, 0);
+            if self.recipe.has(Feature::Win10Taskbar) {
+                layer.surface.set_margin(48, 0, 0, -(MAX_WIDTH as i32));
+            } else {
+                layer
+                    .surface
+                    .set_margin(osd_top_margin(&self.recipe), MAX_WIDTH as i32, 0, 0);
+            }
             layer.surface.commit();
         }
     }
@@ -22594,9 +22632,13 @@ fn paint_panel_pointer(
         };
         fill_rect(canvas, width, height, 0, 0, width, height, bg_bar);
         fill_rect(canvas, width, height, 0, 0, width, 1, border_bar);
-        if width > 6 && height > 12 {
-            let strip = height - 12;
-            fill_rect(canvas, width, height, width - 6, 6, 1, strip, 0xff77_7777);
+        if width > 6 && height > 2 {
+            let divider = if wprefs.dark_mode {
+                0xff4a_4a4a
+            } else {
+                0xffc0_c0c0
+            };
+            fill_rect(canvas, width, height, width - 6, 1, 1, height - 1, divider);
         }
     } else {
         panel_chrome::background(canvas, width, height, style, &layout);
@@ -22698,11 +22740,31 @@ fn paint_panel_pointer(
                 if style.has(Feature::PhantomTopbar) && style.top {
                     // Rendered once at full topbar HUD width by `phantom_chrome::paint_topbar_hud`.
                 } else if style.has(Feature::Win10Taskbar) {
-                    let ink = if visual.button(Hit::Launcher) != Default::default() {
-                        win10_taskbar::Win10Prefs::load_default().accent_argb()
+                    let wprefs = win10_taskbar::Win10Prefs::load_default();
+                    let btn = visual.button(Hit::Launcher);
+                    let ink = if btn != Default::default() {
+                        wprefs.accent_argb()
                     } else {
                         panel_ink
                     };
+                    if btn != Default::default() {
+                        let bg = match (wprefs.dark_mode, btn) {
+                            (true, panel_chrome::ButtonVisual::Pressed) => 0xff32_3232,
+                            (true, _) => 0xff24_2424,
+                            (false, panel_chrome::ButtonVisual::Pressed) => 0xffd0_d0d0,
+                            (false, _) => 0xffe2_e2e2,
+                        };
+                        fill_rect(
+                            canvas,
+                            width,
+                            height,
+                            placed.x,
+                            1,
+                            placed.width,
+                            height.saturating_sub(1),
+                            bg,
+                        );
+                    }
                     let middle = placed.x + placed.width / 2;
                     win10_taskbar::paint_start(canvas, (width, height), middle, ink);
                 } else if luna_start {
@@ -23072,15 +23134,23 @@ fn paint_panel_pointer(
                     let task_visual = visual.button(Hit::Task(view.start + index));
                     if style.has(Feature::Win10Taskbar) {
                         let wprefs = win10_taskbar::Win10Prefs::load_default();
+                        let hovered = task_visual != panel_chrome::ButtonVisual::Normal;
+                        let pressed = task_visual == panel_chrome::ButtonVisual::Pressed;
                         let bg: u32 = if group.active {
                             if wprefs.dark_mode {
-                                0xff2d_2d2d
+                                if pressed { 0xff3c_3c3c } else if hovered { 0xff35_3535 } else { 0xff2d_2d2d }
+                            } else if pressed {
+                                0xffc8_c8c8
+                            } else if hovered {
+                                0xffd0_d0d0
                             } else {
                                 0xffd8_d8d8
                             }
-                        } else if task_visual != panel_chrome::ButtonVisual::Normal {
+                        } else if hovered {
                             if wprefs.dark_mode {
-                                0xff24_2424
+                                if pressed { 0xff2e_2e2e } else { 0xff24_2424 }
+                            } else if pressed {
+                                0xffd4_d4d4
                             } else {
                                 0xffe2_e2e2
                             }
@@ -23091,21 +23161,27 @@ fn paint_panel_pointer(
                         };
                         let face = height.saturating_sub(1);
                         fill_rect(canvas, width, height, x, 1, cell_width, face, bg);
-                        let bar_start = if group.active {
-                            x
+                        // Multi-window stacked right edge like Windows 10.
+                        if group.members.len() > 1 && cell_width > 12 {
+                            let sep = if wprefs.dark_mode { 0xff10_1010 } else { 0xffd0_d0d0 };
+                            let edge = if wprefs.dark_mode { 0xff3a_3a3a } else { 0xffc0_c0c0 };
+                            fill_rect(canvas, width, height, x + cell_width - 4, 1, 1, face, sep);
+                            fill_rect(canvas, width, height, x + cell_width - 3, 1, 3, face, edge);
+                        }
+                        let inset = if group.active {
+                            0
+                        } else if hovered {
+                            2.min(cell_width / 4)
                         } else {
-                            x + 8.min(cell_width / 4)
+                            6.min(cell_width / 4)
                         };
-                        let bar_end = if group.active {
-                            x + cell_width
-                        } else {
-                            (x + cell_width).saturating_sub(8.min(cell_width / 4))
-                        };
+                        let bar_start = x + inset;
+                        let bar_end = (x + cell_width).saturating_sub(inset);
                         // Pins without a window have no "open" bar.
                         if !group.members.is_empty() {
-                            let (top, length) = (height.saturating_sub(3), bar_end - bar_start);
+                            let (top, length) = (height.saturating_sub(2), bar_end - bar_start);
                             let accent = wprefs.accent_argb();
-                            fill_rect(canvas, width, height, bar_start, top, length, 3, accent);
+                            fill_rect(canvas, width, height, bar_start, top, length, 2, accent);
                         }
                         const ICON: u32 = win10_taskbar::APP_ICON;
                         let icon_x = if wprefs.taskbar_labels {
@@ -23206,6 +23282,26 @@ fn paint_panel_pointer(
             }
             Widget::Clock => {
                 if style.has(Feature::Win10Taskbar) {
+                    let wprefs = win10_taskbar::Win10Prefs::load_default();
+                    let btn = visual.button(Hit::Clock);
+                    if btn != panel_chrome::ButtonVisual::Normal {
+                        let bg = match (wprefs.dark_mode, btn) {
+                            (true, panel_chrome::ButtonVisual::Pressed) => 0xff32_3232,
+                            (true, _) => 0xff24_2424,
+                            (false, panel_chrome::ButtonVisual::Pressed) => 0xffd0_d0d0,
+                            (false, _) => 0xffe2_e2e2,
+                        };
+                        fill_rect(
+                            canvas,
+                            width,
+                            height,
+                            placed.x,
+                            1,
+                            placed.width,
+                            height.saturating_sub(1),
+                            bg,
+                        );
+                    }
                     let time_w = rice_text_width(clock, style);
                     let time_x = placed.x + placed.width.saturating_sub(time_w) / 2;
                     draw_rice_text(canvas, width, height, time_x, 6, clock, panel_ink, style);
@@ -23442,7 +23538,20 @@ fn paint_panel_pointer(
                 }
                 let overflow = tray_state.overflow_count();
                 if overflow > 0 {
-                    if style.has(Feature::TrayStatusCards) || style.has(Feature::Win10Taskbar) {
+                    if style.has(Feature::Win10Taskbar) {
+                        let wprefs = win10_taskbar::Win10Prefs::load_default();
+                        let chev_slot = tray_state.visible_count();
+                        let btn = visual.button(Hit::Tray(chev_slot));
+                        win10_tray::paint_overflow_chevron(
+                            canvas,
+                            (width, height),
+                            placed.x + tray::WIDTH - 28,
+                            28,
+                            wprefs.dark_mode,
+                            btn != panel_chrome::ButtonVisual::Normal,
+                            btn == panel_chrome::ButtonVisual::Pressed,
+                        );
+                    } else if style.has(Feature::TrayStatusCards) {
                         panel_chrome::tray_overflow_chevron(
                             canvas,
                             width,
@@ -23657,9 +23766,65 @@ fn paint_osd_meridian(canvas: &mut [u8], style: &PanelStyle, notice: &osd::Notic
     }
 }
 
+fn paint_osd_win10(canvas: &mut [u8], style: &PanelStyle, notice: &osd::Notice) {
+    let (w, h) = (win10_tray::WIN10_OSD_WIDTH, win10_tray::WIN10_OSD_HEIGHT);
+    let wprefs = win10_taskbar::Win10Prefs::load_default();
+    let (bg, border, ink, track) = if wprefs.dark_mode {
+        (0xff1f_1f1f, 0xff3a_3a3a, 0xffff_ffff, 0xff52_5252)
+    } else {
+        (0xfff2_f2f2, 0xffc8_c8c8, 0xff11_1111, 0xffb8_b8b8)
+    };
+    let accent = if notice.alert {
+        OSD_ALERT_ACCENT
+    } else {
+        wprefs.accent_argb()
+    };
+    fill_rect(canvas, w, h, 0, 0, w, h, border);
+    fill_rect(canvas, w, h, 1, 1, w - 2, h - 2, bg);
+    // Top glyph (speaker / muted / brightness sun).
+    let cx = w as f32 / 2.0;
+    let cy = 22.0_f32;
+    let lower = notice.title.to_ascii_lowercase();
+    let is_bright = lower.contains("bright") || lower.contains("hellig") || lower.contains("luminoz");
+    let layers = if is_bright {
+        meridian_glyphs::Layers {
+            ink: meridian_glyphs::sun_shapes(cx, cy),
+            dim: Vec::new(),
+        }
+    } else {
+        let level = notice.fill.unwrap_or(0);
+        let muted = notice.fill == Some(0) || lower.contains("mute") || lower.contains("stumm");
+        meridian_glyphs::audio_layers(cx, cy, level, muted, true)
+    };
+    meridian_glyphs::paint(canvas, w, h, &layers.dim, ink, 0.35);
+    meridian_glyphs::paint(canvas, w, h, &layers.ink, ink, 1.0);
+    // Vertical bottom-up bar + crisp numeric readout.
+    if let Some(percent) = notice.fill {
+        let (bar_x, bar_y, bar_w, bar_h) = ((w - 4) / 2, 42u32, 4u32, 78u32);
+        fill_rect(canvas, w, h, bar_x, bar_y, bar_w, bar_h, track);
+        let filled = bar_h * u32::from(percent.min(100)) / 100;
+        if filled > 0 {
+            fill_rect(canvas, w, h, bar_x, bar_y + (bar_h - filled), bar_w, filled, accent);
+        }
+        let num = percent.min(100).to_string();
+        let tw = text_render::rice_text_width_sized(&num, 15.0, style);
+        let tx = w.saturating_sub(tw) / 2;
+        text_render::draw_rice_text_sized(canvas, w, h, tx, 128, 15.0, &num, ink, style);
+    } else {
+        let short = fit_rice_text(&notice.value, w.saturating_sub(12), style);
+        let tw = rice_text_width(&short, style);
+        let tx = w.saturating_sub(tw) / 2;
+        draw_rice_text(canvas, w, h, tx, 84, &short, ink, style);
+    }
+}
+
 fn paint_osd(canvas: &mut [u8], style: &PanelStyle, notice: &osd::Notice) {
     let width = osd::WIDTH;
     let height = osd::HEIGHT;
+    if style.has(Feature::Win10Taskbar) {
+        paint_osd_win10(canvas, style, notice);
+        return;
+    }
     // Luna status notices (no level bar) are balloons. The volume and
     // brightness bar notices keep their stripe + bar layout, which the SG3
     // RicePop driver reads back pixel for pixel.
@@ -26869,6 +27034,35 @@ fn paint_keyboard_focus_marker(canvas: &mut [u8], scale120: u32) {
     raster::with_paint_scale(scale120, || {
         fill_rect(canvas, FOCUS_MARKER, FOCUS_MARKER, 1, 1, 6, 6, 0xfff7_de73);
     });
+}
+
+/// Translucent selection rectangle using the active Cobalt accent (premultiplied ARGB).
+fn paint_rubber_band_accent(
+    canvas: &mut [u8],
+    width: u32,
+    height: u32,
+    band: &desktop_pointer::Rect,
+    accent: u32,
+) {
+    canvas.fill(0);
+    let x = band.x.max(0.0) as u32;
+    let y = band.y.max(0.0) as u32;
+    let w = band.w as u32;
+    let h = band.h as u32;
+    if w == 0 || h == 0 {
+        return;
+    }
+    let alpha = 0x48_u32;
+    let r = (((accent >> 16) & 0xff) * alpha) / 255;
+    let g = (((accent >> 8) & 0xff) * alpha) / 255;
+    let b = ((accent & 0xff) * alpha) / 255;
+    let fill = (alpha << 24) | (r << 16) | (g << 8) | b;
+    let edge = 0xff00_0000 | (accent & 0x00ff_ffff);
+    fill_rect(canvas, width, height, x, y, w, h, fill);
+    fill_rect(canvas, width, height, x, y, w, 1, edge);
+    fill_rect(canvas, width, height, x, y + h.saturating_sub(1), w, 1, edge);
+    fill_rect(canvas, width, height, x, y, 1, h, edge);
+    fill_rect(canvas, width, height, x + w.saturating_sub(1), y, 1, h, edge);
 }
 
 /// Translucent XP selection rectangle (premultiplied ARGB).
@@ -36071,10 +36265,11 @@ mod tests {
                 .all(|pixel| pixel == 0xff10_1010_u32.to_le_bytes()));
             assert_ne!(normal, hover, "hover feedback, wide={wide}");
             // Only the running application has the accent bar at the bottom.
+            let expected_accent = win10_taskbar::Win10Prefs::load_default().accent_argb();
             let bar = |cell: u32| {
                 let x = tasks.x + cell * win10_taskbar::TASK_ICON_WIDTH + 24;
                 let at = (((height - 1) * width + x) * 4) as usize;
-                normal[at..at + 4] == 0xff00_78d7_u32.to_le_bytes()
+                normal[at..at + 4] == expected_accent.to_le_bytes()
             };
             assert_eq!((bar(0), bar(1)), (false, true));
             // Hover only touches the search control itself.

@@ -475,6 +475,11 @@ toolbar .toolbarbutton-1:hover:not([disabled]) > .toolbarbutton-badge-stack {
   color: #ffffff !important;
 }
 
+.titlebar-close:active {
+  background-color: #c50f1f !important;
+  color: #ffffff !important;
+}
+
 menupopup,
 panelview,
 #appMenu-popup panelmultiview {
@@ -487,8 +492,8 @@ panelview,
 
 menu[_moz-menuactive="true"],
 menuitem[_moz-menuactive="true"] {
-  background-color: var(--rb-accent) !important;
-  color: var(--rb-accent-text) !important;
+  background-color: var(--rb-win-hover) !important;
+  color: var(--rb-text) !important;
   border-radius: 0px !important;
 }
 

@@ -76,6 +76,14 @@ def render(recipe: PanelRecipe, env: Mapping[str, str] | None = None) -> bytes:
     if len(name) > 64 or any(ord(char) < 32 for char in name):
         raise ValueError("RicePlate recipe name cannot fit in Taskotto's 64-char field")
     background, foreground, active = recipe.colors
+    if base == "win10":
+        try:
+            from . import ten_settings
+            saved = str(ten_settings.load_win10_prefs().get("accent", "")).strip()
+            if len(saved) == 7 and saved.startswith("#"):
+                active = saved
+        except Exception:  # noqa: BLE001 - fall back to recipe accent
+            pass
     lines = [
         f"format_version = {FORMAT_VERSION}",
         f"name = {json.dumps(name, ensure_ascii=True)}",

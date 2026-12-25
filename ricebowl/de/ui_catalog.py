@@ -523,6 +523,14 @@ GERMAN: dict[str, str] = {
         "Fenster oben andocken",
     "Snap the window down":
         "Fenster unten andocken",
+    "Maximize window":
+        "Fenster maximieren",
+    "Restore window":
+        "Fenster wiederherstellen",
+    "Previous virtual desktop":
+        "Vorheriger virtueller Desktop",
+    "Next virtual desktop":
+        "Nächster virtueller Desktop",
     "Take a screenshot":
         "Screenshot aufnehmen",
     "Open the emoji picker":

@@ -208,7 +208,7 @@ class Win10SettingsView:
             self._state(f"Could not save the setting: {exc}")
             return False
         self._state("")
-        if {"dark_mode", "accent"} & set(patch):
+        if {"dark_mode", "accent", "titlebar_accent"} & set(patch):
             ten_appearance.refresh(prefs, os.environ)
         self._reload_win10_css()
         return True
@@ -220,12 +220,24 @@ class Win10SettingsView:
             provider.load_from_data(CSS + b"\n" + ten_settings.win10_css().encode("utf-8"))
 
     def _win10_toggle(self, card: Any, key: str, label: str, subtitle: str | None = None) -> None:
-        switch = self.Gtk.Switch()
-        switch.set_active(bool(ten_settings.load_win10_prefs()[key]))
+        Gtk = self.Gtk
+        active = bool(ten_settings.load_win10_prefs()[key])
+        holder = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        switch = Gtk.Switch()
+        switch.set_active(active)
         switch.get_accessible().set_name(_(label))
-        switch.connect("notify::active",
-                       lambda widget, _p: self._win10_save({key: bool(widget.get_active())}))
-        self._meridian_row(card, label, switch, subtitle=subtitle)
+        state_lbl = Gtk.Label(label=_("On" if active else "Off"))
+        state_lbl.get_style_context().add_class("meridian-row-value")
+
+        def on_toggle(widget, _p):
+            now = bool(widget.get_active())
+            state_lbl.set_text(_("On" if now else "Off"))
+            self._win10_save({key: now})
+
+        switch.connect("notify::active", on_toggle)
+        holder.pack_start(switch, False, False, 0)
+        holder.pack_start(state_lbl, False, False, 0)
+        self._meridian_row(card, label, holder, subtitle=subtitle)
 
     def _win10_background(self) -> None:
         self._meridian_wallpaper_grid()
@@ -335,3 +347,5 @@ class Win10SettingsView:
         self._text("These shortcuts belong to the rice and cannot be changed here.",
                    css="ricespice-note")
         self._custom_shortcuts(self._meridian_card("Custom Shortcuts"), "win10")
+        if hasattr(self, "_meridian_clipboard_history"):
+            self._meridian_clipboard_history()

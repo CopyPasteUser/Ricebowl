@@ -23,8 +23,49 @@ use chrono::{Datelike, NaiveDate};
 /// Action Center button; its last 6 px belong to the Show desktop strip.
 pub const ACTION_CENTER_WIDTH: u32 = 46;
 
+/// Windows 10 vertical top-left volume/brightness OSD dimensions.
+pub const WIN10_OSD_WIDTH: u32 = 64;
+pub const WIN10_OSD_HEIGHT: u32 = 156;
+
 /// Opacity of the unlit part of a glyph.
 const DIM: f32 = 0.35;
+
+/// Flat monochrome upward chevron (`^`) for the Windows 10 tray overflow button.
+pub fn paint_overflow_chevron(
+    canvas: &mut [u8],
+    (width, height): (u32, u32),
+    x: u32,
+    slot: u32,
+    dark: bool,
+    hovered: bool,
+    pressed: bool,
+) {
+    let (ink, hover_bg, press_bg) = if dark {
+        (0xffff_ffff, 0xff24_2424, 0xff32_3232)
+    } else {
+        (0xff11_1111, 0xffe2_e2e2, 0xffd0_d0d0)
+    };
+    if pressed {
+        raster::fill_rect(canvas, width, height, x, 1, slot, height.saturating_sub(1), press_bg);
+    } else if hovered {
+        raster::fill_rect(canvas, width, height, x, 1, slot, height.saturating_sub(1), hover_bg);
+    }
+    let cx = x as f32 + slot as f32 / 2.0;
+    let cy = height as f32 / 2.0;
+    let chevron = [
+        Shape::Seg {
+            a: (cx - 4.5, cy + 2.0),
+            b: (cx, cy - 2.5),
+            w: 1.4,
+        },
+        Shape::Seg {
+            a: (cx, cy - 2.5),
+            b: (cx + 4.5, cy + 2.0),
+            w: 1.4,
+        },
+    ];
+    glyphs::paint(canvas, width, height, &chevron, ink, 1.0);
+}
 
 /// Put the Action Center button at the very end of the taskbar; idempotent.
 pub fn insert_action_center(recipe: &mut PanelStyle) {
@@ -359,16 +400,15 @@ pub fn paint_calendar(canvas: &mut [u8], style: &PanelStyle, state: &CalendarSta
     raster::fill_rect(canvas, w, h, 0, 0, w, h, colors.border);
     raster::fill_rect(canvas, w, h, 1, 1, w - 2, h - 2, colors.surface);
 
-    // Three times the interface size: the clock heads the flyout.
-    raster::with_paint_zoom(3, || {
-        draw_rice_text(canvas, w / 3, h / 3, 5, 1, clock, colors.ink, style);
-    });
+    // Crisp vector clock at the top of the Windows 10 calendar flyout.
+    crate::text_render::draw_rice_text_sized(canvas, w, h, 16, 10, 34.0, clock, colors.ink, style);
     let today: NaiveDate = state.today;
+    raster::fill_rect(canvas, w, h, 1, 66, w - 2, 1, colors.divider);
     let mut text = |x: u32, y: u32, text: &str, color: u32| {
         draw_rice_text(canvas, w, h, x, y, text, color, style);
     };
-    text(16, 46, &language.long_date(today), colors.accent_text);
-    text(16, 69, &language.month_year(state.month, false), colors.ink);
+    text(16, 48, &language.long_date(today), colors.accent_text);
+    text(16, 72, &language.month_year(state.month, false), colors.ink);
     for (column, head) in language.weekday_heads().iter().enumerate() {
         let x = calendar::GRID_X + column as u32 * calendar::CELL_WIDTH;
         let indent = calendar::CELL_WIDTH.saturating_sub(rice_text_width(head, style)) / 2;

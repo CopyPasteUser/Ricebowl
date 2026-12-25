@@ -53,9 +53,9 @@ _PHANTOM = ("0A0A0C", "D90416", "39D353", "E5A93C", "4A9EFF", "FF3B5C", "5AD2E6"
 WINDOW_CELLS = (82, 26)
 
 SKINS: dict[str, dict] = {
-    "win10": {"bg": "0C0C0C", "fg": "CCCCCC", "palette": _CAMPBELL, "cursor": "block",
-              "blink": True, "fonts": ("Cascadia Mono", "DejaVu Sans Mono"), "size": (11, 11),
-              "home": "C:\\Users\\{user}"},
+    "win10": {"bg": "0C0C0C", "fg": "CCCCCC", "palette": _CAMPBELL, "cursor": "underline",
+              "blink": True, "fonts": ("Cascadia Mono", "Liberation Mono", "DejaVu Sans Mono"),
+              "size": (11, 11), "home": "C:\\Users\\{user}"},
     "luna": {"bg": "000000", "fg": "C0C0C0", "palette": _VGA, "cursor": "underline",
              "blink": True, "fonts": ("Lucida Console", "DejaVu Sans Mono"), "size": (10, 10),
              "home": "C:\\Documents and Settings\\{user}"},
@@ -138,10 +138,11 @@ def pick_font_parts(look: str, families: set[str] | None = None) -> tuple[str, i
     """Return ``(font_family, point_size)`` for ``look``."""
     skin = SKINS[look]
     families = installed_families() if families is None else families
-    first, fallback = skin["fonts"]
-    size = skin["size"][0] if first.lower() in families else skin["size"][1]
-    name = first if first.lower() in families else fallback
-    return name, int(size)
+    fonts = skin["fonts"]
+    for candidate in fonts[:-1]:
+        if candidate.lower() in families:
+            return candidate, int(skin["size"][0])
+    return fonts[-1], int(skin["size"][1])
 
 
 def pick_font(look: str, families: set[str] | None = None) -> str:

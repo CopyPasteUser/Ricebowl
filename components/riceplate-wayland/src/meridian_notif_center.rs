@@ -252,35 +252,49 @@ pub fn paint(canvas: &mut [u8], state: &NotifCenterState, style: &PanelStyle) {
     let (cx, cy, cw, ch) = state.clear_rect();
     let clear_en = !state.active.is_empty();
     let clear_hl = clear_en && state.hovered == Some(DrawerHit::ClearAll);
-    raster::fill_rounded_rect(
-        canvas,
-        w,
-        h,
-        cx,
-        cy,
-        cw,
-        ch,
-        round(8),
-        if clear_hl { accent } else { pill },
-    );
+    if !flat {
+        raster::fill_rounded_rect(
+            canvas,
+            w,
+            h,
+            cx,
+            cy,
+            cw,
+            ch,
+            round(8),
+            if clear_hl { accent } else { pill },
+        );
+    }
     let clbl = fit_text(t("Clear All"), cw - 12, style);
     let clw = rice_text_width(&clbl, style);
-    draw_rice_text(
-        canvas,
-        w,
-        h,
-        cx + cw.saturating_sub(clw) / 2,
-        cy + 7,
-        &clbl,
-        if clear_hl {
-            0xffff_ffff
-        } else if clear_en {
-            ink
-        } else {
-            muted
-        },
-        style,
-    );
+    if !flat || clear_en {
+        draw_rice_text(
+            canvas,
+            w,
+            h,
+            if flat {
+                cx + cw.saturating_sub(clw)
+            } else {
+                cx + cw.saturating_sub(clw) / 2
+            },
+            cy + 7,
+            &clbl,
+            if flat {
+                if clear_hl {
+                    ink
+                } else {
+                    accent
+                }
+            } else if clear_hl {
+                0xffff_ffff
+            } else if clear_en {
+                ink
+            } else {
+                muted
+            },
+            style,
+        );
+    }
 
     raster::fill_rect(canvas, w, h, 14, state.header_height(), w - 28, 1, divider);
 

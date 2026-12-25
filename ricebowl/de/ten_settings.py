@@ -139,6 +139,9 @@ window.ricespice-win10 .win10-update-badge-sec {
   background-color: ACCENT; color: ONACCENT; font-size: 10px; font-weight: 600;
   padding: 2px 6px; border-radius: 0;
 }
+window.ricespice-win10 .meridian-row-sep {
+  background-color: LINE; min-height: 1px; margin: 4px 0;
+}
 """
 
 _PALETTES = {

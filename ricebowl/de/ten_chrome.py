@@ -110,13 +110,13 @@ def themerc(*, dark: bool = True, titlebar_accent: bool = False, accent: str = "
     """Flat title bar with a one-pixel border; only keys every supported labwc reads."""
     from .ten_settings import contrast
     if dark:
-        title, inactive, border, inactive_border = "#1f1f1f", "#2b2b2b", "#3a3a3a", "#2d2d2d"
+        title, inactive, border, inactive_border = "#000000", "#2b2b2b", "#3a3a3a", "#2d2d2d"
         text, inactive_text = "#ffffff", "#999999"
         menu, menu_text, hover, line = "#2b2b2b", "#ffffff", "#414141", "#4d4d4d"
     else:
-        title, inactive, border, inactive_border = "#ffffff", "#f3f3f3", accent, "#cccccc"
+        title, inactive, border, inactive_border = "#ffffff", "#f3f3f3", "#707070", "#cccccc"
         text, inactive_text = "#111111", "#666666"
-        menu, menu_text, hover, line = "#eeeeee", "#111111", "#ffffff", "#c4c4c4"
+        menu, menu_text, hover, line = "#eeeeee", "#111111", "#dadada", "#c4c4c4"
     if titlebar_accent:
         title = border = accent
         text = "#ffffff" if contrast("#ffffff", accent) >= 3 else "#111111"

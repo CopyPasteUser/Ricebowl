@@ -93,7 +93,7 @@ pub fn add_user_folder(icons: &mut Vec<DesktopIcon>) {
         label,
         action: "files".to_owned(),
         x: 24,
-        y: 712,
+        y: 488,
     });
 }
 
@@ -169,7 +169,7 @@ pub fn paint_start(canvas: &mut [u8], (w, h): (u32, u32), middle: u32, ink: u32)
 }
 
 /// The Start button is as wide as a task button.
-const START_WIDTH: u32 = 48;
+pub const START_WIDTH: u32 = 48;
 
 /// Text and glyphs on the light taskbar.
 pub const LIGHT_INK: u32 = 0xff1a_1a1a;
@@ -558,18 +558,34 @@ pub fn paint_search(
     hovered: bool,
 ) {
     const GLASS: u32 = 15;
-    let dark = Win10Prefs::load_default().dark_mode;
+    let bg_r = (style.background >> 16) & 0xff;
+    let bg_g = (style.background >> 8) & 0xff;
+    let bg_b = style.background & 0xff;
+    let dark = (bg_r * 299 + bg_g * 587 + bg_b * 114) / 1000 < 128;
     let wide = slot > SEARCH_ICON_WIDTH;
     let background = match (dark, wide, hovered) {
         (true, true, false) => Some(0xff2d_2d2d),
         (true, true, true) => Some(0xff3a_3a3a),
         (true, false, true) => Some(0xff24_2424),
-        (false, true, _) => Some(0xffff_ffff),
+        (false, true, false) => Some(0xffff_ffff),
+        (false, true, true) => Some(0xfff0_f0f0),
         (false, false, true) => Some(0xffe2_e2e2),
         (_, false, false) => None,
     };
     if let Some(color) = background {
         crate::raster::fill_rect(canvas, width, height, x, 1, slot, height - 1, color);
+    }
+    if wide {
+        let border = match (dark, hovered) {
+            (true, false) => 0xff3f_3f3f,
+            (true, true) => 0xff62_6262,
+            (false, false) => 0xffc8_c8c8,
+            (false, true) => 0xff8c_8c8c,
+        };
+        crate::raster::fill_rect(canvas, width, height, x, 1, slot, 1, border);
+        crate::raster::fill_rect(canvas, width, height, x, height - 1, slot, 1, border);
+        crate::raster::fill_rect(canvas, width, height, x, 1, 1, height - 1, border);
+        crate::raster::fill_rect(canvas, width, height, x + slot - 1, 1, 1, height - 1, border);
     }
     let ink = if dark { 0xffff_ffff } else { 0xff11_1111 };
     let glass_x = if wide {
@@ -580,13 +596,15 @@ pub fn paint_search(
     let glass_y = height.saturating_sub(GLASS) / 2;
     crate::meridian_spotlight::draw_search_glass(canvas, width, height, glass_x, glass_y, ink);
     if wide {
+        let label = crate::ui_language::t("Search");
+        let text_h = crate::text_render::rice_text_height(style);
         crate::text_render::draw_rice_text(
             canvas,
             width,
             height,
             x + 38,
-            height.saturating_sub(8 * style.font_scale) / 2,
-            crate::ui_language::t("Search"),
+            height.saturating_sub(text_h) / 2,
+            label,
             if dark { 0xffb0_b0b0 } else { 0xff55_5555 },
             style,
         );

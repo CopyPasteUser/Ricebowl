@@ -86,16 +86,16 @@ button.flat:hover, headerbar button:hover, .titlebar button:hover, toolbar butto
 button.suggested-action { background-image: none; background-color: ACCENT; border-color: ACCENT; color: ONACCENT; }
 button.destructive-action { background-image: none; background-color: #c42b1c; border-color: #c42b1c; color: #ffffff; }
 entry, spinbutton { border-radius: 0; background-image: none; background-color: BASE; color: INK;
-  border: 1px solid EDGE; box-shadow: none; }
+  border: 2px solid EDGE; box-shadow: none; }
 entry:focus, spinbutton:focus { border-color: ACCENT; box-shadow: none; }
 check, radio { background-image: none; background-color: BASE; border: 1px solid EDGE;
   box-shadow: none; }
 check { border-radius: 0; }
 check:checked, radio:checked { background-image: none; background-color: ACCENT; border-color: ACCENT; color: ONACCENT; }
-switch { border-radius: 9999px; background-image: none; background-color: transparent;
-  border: 2px solid EDGE; }
+switch { min-width: 44px; min-height: 20px; border-radius: 9999px; background-image: none;
+  background-color: transparent; border: 2px solid EDGE; color: transparent; font-size: 1px; }
 switch slider { border-radius: 9999px; background-image: none; background-color: INK;
-  border: none; box-shadow: none; min-width: 12px; min-height: 12px; margin: 2px 4px; }
+  border: none; box-shadow: none; min-width: 12px; min-height: 12px; margin: 2px 3px; }
 switch:checked { background-color: ACCENT; border-color: ACCENT; }
 switch:checked slider { background-color: ONACCENT; }
 scale trough, progressbar trough { border-radius: 0; border: none; background-color: EDGE;

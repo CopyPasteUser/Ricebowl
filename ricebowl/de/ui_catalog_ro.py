@@ -317,6 +317,10 @@ ROMANIAN: dict[str, str] = {
     "Snap the window right": "Fixează fereastra în dreapta",
     "Snap the window up": "Fixează fereastra sus",
     "Snap the window down": "Fixează fereastra jos",
+    "Maximize window": "Maximizează fereastra",
+    "Restore window": "Restaurează fereastra",
+    "Previous virtual desktop": "Desktopul virtual anterior",
+    "Next virtual desktop": "Desktopul virtual următor",
     "Take a screenshot": "Faceți o captură de ecran",
     "Open the emoji picker": "Deschide selectorul de emoji",
     "Locks with the Windows 10 lock screen of this rice.":

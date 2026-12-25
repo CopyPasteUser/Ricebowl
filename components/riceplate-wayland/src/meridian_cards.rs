@@ -194,6 +194,22 @@ impl<'a> Pen<'a> {
         self.style
     }
 
+    /// Crisp vector text at an arbitrary logical pixel size.
+    pub(crate) fn sized_text(&mut self, px: f32, x: i32, y: i32, text: &str, color: u32) {
+        let (x, y) = (x.max(0) as u32, self.sy(y).max(0) as u32);
+        crate::text_render::draw_rice_text_sized(
+            self.canvas,
+            W,
+            H,
+            x,
+            y,
+            px,
+            text,
+            color,
+            self.style,
+        );
+    }
+
     /// Text at `zoom` times the interface size.
     pub(crate) fn big_text(&mut self, zoom: u32, x: i32, y: i32, text: &str, color: u32) {
         let (x, y) = (x.max(0) as u32 / zoom, self.sy(y).max(0) as u32 / zoom);

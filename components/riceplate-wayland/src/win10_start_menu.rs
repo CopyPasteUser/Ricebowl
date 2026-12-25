@@ -801,8 +801,16 @@ pub fn paint(canvas: &mut [u8], size: (u32, u32), inputs: &Inputs<'_>) {
     let (w, h) = size;
     let colors = Colors::new(inputs.prefs.dark_mode);
     let accent = inputs.prefs.accent_argb();
+    let outer_border = if inputs.prefs.dark_mode {
+        0xff3a_3a3a
+    } else {
+        0xffc8_c8c8
+    };
     raster::fill_rect(canvas, w, h, 0, 0, w, h, colors.body);
     raster::fill_rect(canvas, w, h, 0, 0, RAIL_WIDTH, h, colors.rail);
+    raster::fill_rect(canvas, w, h, 0, 0, w, 1, outer_border);
+    raster::fill_rect(canvas, w, h, w.saturating_sub(1), 0, 1, h, outer_border);
+    raster::fill_rect(canvas, w, h, 0, 0, 1, h, outer_border);
     let line = crate::win10_taskbar::text_line(style);
 
     for index in 0..RAIL.len() {
@@ -852,7 +860,12 @@ pub fn paint(canvas: &mut [u8], size: (u32, u32), inputs: &Inputs<'_>) {
                 if state.focus == own {
                     raster::fill_rect(canvas, w, h, x, y, width, APP_ROW, colors.hover);
                 }
-                raster::fill_rect(canvas, w, h, x + 8, y + 4, 28, 28, accent);
+                let icon_plate = if inputs.prefs.dark_mode {
+                    0xff2e_2e2e
+                } else {
+                    0xffe4_e4e4
+                };
+                raster::fill_rect(canvas, w, h, x + 8, y + 4, 28, 28, icon_plate);
                 paint_icon(canvas, size, (x + 12, y + 8, 20), &app.path);
                 let name = fit_rice_text(&app.name, width - 56, style);
                 draw_rice_text(canvas, w, h, x + 46, text_y, &name, colors.ink, style);
@@ -893,7 +906,11 @@ pub fn paint(canvas: &mut [u8], size: (u32, u32), inputs: &Inputs<'_>) {
     for rect in state.visible_tiles(size) {
         let tile = &state.tiles[rect.index];
         let mut fill = |x, y, rw, rh, color| raster::fill_rect(canvas, w, h, x, y, rw, rh, color);
-        let face = tile.accent.unwrap_or(accent);
+        let face = tile.accent.unwrap_or(if inputs.prefs.dark_mode {
+            0xff2d_2d2d
+        } else {
+            0xffe5_e5e5
+        });
         fill(rect.x, rect.y, rect.width, rect.height, face);
         if state.focus == Focus::Tile(rect.index) {
             let (right, bottom) = (rect.x + rect.width - 2, rect.y + rect.height - 2);
@@ -931,7 +948,20 @@ fn blit(canvas: &mut [u8], size: (u32, u32), rect: (u32, u32, u32, u32), rgba: &
 }
 
 fn paint_avatar(canvas: &mut [u8], size: (u32, u32), (x, y): (u32, u32), rgba: &[u8]) {
-    blit(canvas, size, raster::scaled_rect(x, y, 26, 26), rgba, 26);
+    let (_, _, width, height) = raster::scaled_rect(0, 0, size.0, size.1);
+    let rect = raster::scaled_rect(x, y, 26, 26);
+    let r = 13.0_f32;
+    let c = r - 0.5;
+    raster::blit_rgba_px(canvas, (width, height), rect, (26, 26), |px, py| {
+        let dx = px as f32 - c;
+        let dy = py as f32 - c;
+        if dx * dx + dy * dy > r * r {
+            return [0; 4];
+        }
+        let at = ((py * 26 + px) * 4) as usize;
+        rgba.get(at..at + 4)
+            .map_or([0; 4], |p| [p[0], p[1], p[2], p[3]])
+    });
 }
 
 pub(crate) fn paint_icon(
@@ -1001,15 +1031,21 @@ fn paint_rail_glyph(
             seg((8.4, 10.4), (10.4, 8.8)),
             seg((10.4, 8.8), (14.0, 11.8)),
         ],
-        // Three sliders.
-        3 => vec![
-            seg((0.8, 3.0), (15.2, 3.0)),
-            seg((0.8, 8.0), (15.2, 8.0)),
-            seg((0.8, 13.0), (15.2, 13.0)),
-            disc((4.6, 3.0), 2.0),
-            disc((11.2, 8.0), 2.0),
-            disc((6.6, 13.0), 2.0),
-        ],
+        // Settings gear (Windows 10 style).
+        3 => {
+            let mut shapes = vec![Shape::Arc {
+                c: at(8.0, 8.0),
+                r: 3.8,
+                a0: 0.0,
+                a1: 2.0 * PI,
+                w: LINE,
+            }];
+            for step in 0..8 {
+                let (sin, cos) = (step as f32 * std::f32::consts::FRAC_PI_4).sin_cos();
+                shapes.push(seg((8.0 + cos * 4.8, 8.0 + sin * 4.8), (8.0 + cos * 6.8, 8.0 + sin * 6.8)));
+            }
+            shapes
+        }
         // Power.
         _ => vec![
             Shape::Arc {
@@ -1259,8 +1295,9 @@ mod tests {
             let tiles = state.visible_tiles(SIZE);
             assert_eq!(pixel(2, 2), colors.rail);
             assert_eq!(pixel(RAIL_WIDTH + 2, 2), colors.body);
+            let expected_tile = if dark { 0xff2d_2d2d } else { 0xffe5_e5e5 };
             assert_eq!(pixel(tiles[0].x, tiles[0].y), colors.ink, "focus frame");
-            assert_eq!(pixel(tiles[1].x, tiles[1].y), 0xff00_78d7);
+            assert_eq!(pixel(tiles[1].x, tiles[1].y), expected_tile);
             assert!(canvas.chunks_exact(4).all(|pixel| pixel[3] == 255));
         }
     }

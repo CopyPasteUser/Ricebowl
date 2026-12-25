@@ -54,22 +54,34 @@ pub(crate) fn large_text(
     }
 }
 
-/// Clock and date at the lower left, smaller on low screens.
+/// Clock and date at the lower left using crisp vector typography with a subtle
+/// shadow so text remains legible on bright wallpapers.
 pub fn paint_curtain(buf: &mut [u8], page: &Page, now: DateTime<Local>, style: &PanelStyle) {
     let (w, h) = page.size;
-    let zoom = (h / 100).clamp(3, 11);
-    let date_zoom = (zoom / 2).max(1);
+    let clock_px = (h / 10).clamp(42, 108) as f32;
+    let date_px = (h / 34).clamp(16, 30) as f32;
     let date = ui_language::session().long_date(now.date_naive());
     // Windows names no year here.
     let year = now.format("%Y").to_string();
     let date = date.trim_end_matches(&year).trim_end_matches([' ', ',']);
     let date = date.trim_end_matches(" de").trim_end_matches(" of");
-    let left = (w / 32).max(16);
-    let date_y = h.saturating_sub(h / 14 + date_zoom * LINE);
-    let clock_y = date_y.saturating_sub(zoom * LINE);
+    let left = (w / 32).max(20);
+    let date_y = h.saturating_sub(h / 14 + date_px as u32 + 6);
+    let clock_y = date_y.saturating_sub(clock_px as u32 + 4);
     let clock = now.format("%H:%M").to_string();
-    large_text(buf, (w, h), (left, clock_y), zoom, &clock, style);
-    large_text(buf, (w, h), (left + zoom, date_y), date_zoom, date, style);
+    let shadow = 0x9900_0000;
+    crate::text_render::draw_rice_text_sized(
+        buf, w, h, left + 2, clock_y + 2, clock_px, &clock, shadow, style,
+    );
+    crate::text_render::draw_rice_text_sized(
+        buf, w, h, left, clock_y, clock_px, &clock, WHITE, style,
+    );
+    crate::text_render::draw_rice_text_sized(
+        buf, w, h, left + 4, date_y + 1, date_px, date, shadow, style,
+    );
+    crate::text_render::draw_rice_text_sized(
+        buf, w, h, left + 3, date_y, date_px, date, WHITE, style,
+    );
     let note = note(page);
     if page.alert && !note.is_empty() {
         let x = w.saturating_sub(rice_text_width(note, style) + left);
@@ -121,14 +133,18 @@ pub fn paint_sign_in(buf: &mut [u8], page: &Page, style: &PanelStyle) {
         let head = avatar * 5 / 16;
         person(buf, (w, h), (left, top), avatar, head);
     }
-    let name_width = rice_text_width(page.username, style) * 2;
+    let name_px = 28.0_f32;
+    let name_width = crate::text_render::rice_text_width_sized(page.username, name_px, style);
     let name_x = middle.saturating_sub(name_width / 2);
-    large_text(
+    crate::text_render::draw_rice_text_sized(
         buf,
-        (w, h),
-        (name_x, top + avatar + 24),
-        2,
+        w,
+        h,
+        name_x,
+        top + avatar + 22,
+        name_px,
         page.username,
+        WHITE,
         style,
     );
 

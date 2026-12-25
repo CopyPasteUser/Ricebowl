@@ -4161,7 +4161,10 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             return
         # The Luna property sheet files this section under its Sounds tab by title.
         self._text("Sound effects" if self.luna else "System sounds", css="ricespice-section")
-        self._text("Login, logout, error, notification, emptying the Trash and "
+        self._text("Login, logout, error, notification, emptying the Recycle Bin and "
+                   "plugging or removing a drive each have their own sound in this rice."
+                   if self.win10 else
+                   "Login, logout, error, notification, emptying the Trash and "
                    "plugging or removing a drive each have their own sound in this rice.",
                    css="ricespice-note")
         if rice_sounds.player() is None:
@@ -4205,8 +4208,6 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         """Sound Effects tab: alert volume, play test, switches for the sounds that are wired."""
         Gtk = self.Gtk
         self._rice_sound_controls()
-        if self.win10:
-            return
         try:
             current = system_sounds.load()
         except Exception as exc:  # noqa: BLE001 - shown as an honest state
@@ -5271,7 +5272,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         env = dict(os.environ)
         self._button("Refresh", lambda: self.show_page("users"), sheet="above")
         profile = self._meridian_card("Profile")
-        login = self._meridian_card("Login Items")
+        login = self._meridian_card("Startup apps" if self.win10 else "Login Items")
         self._text("These programs start when you log in to the RiceBowl desktop. Switching "
                    "one off writes a private override; system files are never edited.",
                    css="ricespice-note")
@@ -7918,12 +7919,13 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         return button
 
     def _meridian_focus(self) -> None:
-        self._text("Do Not Disturb", css="ricespice-section")
+        self._text("Focus assist" if self.win10 else "Do Not Disturb", css="ricespice-section")
         self._text(
             "Silences incoming notification banners through the active RicePop/Mako notification service.",
             css="ricespice-note",
         )
-        self._button("Refresh Focus state", lambda: self.show_page("focus"))
+        self._button("Refresh Focus assist state" if self.win10 else "Refresh Focus state",
+                     lambda: self.show_page("focus"))
 
         def present(status):
             enabled = bool(status["do_not_disturb"])
@@ -8200,17 +8202,20 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         Gtk = self.Gtk
         card = self._meridian_card("Night Light" if self.win10 else "Night Shift")
         status = daily_tools.night_light_status()
+        unavail = "Night light unavailable" if self.win10 else "Night Shift unavailable"
         try:
             saved = night_shift.load()
         except Exception as exc:  # noqa: BLE001
-            self._meridian_row(card, "Night Shift unavailable", None, subtitle=str(exc))
+            self._meridian_row(card, unavail, None, subtitle=str(exc))
             return
         if not status["available"]:
-            self._meridian_row(card, "Night Shift unavailable", None,
+            self._meridian_row(card, unavail, None,
                                subtitle="Install wlsunset or gammastep to change the screen colour.")
             return
         mode = Gtk.ComboBoxText()
-        mode.get_accessible().set_name(_("Night Shift schedule"))
+        mode.get_accessible().set_name(
+            _("Night light schedule" if self.win10 else "Night Shift schedule")
+        )
         for ident, label in (("off", "Off"), ("on", "On until turned off"),
                              ("custom", "Custom schedule"), ("sun", "Sunset to sunrise")):
             mode.append(ident, _(label))
@@ -8884,7 +8889,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         self._show_content()
 
     def _meridian_about(self) -> None:
-        card = self._meridian_card("About This Computer")
+        card = self._meridian_card("Device specifications" if self.win10 else "About This Computer")
         for label, value in meridian_settings.about_info():
             val = self.Gtk.Label(label=str(value))
             val.set_selectable(True)

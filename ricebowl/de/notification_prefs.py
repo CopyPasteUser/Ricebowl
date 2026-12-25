@@ -163,11 +163,14 @@ MERIDIAN_CRITICAL = ("[urgency=critical]\ndefault-timeout=0\n"
 # Windows 10 toasts: flat square cards at the bottom right, above the taskbar.
 WIN10_TOAST_COMMON = (
     ("border-size", "1"), ("border-radius", "0"), ("padding", "14,16"),
-    ("margin", "0,0,12,0"), ("width", "364"), ("height", "160"), ("anchor", "bottom-right"),
-    ("format", r"<b>%s</b>\n%b"), ("layer", "top"), ("default-timeout", "7000"),
+    ("margin", "0,12,12,0"), ("width", "364"), ("height", "160"), ("anchor", "bottom-right"),
+    ("format", r"<b>%s</b>\n%b\n<span size='small' alpha='65%%'>%a</span>"),
+    ("layer", "top"), ("default-timeout", "7000"),
     ("icons", "1"), ("icon-location", "left"), ("max-icon-size", "48"),
     ("on-button-left", "dismiss"),
 )
+WIN10_CRITICAL = ("[urgency=critical]\ndefault-timeout=0\n"
+                  "border-color=#e81123\nborder-size=2\n")
 WIN10_TOAST_LIGHT = (
     ("background-color", "#f2f2f2"), ("text-color", "#000000"), ("border-color", "#cccccc"),
 )
@@ -275,7 +278,7 @@ def render_session(values: Mapping | None, *, luna: bool,
             lines += [f"font={value['font_family']} {value['font_size']}\n",
                       f"default-timeout={value['default_timeout']}\n",
                       f"max-visible={value['max_visible']}\n"]
-        lines.append(PHANTOM_CRITICAL if phantom else MERIDIAN_CRITICAL)
+        lines.append(PHANTOM_CRITICAL if phantom else (WIN10_CRITICAL if win10_dark is not None else MERIDIAN_CRITICAL))
         lines.append(_DND)
         if on_notify is not None:
             lines.insert(2, _on_notify_line(on_notify))

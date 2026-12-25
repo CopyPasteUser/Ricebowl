@@ -1331,6 +1331,118 @@ impl FontSprites {
         self.size.ceil() as u32
     }
 
+    /// Measure `text` at an arbitrary logical pixel size using vector glyphs.
+    pub(crate) fn measure_sized(&self, px: f32, text: &str) -> u32 {
+        if text.is_empty() || px <= 0.0 {
+            return 0;
+        }
+        let mut width = 0.0_f32;
+        let mut previous: Option<(FontFace, char)> = None;
+        for ch in text.chars().filter(|c| !c.is_control()) {
+            let face = if self.font.lookup_glyph_index(ch) != 0 {
+                FontFace::Primary
+            } else if self.fallback.is_some_and(|f| f.lookup_glyph_index(ch) != 0) {
+                FontFace::Fallback
+            } else {
+                FontFace::Primary
+            };
+            let font = self.font_for(face);
+            if let Some((prev_face, prev_ch)) = previous {
+                if prev_face == face {
+                    width += font.horizontal_kern(prev_ch, ch, px).unwrap_or(0.0);
+                }
+            }
+            width += font.metrics(ch, px).advance_width.max(0.0);
+            previous = Some((face, ch));
+        }
+        width.ceil() as u32
+    }
+
+    /// Rasterize `text` directly at logical pixel size `px` (scaled cleanly by
+    /// the current `raster::paint_scale()`) so large clocks/headings stay crisp
+    /// instead of integer-zoomed pixel blocks.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn draw_sized(
+        &self,
+        canvas: &mut [u8],
+        width: u32,
+        height: u32,
+        x: u32,
+        y: u32,
+        px: f32,
+        text: &str,
+        color: u32,
+    ) {
+        if text.is_empty() || px <= 0.0 {
+            return;
+        }
+        let scale = crate::raster::paint_scale();
+        if scale != crate::raster::UNIT_SCALE {
+            let s = |v: u32| crate::raster::scale_len(v, scale);
+            let phys_px = px * scale as f32 / crate::raster::UNIT_SCALE as f32;
+            crate::raster::with_paint_scale(crate::raster::UNIT_SCALE, || {
+                self.draw_sized(canvas, s(width), s(height), s(x), s(y), phys_px, text, color);
+            });
+            return;
+        }
+        let ascent = self
+            .font
+            .horizontal_line_metrics(px)
+            .map(|m| m.ascent)
+            .unwrap_or(px * 0.8);
+        let baseline = y as f32 + ascent;
+        let a_src = ((color >> 24) & 0xff) as u32;
+        let r = (color >> 16) as u8;
+        let g = (color >> 8) as u8;
+        let b = color as u8;
+        let mut cursor = x as f32;
+        let mut previous: Option<(FontFace, char)> = None;
+        for ch in text.chars().filter(|c| !c.is_control()) {
+            let face = if self.font.lookup_glyph_index(ch) != 0 {
+                FontFace::Primary
+            } else if self.fallback.is_some_and(|f| f.lookup_glyph_index(ch) != 0) {
+                FontFace::Fallback
+            } else {
+                FontFace::Primary
+            };
+            let font = self.font_for(face);
+            if let Some((prev_face, prev_ch)) = previous {
+                if prev_face == face {
+                    cursor += font.horizontal_kern(prev_ch, ch, px).unwrap_or(0.0);
+                }
+            }
+            let (metrics, pixels) = font.rasterize(ch, px);
+            let left = cursor.round() as i32 + metrics.xmin;
+            let top = baseline.round() as i32 - metrics.ymin - metrics.height as i32;
+            for row in 0..metrics.height {
+                let dy = top + row as i32;
+                if dy < 0 || dy >= height as i32 {
+                    continue;
+                }
+                for col in 0..metrics.width {
+                    let dx = left + col as i32;
+                    if dx < 0 || dx >= width as i32 {
+                        continue;
+                    }
+                    let cov = u32::from(pixels[row * metrics.width + col]);
+                    let alpha = (cov * a_src + 127) / 255;
+                    if alpha > 0 {
+                        blend_pixel(
+                            canvas,
+                            ((dy as u32 * width + dx as u32) * 4) as usize,
+                            r,
+                            g,
+                            b,
+                            alpha as u8,
+                        );
+                    }
+                }
+            }
+            cursor += metrics.advance_width.max(0.0);
+            previous = Some((face, ch));
+        }
+    }
+
     /// Paint one line in paragraph direction `base` (UAX #9 P2/P3 for
     /// `Auto`). Uses exactly the glyph run order of [`Self::line_layout`].
     #[allow(clippy::too_many_arguments)]

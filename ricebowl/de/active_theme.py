@@ -298,7 +298,7 @@ def derive_palette(
     corner_radius = 6
     if recipe.theme is not None and isinstance(getattr(recipe.theme, "radius", None), int):
         corner_radius = max(0, min(16, recipe.theme.radius))
-    elif base_theme == "phantom":
+    elif base_theme in ("phantom", "windows10"):
         corner_radius = 0
     elif base_theme == "xp-luna":
         corner_radius = 3

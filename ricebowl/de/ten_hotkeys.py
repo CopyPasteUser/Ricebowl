@@ -19,12 +19,15 @@ WIN10_KEYBINDS: tuple[tuple[str, str, str, bool], ...] = (
     ("A-S-Tab", "Execute", "riceplate-native --desktop-command app-switcher-alt-back", False),
     ("W-Left", "SnapToEdge", "left", False),
     ("W-Right", "SnapToEdge", "right", False),
-    ("W-Up", "SnapToEdge", "up", False),
-    ("W-Down", "SnapToEdge", "down", False),
+    ("W-Up", "ToggleMaximize", "", False),
+    ("W-Down", "Unmaximize", "", False),
+    ("W-C-Left", "GoToDesktop", "left", False),
+    ("W-C-Right", "GoToDesktop", "right", False),
     ("Print", "Execute", "ricebowl de screenshot --shot-ui", False),
     ("W-S-s", "Execute", "ricebowl de screenshot --shot-ui", False),
     ("W-v", "Execute", "ricebowl de clip --clip-op gui", False),
     ("W-period", "Execute", "ricebowl de emoji", False),
+    ("W-semicolon", "Execute", "ricebowl de emoji", False),
 )
 
 _LABELS = {
@@ -43,6 +46,10 @@ _LABELS = {
     "right": "Snap the window right",
     "up": "Snap the window up",
     "down": "Snap the window down",
+    "maximize": "Maximize window",
+    "unmaximize": "Restore window",
+    "desk-left": "Previous virtual desktop",
+    "desk-right": "Next virtual desktop",
     "control-center": "Open quick settings",
     "super-tap": "Open Start",
     "ricefield": "Open the file manager",
@@ -55,11 +62,18 @@ _LABELS = {
 }
 _KEY_NAMES = {"W": "Win", "A": "Alt", "S": "Shift", "C": "Ctrl", "Super_L": "Win", "Super_R": "Win",
               "Control_R": "Right Ctrl", "Escape": "Esc", "Return": "Enter",
-              "Left": "←", "Right": "→", "Up": "↑", "Down": "↓", "period": ".", "space": "Space"}
+              "Left": "←", "Right": "→", "Up": "↑", "Down": "↓", "period": ".",
+              "semicolon": ";", "space": "Space"}
 
 
-def label_of(command: str) -> str:
-    """The name of what a shortcut does, from the last word of its command."""
+def label_of(command: str, action: str = "") -> str:
+    """The name of what a shortcut does, from its action or command."""
+    if action == "ToggleMaximize":
+        return _LABELS["maximize"]
+    if action == "Unmaximize":
+        return _LABELS["unmaximize"]
+    if action == "GoToDesktop":
+        return _LABELS["desk-left" if command == "left" else "desk-right"]
     return _LABELS[os.path.basename(command.split()[-1])]
 
 
@@ -71,8 +85,8 @@ def readable_keys(key: str) -> str:
 
 def shortcut_list() -> list[tuple[str, str]]:
     """(label, readable keys) of every Windows 10 keybind, for the settings page."""
-    return [(label_of(command), readable_keys(key))
-            for key, _action, command, _release in _keybinds()]
+    return [(label_of(command, action), readable_keys(key))
+            for key, action, command, _release in _keybinds()]
 
 
 def _keybinds() -> tuple[tuple[str, str, str, bool], ...]:
@@ -106,12 +120,15 @@ def _keybind_command(kb: ET.Element) -> str | None:
 
 def apply_win10_keybinds(keyboard: ET.Element) -> None:
     """Attach Windows 10 keybinds to a labwc <keyboard> element."""
+    from . import window_chrome
+
     existing: dict[str, list[ET.Element]] = {}
     for kb in list(keyboard.findall("keybind")):
         key = kb.get("key")
         if key:
             existing.setdefault(key, []).append(kb)
     replaced_commands = _replaced_commands()
+    has_release = window_chrome.labwc_has_on_release()
     for key, action_name, command, on_release in _keybinds():
         replaced = replaced_commands.get(key)
         if key in existing:
@@ -120,6 +137,14 @@ def apply_win10_keybinds(keyboard: ET.Element) -> None:
                     keyboard.remove(kb)
             else:
                 continue
+        if key in ("Super_L", "Super_R") and on_release and not has_release:
+            for super_key in ("Super_L", "Super_R"):
+                if super_key in existing:
+                    continue
+                kb = ET.SubElement(keyboard, "keybind", key=super_key)
+                action = ET.SubElement(kb, "action", name="Execute")
+                ET.SubElement(action, "command").text = window_chrome.SUPER_TAP_COMMAND
+            continue
         attrs = {"key": key}
         if on_release:
             attrs["onRelease"] = "yes"
@@ -129,3 +154,7 @@ def apply_win10_keybinds(keyboard: ET.Element) -> None:
             ET.SubElement(action, "command").text = command
         elif action_name == "SnapToEdge" and command:
             ET.SubElement(action, "direction").text = command
+        elif action_name == "GoToDesktop" and command:
+            action.set("to", command)
+    if not has_release:
+        window_chrome._add_super_cancel(keyboard)

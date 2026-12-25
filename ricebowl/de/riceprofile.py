@@ -77,6 +77,14 @@ def render_ricefield(recipe: PanelRecipe, *, env: Mapping[str, str] | None = Non
     follows_scheme = base in ("win10", "macos", "phantom")
     if recipe.theme is not None and (recipe.recipe_id in ("meridian", "win10") or base == "macos"):
         accent = recipe.theme.accent
+    if base == "win10":
+        try:
+            from . import ten_settings
+            saved = str(ten_settings.load_win10_prefs().get("accent", "")).strip()
+            if len(saved) == 7 and saved.startswith("#"):
+                accent = saved
+        except Exception:  # noqa: BLE001 - fall back to recipe accent
+            pass
     appearance = [f"accent = {json.dumps(accent)}"]
     if not follows_scheme:
         # Only looks without a dark palette bake colours; win10/macos/phantom follow the

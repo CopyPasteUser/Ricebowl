@@ -14,15 +14,25 @@ struct Tile {
     track: u32,
 }
 
+fn tile_ink(fill: u32) -> u32 {
+    let [b, g, r, _] = fill.to_le_bytes().map(u32::from);
+    if (r * 299 + g * 587 + b * 114) / 1000 > 155 {
+        0xff11_1111
+    } else {
+        WHITE
+    }
+}
+
 fn tile(canvas: &mut [u8], size: (u32, u32), style: &PanelStyle, shade: f32) -> Tile {
     canvas.fill(0);
     let accent = 0xff00_0000 | (style.active_accent() & 0x00ff_ffff);
     let fill = mix(accent, 0xff00_0000, shade);
+    let ink = tile_ink(fill);
     pix(canvas, size).round_rect((0.0, 0.0, size.0 as f32, size.1 as f32), 0.0, fill);
     Tile {
         fill,
-        dim: mix(fill, WHITE, 0.78),
-        track: mix(fill, WHITE, 0.32),
+        dim: mix(fill, ink, 0.78),
+        track: mix(fill, ink, 0.32),
     }
 }
 
@@ -34,7 +44,8 @@ pub(super) fn digital(
     style: &PanelStyle,
 ) {
     let tile = tile(canvas, size, style, 0.0);
-    zoomed(canvas, size, 12, 4, clock, WHITE, style, 3);
+    let ink = tile_ink(tile.fill);
+    crate::text_render::draw_rice_text_sized(canvas, size.0, size.1, 14, 10, 34.0, clock, ink, style);
     let date = ui_language::session().long_date(sample.now.date_naive());
     let year = sample.now.format("%Y").to_string();
     let date = date.trim_end_matches(&year).trim_end_matches([' ', ',']);

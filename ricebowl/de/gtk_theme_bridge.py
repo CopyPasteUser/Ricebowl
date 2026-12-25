@@ -422,12 +422,108 @@ notebook tab:checked {{
 }}
 """
     elif base == "windows10":
+        sel_bg = "#333333" if is_dark else "#e6e6e6"
+        track = "#666666" if is_dark else "#999999"
+        btn_bg = "#333333" if is_dark else "#e1e1e1"
+        btn_border = "#666666" if is_dark else "#adadad"
+        input_border = "#666666" if is_dark else "#7a7a7a"
+        sb_hover = "#6e6e6e" if is_dark else "#8c8c8c"
         css += f"""
+button {{
+    border-radius: 0px;
+    background-image: none;
+    background-color: {btn_bg};
+    border: 2px solid transparent;
+    box-shadow: none;
+}}
+button:hover {{
+    background-color: {btn_bg};
+    border-color: {btn_border};
+}}
+button:active, button:checked {{
+    border-color: transparent;
+}}
+button.suggested-action {{
+    background-color: {accent};
+    border-color: {accent};
+    color: {accent_text};
+}}
+entry, spinbutton {{
+    border-radius: 0px;
+    border: 2px solid {input_border};
+    box-shadow: none;
+}}
+entry:focus, spinbutton:focus {{
+    border-color: {accent};
+}}
+switch {{
+    min-width: 44px;
+    min-height: 20px;
+    border-radius: 999px;
+    background-image: none;
+    background-color: transparent;
+    border: 2px solid {track};
+    color: transparent;
+    font-size: 1px;
+}}
+switch slider {{
+    min-width: 12px;
+    min-height: 12px;
+    margin: 2px 3px;
+    border-radius: 999px;
+    border: none;
+    background-image: none;
+    background-color: {text};
+    box-shadow: none;
+}}
+switch:checked {{
+    background-color: {accent};
+    border-color: {accent};
+}}
+switch:checked slider {{
+    background-color: {accent_text};
+}}
+scale trough {{
+    border-radius: 0px;
+    min-height: 2px;
+    background-color: {track};
+}}
+scale highlight {{
+    border-radius: 0px;
+    min-height: 2px;
+    background-color: {accent};
+}}
+scale slider {{
+    min-width: 8px;
+    min-height: 22px;
+    border-radius: 2px;
+    border: none;
+    background-image: none;
+    background-color: {accent};
+    box-shadow: none;
+}}
+progressbar trough, progressbar progress {{
+    min-height: 4px;
+    border-radius: 0px;
+}}
+scrollbar slider {{
+    border-radius: 0px;
+    background-color: {track};
+}}
+scrollbar slider:hover {{
+    background-color: {sb_hover};
+}}
+row:selected, list row:selected, .sidebar row:selected {{
+    background-color: {sel_bg};
+    color: {text};
+    box-shadow: inset 4px 0 0 0 {accent};
+}}
 notebook tab:checked {{
     border-bottom: 3px solid {accent};
 }}
 button.rice-choice-card-active {{
     border-width: 2px;
+    border-color: {accent};
 }}
 """
     elif base == "xp-luna":

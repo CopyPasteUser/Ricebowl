@@ -320,8 +320,8 @@ fn paint_with_palette(
     let h = height(state.kind);
     let cancel = cancel_rect(state.kind);
     canvas.fill(0);
-    fill_rounded_rect(canvas, W, h, 0, 0, W, h, 8, pal.border);
-    fill_rounded_rect(canvas, W, h, 1, 1, W - 2, h - 2, 7, pal.bg);
+    fill_rect(canvas, W, h, 0, 0, W, h, pal.border);
+    fill_rect(canvas, W, h, 1, 1, W - 2, h - 2, pal.bg);
 
     // Header title + Close X
     let title = match state.kind {
@@ -378,8 +378,8 @@ fn paint_with_palette(
         } else {
             pal.card_border
         };
-        fill_rounded_rect(canvas, W, h, rx, ry, rw, rh, 6, border_color);
-        fill_rounded_rect(canvas, W, h, rx + 1, ry + 1, rw - 2, rh - 2, 5, card_bg);
+        fill_rect(canvas, W, h, rx, ry, rw, rh, border_color);
+        fill_rect(canvas, W, h, rx + 1, ry + 1, rw - 2, rh - 2, card_bg);
 
         let icon_color = if enabled {
             if *choice == Choice::TurnOff {
@@ -434,7 +434,9 @@ fn paint_with_palette(
         } else {
             pal.sub
         };
-        draw_rice_text(canvas, W, h, 20, h - 32, status, color, style);
+        let room = cancel.0.saturating_sub(28);
+        let fitted = crate::text_render::fit_rice_text(status, room, style);
+        draw_rice_text(canvas, W, h, 20, h - 32, &fitted, color, style);
     }
 
     // Cancel button (safe default focus)
@@ -453,8 +455,8 @@ fn paint_with_palette(
         pal.card_border
     };
     let (bx, by, bw, bh) = cancel;
-    fill_rounded_rect(canvas, W, h, bx, by, bw, bh, 5, cancel_border);
-    fill_rounded_rect(canvas, W, h, bx + 1, by + 1, bw - 2, bh - 2, 4, cancel_bg);
+    fill_rect(canvas, W, h, bx, by, bw, bh, cancel_border);
+    fill_rect(canvas, W, h, bx + 1, by + 1, bw - 2, bh - 2, cancel_bg);
     centred(canvas, h, cancel, t("Cancel"), pal.text, style);
 }
 
