@@ -83,10 +83,20 @@ for i in "${!files[@]}"; do
             0:usr/share/applications/ricebowl-color-picker.desktop|\
             0:usr/share/applications/ricebowl-font-viewer.desktop|\
             0:usr/share/applications/ricebowl-welcome.desktop|\
+            0:usr/share/applications/ricebowl-clip.desktop|\
+            0:usr/share/applications/ricebowl-emoji.desktop|\
+            0:usr/share/applications/ricebowl-screenshot.desktop|\
             0:usr/share/fonts|0:usr/share/fonts/truetype|0:usr/share/fonts/truetype/ricebowl-phantom|\
             0:usr/share/fonts/truetype/ricebowl-phantom/Anton-Regular.ttf|0:usr/share/fonts/truetype/ricebowl-phantom/OFL.txt|\
             0:usr/share/icons|0:usr/share/icons/hicolor|0:usr/share/icons/hicolor/scalable|\
             0:usr/share/icons/hicolor/scalable/apps|0:usr/share/icons/hicolor/scalable/apps/ricebowl-settings.svg|\
+            0:usr/share/icons/hicolor/scalable/apps/ricebowl-clock.svg|\
+            0:usr/share/icons/hicolor/scalable/apps/ricebowl-color-picker.svg|\
+            0:usr/share/icons/hicolor/scalable/apps/ricebowl-font-viewer.svg|\
+            0:usr/share/icons/hicolor/scalable/apps/ricebowl-welcome.svg|\
+            0:usr/share/icons/hicolor/scalable/apps/ricebowl-screenshot.svg|\
+            0:usr/share/icons/hicolor/scalable/apps/ricebowl-clip.svg|\
+            0:usr/share/icons/hicolor/scalable/apps/ricebowl-emoji.svg|\
             1:usr|1:usr/bin|1:usr/share|1:usr/share/wayland-sessions|\
             1:usr/share/xdg-desktop-portal|1:usr/lib|1:usr/lib/systemd|1:usr/lib/systemd/user|\
             1:usr/bin/ricebowl-wayland-session|1:usr/share/wayland-sessions/ricebowl.desktop|\
