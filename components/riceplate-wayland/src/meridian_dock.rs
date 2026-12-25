@@ -1577,11 +1577,12 @@ pub fn paint_dock(
             DockEntry::App(app) => {
                 let mut rect = placed.rect;
                 if app.launching {
-                    let lift = (bounce_phase.sin().abs() * 8.0).round() as u32;
+                    let s = bounce_phase.sin().abs();
+                    let lift = ((1.0 - (1.0 - s).powi(2)) * 16.0).round() as u32;
                     match layout.position {
-                        DockPosition::Bottom => rect.y = rect.y.saturating_sub(lift),
+                        DockPosition::Bottom => rect.y = rect.y.saturating_sub(lift).max(2),
                         DockPosition::Left => rect.x = rect.x.saturating_add(lift),
-                        DockPosition::Right => rect.x = rect.x.saturating_sub(lift),
+                        DockPosition::Right => rect.x = rect.x.saturating_sub(lift).max(2),
                     }
                 }
                 let faded =
@@ -1774,62 +1775,100 @@ pub fn paint_dock(
         }
     }
 
-    // Floating macOS-style hover tooltip pill above the hovered Dock icon (bottom edge).
-    if layout.position == DockPosition::Bottom {
-        if let Some(hovered_idx) = layout.hovered_entry {
-            if let (Some(entry), Some(placed)) = (
-                entries.get(hovered_idx),
-                layout.items.iter().find(|i| i.entry_index == hovered_idx),
-            ) {
-                let label = match entry {
-                    DockEntry::App(app) => Some(app.label.as_str()),
-                    DockEntry::Trash { .. } => Some(ui_language::t("Trash")),
-                    DockEntry::Separator => None,
+    // Floating macOS-style hover tooltip pill with pointer caret (all Dock edges).
+    if let Some(hovered_idx) = layout.hovered_entry {
+        if let (Some(entry), Some(placed)) = (
+            entries.get(hovered_idx),
+            layout.items.iter().find(|i| i.entry_index == hovered_idx),
+        ) {
+            let label = match entry {
+                DockEntry::App(app) => Some(app.label.as_str()),
+                DockEntry::Trash { .. } => Some(ui_language::t("Trash")),
+                DockEntry::Separator => None,
+            };
+            if let Some(text) = label {
+                let fitted = crate::text_render::fit_rice_text(text, 180, style);
+                let tw = crate::text_render::rice_text_width(&fitted, style);
+                let pill_w = (tw + 20).min(width.saturating_sub(8));
+                let pill_h = 22_u32;
+                let (tx, ty) = match layout.position {
+                    DockPosition::Bottom => {
+                        let cx = placed.rect.x + placed.rect.w / 2;
+                        let x = cx
+                            .saturating_sub(pill_w / 2)
+                            .min(width.saturating_sub(pill_w + 4))
+                            .max(4);
+                        let y = placed.rect.y.saturating_sub(pill_h + 9).max(2);
+                        (x, y)
+                    }
+                    DockPosition::Left => {
+                        let x = (placed.rect.x + placed.rect.w + 10)
+                            .min(width.saturating_sub(pill_w + 4));
+                        let cy = placed.rect.y + placed.rect.h / 2;
+                        let y = cy
+                            .saturating_sub(pill_h / 2)
+                            .min(height.saturating_sub(pill_h + 4))
+                            .max(2);
+                        (x, y)
+                    }
+                    DockPosition::Right => {
+                        let x = placed.rect.x.saturating_sub(pill_w + 10).max(4);
+                        let cy = placed.rect.y + placed.rect.h / 2;
+                        let y = cy
+                            .saturating_sub(pill_h / 2)
+                            .min(height.saturating_sub(pill_h + 4))
+                            .max(2);
+                        (x, y)
+                    }
                 };
-                if let Some(text) = label {
-                    let fitted = crate::text_render::fit_rice_text(text, 180, style);
-                    let tw = crate::text_render::rice_text_width(&fitted, style);
-                    let pill_w = (tw + 20).min(width.saturating_sub(8));
-                    let pill_h = 22_u32;
-                    let cx = placed.rect.x + placed.rect.w / 2;
-                    let tx = cx
-                        .saturating_sub(pill_w / 2)
-                        .min(width.saturating_sub(pill_w + 4))
-                        .max(4);
-                    let ty = placed.rect.y.saturating_sub(pill_h + 6).max(2);
-                    raster::fill_rounded_rect(
-                        canvas,
-                        width,
-                        height,
-                        tx,
-                        ty,
-                        pill_w,
-                        pill_h,
-                        8,
-                        premultiply(surface_border, 0xe8),
-                    );
-                    raster::fill_rounded_rect(
-                        canvas,
-                        width,
-                        height,
-                        tx + 1,
-                        ty + 1,
-                        pill_w.saturating_sub(2),
-                        pill_h.saturating_sub(2),
-                        7,
-                        premultiply(surface_bg, 0xf2),
-                    );
-                    crate::text_render::draw_rice_text(
-                        canvas,
-                        width,
-                        height,
-                        tx + (pill_w.saturating_sub(tw)) / 2,
-                        ty + (pill_h.saturating_sub(12)) / 2,
-                        &fitted,
-                        fg,
-                        style,
-                    );
+                let pill_edge = premultiply(surface_border, 0xe8);
+                let pill_fill = premultiply(surface_bg, 0xf2);
+                raster::fill_rounded_rect(canvas, width, height, tx, ty, pill_w, pill_h, 8, pill_edge);
+                raster::fill_rounded_rect(
+                    canvas,
+                    width,
+                    height,
+                    tx + 1,
+                    ty + 1,
+                    pill_w.saturating_sub(2),
+                    pill_h.saturating_sub(2),
+                    7,
+                    pill_fill,
+                );
+                // Pointer caret triangle facing the hovered icon.
+                match layout.position {
+                    DockPosition::Bottom => {
+                        let cx = (placed.rect.x + placed.rect.w / 2).clamp(tx + 8, tx + pill_w.saturating_sub(8));
+                        for row in 0..5_u32 {
+                            let half = 4 - row;
+                            raster::fill_rect(canvas, width, height, cx.saturating_sub(half), ty + pill_h + row, half * 2 + 1, 1, pill_fill);
+                        }
+                    }
+                    DockPosition::Left => {
+                        let cy = (placed.rect.y + placed.rect.h / 2).clamp(ty + 6, ty + pill_h.saturating_sub(6));
+                        for col in 0..5_u32 {
+                            let half = 4 - col;
+                            raster::fill_rect(canvas, width, height, tx.saturating_sub(col + 1), cy.saturating_sub(half), 1, half * 2 + 1, pill_fill);
+                        }
+                    }
+                    DockPosition::Right => {
+                        let cy = (placed.rect.y + placed.rect.h / 2).clamp(ty + 6, ty + pill_h.saturating_sub(6));
+                        for col in 0..5_u32 {
+                            let half = 4 - col;
+                            raster::fill_rect(canvas, width, height, tx + pill_w + col, cy.saturating_sub(half), 1, half * 2 + 1, pill_fill);
+                        }
+                    }
                 }
+                crate::text_render::draw_rice_text(
+                    canvas,
+                    width,
+                    height,
+                    tx + (pill_w.saturating_sub(tw)) / 2,
+                    ty + (pill_h.saturating_sub(12)) / 2,
+                    &fitted,
+                    fg,
+                    style,
+                );
             }
         }
     }

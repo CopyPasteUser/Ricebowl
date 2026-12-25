@@ -196,6 +196,19 @@ headerbar {{
   border-bottom: 2px solid {accent};
 }}
 """
+    elif base == "macos":
+        extra += f"""
+popover > contents, .card {{
+  border-radius: 10px;
+}}
+button, entry {{
+  border-radius: 6px;
+}}
+entry:focus, button:focus {{
+  outline: 2px solid {accent};
+  outline-offset: 1px;
+}}
+"""
 
     return f"""/* RiceBowl generated GTK4 / Libadwaita palette */
 @define-color window_bg_color {surface};

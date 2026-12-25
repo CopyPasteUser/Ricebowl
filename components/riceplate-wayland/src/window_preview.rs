@@ -588,8 +588,7 @@ pub(crate) fn bind(
 ) -> Previews {
     // Version 1 offers exactly one shared-memory format and needs no
     // `buffer_done`; the later versions only add GPU buffers.
-    let manager = recipe
-        .has(Feature::Win10Taskbar)
+    let manager = (recipe.has(Feature::Win10Taskbar) || recipe.has(Feature::MeridianDock))
         .then(|| globals.bind(qh, 1..=1, ()).ok())
         .flatten();
     if let Some(manager) = &manager {

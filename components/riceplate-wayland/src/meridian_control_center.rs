@@ -491,9 +491,11 @@ pub fn paint(
     let c = palette(style);
     canvas.fill(0);
 
-    // Outer floating sheet
-    raster::fill_rounded_rect(canvas, w, h, 0, 0, w, h, 16, c.border);
-    raster::fill_rounded_rect(canvas, w, h, 1, 1, w - 2, h - 2, 15, c.sheet);
+    // Outer floating translucent glass sheet
+    let sheet_glass = menu_chrome::premultiply(c.sheet, 0xea);
+    let border_glass = menu_chrome::premultiply(c.border, 0xd8);
+    raster::fill_rounded_rect(canvas, w, h, 0, 0, w, h, 16, border_glass);
+    raster::fill_rounded_rect(canvas, w, h, 1, 1, w - 2, h - 2, 15, sheet_glass);
 
     // 1. Connectivity block (Wi-Fi + Bluetooth)
     draw_card(canvas, w, h, layout.conn_card, c);
@@ -631,7 +633,7 @@ pub fn paint(
         night_err,
         style,
         c,
-        Picture::Contrast,
+        Picture::WarmSun,
     );
 
     // 3c. Power mode: one press goes to the next mode this machine supports.
@@ -937,7 +939,15 @@ pub fn paint(
 
 fn draw_card(canvas: &mut [u8], w: u32, h: u32, r: Rect, c: Colors) {
     raster::fill_rounded_rect(
-        canvas, w, h, r.x as u32, r.y as u32, r.w as u32, r.h as u32, 12, c.border,
+        canvas,
+        w,
+        h,
+        r.x as u32,
+        r.y as u32,
+        r.w as u32,
+        r.h as u32,
+        12,
+        menu_chrome::premultiply(c.border, 0xaa),
     );
     raster::fill_rounded_rect(
         canvas,
@@ -948,7 +958,7 @@ fn draw_card(canvas: &mut [u8], w: u32, h: u32, r: Rect, c: Colors) {
         (r.w - 2) as u32,
         (r.h - 2) as u32,
         11,
-        c.card,
+        menu_chrome::premultiply(c.card, 0xd8),
     );
 }
 
@@ -1035,6 +1045,7 @@ fn draw_conn_row(
 enum Picture {
     Moon,
     Contrast,
+    WarmSun,
     Gauge(Option<Mode>),
 }
 
@@ -1072,6 +1083,14 @@ fn draw_small_tile(
     if let Picture::Gauge(mode) = picture {
         let shapes = glyphs::gauge_shapes(cx as f32, cy as f32, mode);
         glyphs::paint(canvas, w, h, &shapes, glyph, 1.0);
+    } else if picture == Picture::WarmSun {
+        // Distinct warm sun disc + rays glyph for Night Shift
+        let shapes = glyphs::sun_shapes(cx as f32, cy as f32);
+        let scaled: Vec<glyphs::Shape> = shapes
+            .iter()
+            .map(|s| s.scaled(0.85, (cx as f32, cy as f32)))
+            .collect();
+        glyphs::paint(canvas, w, h, &scaled, glyph, 1.0);
     } else if picture == Picture::Moon {
         // Crescent moon geometric glyph
         raster::fill_rounded_rect(canvas, w, h, cx - 5, cy - 5, 10, 10, 5, glyph);
@@ -1106,7 +1125,7 @@ fn draw_small_tile(
 }
 
 fn draw_slider(canvas: &mut [u8], w: u32, h: u32, track: Rect, value: Option<u16>, c: Colors) {
-    // Modern macOS-style 20 px tall capsule slider with white progress fill & knob.
+    // Authentic macOS Sonoma 20 px capsule slider: translucent track + pure white fill & rimmed knob.
     let bar_y = (track.y + 1) as u32;
     let bar_h = 20_u32;
     let bar_r = bar_h / 2;
@@ -1119,7 +1138,7 @@ fn draw_slider(canvas: &mut [u8], w: u32, h: u32, track: Rect, value: Option<u16
         track.w as u32,
         bar_h,
         bar_r,
-        c.border,
+        menu_chrome::premultiply(c.border, 0xb8),
     );
     raster::fill_rounded_rect(
         canvas,
@@ -1148,12 +1167,13 @@ fn draw_slider(canvas: &mut [u8], w: u32, h: u32, track: Rect, value: Option<u16
             fill_w.min(inner_w),
             bar_h - 2,
             bar_r.saturating_sub(1),
-            c.accent,
+            0xffff_ffff,
         );
     }
     let thumb_x = (track.x as u32 + fill_w.saturating_sub(17))
         .clamp((track.x + 1) as u32, (track.x + track.w - 19) as u32);
-    raster::fill_rounded_rect(canvas, w, h, thumb_x, bar_y + 1, 18, 18, 9, 0xffff_ffff);
+    raster::fill_rounded_rect(canvas, w, h, thumb_x, bar_y + 1, 18, 18, 9, 0x3300_0000);
+    raster::fill_rounded_rect(canvas, w, h, thumb_x + 1, bar_y + 2, 16, 16, 8, 0xffff_ffff);
 }
 
 fn draw_media_btn(canvas: &mut [u8], w: u32, h: u32, r: Rect, hovered: bool, c: Colors, kind: u8) {

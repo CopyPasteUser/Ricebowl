@@ -6,29 +6,59 @@
 
 use crate::lock_screen::blit_avatar;
 use crate::recipe::PanelStyle;
+use crate::text_render::{draw_rice_text, draw_rice_text_sized, rice_text_width, rice_text_width_sized};
 use crate::ui_language::{self, t};
-use crate::win10_lock::{large_text, note, Page, LINE};
-use crate::{draw_rice_text, rice_text_width};
+use crate::win10_lock::{note, Page, LINE};
 use chrono::{DateTime, Local};
 
 const PILL_W: u32 = 220;
 const PILL_H: u32 = 30;
 
-/// Blend white over the page in a rounded rectangle (the lock surface is
-/// opaque, so translucency is mixed here, not left to the compositor).
+/// Blend white over the page in an antialiased rounded rectangle (the lock
+/// surface is opaque, so translucency is mixed here, not left to the compositor).
 fn veil(buf: &mut [u8], (w, h): (u32, u32), (x, y, rw, rh): (u32, u32, u32, u32), alpha: u32) {
     let r = (rh / 2).min(rw / 2) as f32;
-    for py in y..(y + rh).min(h) {
-        for px in x..(x + rw).min(w) {
+    let max_x = (x + rw).min(w);
+    let max_y = (y + rh).min(h);
+    for py in y..max_y {
+        for px in x..max_x {
             let (dx, dy) = ((px - x) as f32 + 0.5, (py - y) as f32 + 0.5);
             let cx = dx.clamp(r, rw as f32 - r);
             let cy = dy.clamp(r, rh as f32 - r);
-            if (dx - cx).powi(2) + (dy - cy).powi(2) > r * r {
+            let dist = ((dx - cx).powi(2) + (dy - cy).powi(2)).sqrt();
+            let cov = (r + 0.5 - dist).clamp(0.0, 1.0);
+            if cov <= 0.0 {
                 continue;
             }
+            let a = ((alpha as f32) * cov).round() as u32;
             let at = ((py * w + px) * 4) as usize;
             for channel in &mut buf[at..at + 3] {
-                *channel = ((u32::from(*channel) * (255 - alpha) + 255 * alpha) / 255) as u8;
+                *channel = ((u32::from(*channel) * (255 - a) + 255 * a) / 255) as u8;
+            }
+            buf[at + 3] = 255;
+        }
+    }
+}
+
+/// Subtle 1px translucent white inner rim around a rounded rectangle.
+fn veil_rim(buf: &mut [u8], (w, h): (u32, u32), (x, y, rw, rh): (u32, u32, u32, u32), alpha: u32) {
+    let r = (rh / 2).min(rw / 2) as f32;
+    let max_x = (x + rw).min(w);
+    let max_y = (y + rh).min(h);
+    for py in y..max_y {
+        for px in x..max_x {
+            let (dx, dy) = ((px - x) as f32 + 0.5, (py - y) as f32 + 0.5);
+            let cx = dx.clamp(r, rw as f32 - r);
+            let cy = dy.clamp(r, rh as f32 - r);
+            let dist = ((dx - cx).powi(2) + (dy - cy).powi(2)).sqrt();
+            let ring = (1.0 - (dist - (r - 0.5)).abs()).clamp(0.0, 1.0);
+            if ring <= 0.0 {
+                continue;
+            }
+            let a = ((alpha as f32) * ring).round() as u32;
+            let at = ((py * w + px) * 4) as usize;
+            for channel in &mut buf[at..at + 3] {
+                *channel = ((u32::from(*channel) * (255 - a) + 255 * a) / 255) as u8;
             }
             buf[at + 3] = 255;
         }
@@ -51,37 +81,30 @@ pub fn field(size: (u32, u32)) -> (u32, u32, u32, u32) {
 
 pub fn paint(buf: &mut [u8], page: &Page, reader: bool, now: DateTime<Local>, style: &PanelStyle) {
     let (w, h) = page.size;
-    // Date over the time, both centred at the top.
-    let date_zoom = if h < 700 { 1 } else { 2 };
+    // Date over the time, both centred at the top with crisp vector type.
+    let date_px = if h < 700 { 16.0 } else { 22.0 };
     let date = ui_language::session().long_date(now.date_naive());
     let year = now.format("%Y").to_string();
     let date = date.trim_end_matches(&year).trim_end_matches([' ', ',']);
-    let date_w = (rice_text_width(date, style) + 4) * date_zoom;
+    let date_w = rice_text_width_sized(date, date_px, style);
     let top = h / 14;
-    large_text(
-        buf,
-        (w, h),
-        (w.saturating_sub(date_w) / 2, top),
-        date_zoom,
-        date,
-        style,
-    );
-    let zoom = (h / 110).clamp(4, 10);
+    let date_x = w.saturating_sub(date_w) / 2;
+    draw_rice_text_sized(buf, w, h, date_x, top + 1, date_px, date, 0x5500_0000, style);
+    draw_rice_text_sized(buf, w, h, date_x, top, date_px, date, 0xeeff_ffff, style);
+
+    let clock_px = if h < 700 { 56.0 } else { 88.0 };
     let clock = now.format("%H:%M").to_string();
-    let clock_w = (rice_text_width(&clock, style) + 4) * zoom;
-    large_text(
-        buf,
-        (w, h),
-        (w.saturating_sub(clock_w) / 2, top + date_zoom * LINE),
-        zoom,
-        &clock,
-        style,
-    );
+    let clock_w = rice_text_width_sized(&clock, clock_px, style);
+    let clock_x = w.saturating_sub(clock_w) / 2;
+    let clock_y = top + (date_px as u32) + 8;
+    draw_rice_text_sized(buf, w, h, clock_x, clock_y + 2, clock_px, &clock, 0x5500_0000, style);
+    draw_rice_text_sized(buf, w, h, clock_x, clock_y, clock_px, &clock, 0xffff_ffff, style);
 
     // Picture and name.
     let (avatar, av_y) = column(page.size);
     let av_x = w.saturating_sub(avatar) / 2;
-    veil(buf, (w, h), (av_x, av_y, avatar, avatar), 110);
+    veil(buf, (w, h), (av_x, av_y, avatar, avatar), 96);
+    veil_rim(buf, (w, h), (av_x, av_y, avatar, avatar), 85);
     if let Some(picture) = page.avatar {
         blit_avatar(buf, w, h, av_x, av_y, avatar, true, picture);
     } else {
@@ -92,34 +115,29 @@ pub fn paint(buf: &mut [u8], page: &Page, reader: bool, now: DateTime<Local>, st
             .unwrap_or('?')
             .to_uppercase()
             .to_string();
-        let iw = rice_text_width(&initial, style) * 2;
-        large_text(
+        let init_px = if h < 700 { 26.0 } else { 32.0 };
+        let iw = rice_text_width_sized(&initial, init_px, style);
+        draw_rice_text_sized(
             buf,
-            (w, h),
-            (
-                av_x + avatar.saturating_sub(iw) / 2,
-                av_y + avatar.saturating_sub(2 * LINE) / 2,
-            ),
-            2,
+            w,
+            h,
+            av_x + avatar.saturating_sub(iw) / 2,
+            av_y + avatar.saturating_sub(init_px as u32) / 2,
+            init_px,
             &initial,
+            0xffff_ffff,
             style,
         );
     }
     let name_w = rice_text_width(page.username, style);
-    draw_rice_text(
-        buf,
-        w,
-        h,
-        w.saturating_sub(name_w) / 2,
-        av_y + avatar + 12,
-        page.username,
-        0xffff_ffff,
-        style,
-    );
+    let name_x = w.saturating_sub(name_w) / 2;
+    draw_rice_text(buf, w, h, name_x, av_y + avatar + 13, page.username, 0x5500_0000, style);
+    draw_rice_text(buf, w, h, name_x, av_y + avatar + 12, page.username, 0xffff_ffff, style);
 
     // Password pill with the arrow at its end once something is typed.
     let (px, py, pw, ph) = field(page.size);
-    veil(buf, (w, h), (px, py, pw, ph), 70);
+    veil(buf, (w, h), (px, py, pw, ph), 72);
+    veil_rim(buf, (w, h), (px, py, pw, ph), 65);
     if page.typed == 0 {
         let hint = t("Enter Password");
         let hw = rice_text_width(hint, style);

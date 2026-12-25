@@ -487,10 +487,30 @@ fn draw_notice_card(
     muted: u32,
     style: &PanelStyle,
 ) {
-    raster::fill_rounded_rect(canvas, w, h, x, y, cw, ch, radius, border);
+    raster::fill_rounded_rect(
+        canvas,
+        w,
+        h,
+        x,
+        y,
+        cw,
+        ch,
+        radius,
+        menu_chrome::premultiply(border, 0xcc),
+    );
     let (ix, iy, iw, ih) = (x + 1, y + 1, cw - 2, ch - 2);
     let inner = radius.saturating_sub(1);
-    raster::fill_rounded_rect(canvas, w, h, ix, iy, iw, ih, inner, card);
+    raster::fill_rounded_rect(
+        canvas,
+        w,
+        h,
+        ix,
+        iy,
+        iw,
+        ih,
+        inner,
+        menu_chrome::premultiply(card, 0xe6),
+    );
     let app = if notice.app_name.is_empty() {
         t("Notifications")
     } else {

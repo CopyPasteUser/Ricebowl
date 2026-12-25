@@ -320,7 +320,14 @@ fn centred(
 
 fn card(canvas: &mut [u8], size: (u32, u32), colors: &Palette) {
     canvas.fill(0);
-    pix(canvas, size).round_rect((0.0, 0.0, size.0 as f32, size.1 as f32), 22.0, colors.card);
+    let rim = if (colors.card & 0xff) < 0x80 { 0x38ff_ffff } else { 0x2200_0000 };
+    let mut p = pix(canvas, size);
+    p.round_rect((0.0, 0.0, size.0 as f32, size.1 as f32), 22.0, rim);
+    p.round_rect(
+        (1.0, 1.0, (size.0 as f32 - 2.0).max(1.0), (size.1 as f32 - 2.0).max(1.0)),
+        21.0,
+        colors.card,
+    );
 }
 
 fn pix(canvas: &mut [u8], size: (u32, u32)) -> Pix<'_> {
@@ -399,8 +406,7 @@ pub fn paint_analog(canvas: &mut [u8], size: (u32, u32), sample: &Sample, style:
     p.disc(cx, cy, 1.6, colors.face);
 }
 
-/// Text drawn `zoom` times larger (the card's own colours, unlike the lock
-/// screen's white large text): painted into a scratch strip, then blended in.
+/// Crisp arbitrary-size vector text replacing legacy pixel-zoom.
 #[allow(clippy::too_many_arguments)]
 fn zoomed(
     canvas: &mut [u8],
@@ -412,33 +418,10 @@ fn zoomed(
     style: &PanelStyle,
     zoom: u32,
 ) {
-    let line = crate::win10_lock::LINE;
-    let (tw, th) = ((rice_text_width(value, style) + 4) * zoom, line * zoom);
-    let k = paint_factor();
-    let (pw, ph) = (
-        (tw as f32 * k).ceil() as usize,
-        (th as f32 * k).ceil() as usize,
+    let px = (zoom as f32) * 13.5;
+    crate::text_render::draw_rice_text_sized(
+        canvas, size.0, size.1, x_left, y_top, px, value, color, style,
     );
-    let mut part = vec![0u8; pw * ph * 4];
-    crate::raster::with_paint_zoom(zoom, || {
-        draw_rice_text(&mut part, tw / zoom, line, 0, 2, value, color, style);
-    });
-    let mut p = pix(canvas, size);
-    let x0 = (x_left as f32 * k) as usize;
-    let y0 = (y_top as f32 * k) as usize;
-    for y in 0..ph {
-        for x in 0..pw {
-            let at = (y * pw + x) * 4;
-            let a = part[at + 3];
-            if a > 0 {
-                let color = u32::from(a) << 24
-                    | (u32::from(part[at + 2]) * 255 / u32::from(a)).min(255) << 16
-                    | (u32::from(part[at + 1]) * 255 / u32::from(a)).min(255) << 8
-                    | (u32::from(part[at]) * 255 / u32::from(a)).min(255);
-                p.blend(x0 + x, y0 + y, color, 1.0);
-            }
-        }
-    }
 }
 
 pub fn paint_digital(
@@ -456,17 +439,17 @@ pub fn paint_digital(
     }
     let colors = palette(style);
     card(canvas, size, &colors);
-    let zoom = 3;
-    let tw = (rice_text_width(clock, style) + 4) * zoom;
+    let px = 40.5_f32;
+    let tw = crate::text_render::rice_text_width_sized(clock, px, style);
     zoomed(
         canvas,
         size,
         size.0.saturating_sub(tw) / 2,
-        10,
+        14,
         clock,
         colors.text,
         style,
-        zoom,
+        3,
     );
     let date = ui_language::session().long_date(sample.now.date_naive());
     let year = sample.now.format("%Y").to_string();

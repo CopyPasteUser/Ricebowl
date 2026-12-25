@@ -20,12 +20,12 @@ use crate::{
     ui_language::{t, tf},
 };
 
-pub const SWITCHER_TILE: u32 = 68;
-pub const SWITCHER_ICON: u32 = 48;
+pub const SWITCHER_TILE: u32 = 80;
+pub const SWITCHER_ICON: u32 = 56;
 pub const SWITCHER_GAP: u32 = 10;
 pub const SWITCHER_PAD_X: u32 = 18;
 pub const SWITCHER_PAD_TOP: u32 = 16;
-pub const SWITCHER_HEIGHT: u32 = 114;
+pub const SWITCHER_HEIGHT: u32 = 128;
 pub const MAX_SWITCHER_APPS: usize = 10;
 
 pub const MIN_SPACES: usize = 1;
@@ -256,7 +256,7 @@ pub fn paint_app_switcher(canvas: &mut [u8], state: &AppSwitcherState, style: &P
     let is_dark = style.active_scheme == ColorScheme::Dark;
     let (surface, border, ink, accent) = theme_colors(style);
     let radius = 18.0;
-    let pill_bg = if is_dark {
+    let _pill_bg = if is_dark {
         menu_chrome::blend(surface, 0xffff_ffff, 28)
     } else {
         menu_chrome::blend(surface, 0xff00_0000, 18)
@@ -285,6 +285,8 @@ pub fn paint_app_switcher(canvas: &mut [u8], state: &AppSwitcherState, style: &P
         let tx = state.tile_x(i);
         let ty = SWITCHER_PAD_TOP;
         if i == active_idx {
+            let sel_edge = if is_dark { 0x66ff_ffff } else { 0x4400_0000 };
+            let sel_fill = if is_dark { 0x38ff_ffff } else { 0x1e00_0000 };
             raster::fill_rounded_rect(
                 canvas,
                 w,
@@ -293,19 +295,19 @@ pub fn paint_app_switcher(canvas: &mut [u8], state: &AppSwitcherState, style: &P
                 ty,
                 SWITCHER_TILE,
                 SWITCHER_TILE,
-                12,
-                accent,
+                14,
+                sel_edge,
             );
             raster::fill_rounded_rect(
                 canvas,
                 w,
                 h,
-                tx + 2,
-                ty + 2,
-                SWITCHER_TILE - 4,
-                SWITCHER_TILE - 4,
-                10,
-                pill_bg,
+                tx + 1,
+                ty + 1,
+                SWITCHER_TILE - 2,
+                SWITCHER_TILE - 2,
+                13,
+                sel_fill,
             );
         }
         let ix = tx + (SWITCHER_TILE - SWITCHER_ICON) / 2;
@@ -581,6 +583,15 @@ fn layout_mission_cards(
 }
 
 pub fn paint_mission_control(canvas: &mut [u8], state: &MissionControlState, style: &PanelStyle) {
+    paint_mission_control_with_previews(canvas, state, style, &[]);
+}
+
+pub fn paint_mission_control_with_previews(
+    canvas: &mut [u8],
+    state: &MissionControlState,
+    style: &PanelStyle,
+    previews: &[Option<std::rc::Rc<crate::window_preview::Preview>>],
+) {
     let (w, h) = (state.width, state.height);
     let is_dark = style.active_scheme == ColorScheme::Dark;
     let (surface, border, ink, accent) = if style.has(crate::recipe::Feature::Win10Taskbar) {
@@ -687,65 +698,115 @@ pub fn paint_mission_control(canvas: &mut [u8], state: &MissionControlState, sty
             raster::fill_rounded_rect(canvas, w, h, cx, cy, cw, ch, 12, border);
             raster::fill_rounded_rect(canvas, w, h, cx + 1, cy + 1, cw - 2, ch - 2, 11, surface);
 
-            // Top mini-chrome strip inside card (subtle titlebar hint)
+            // Top mini-chrome strip inside card (subtle titlebar hint + window dots)
             raster::fill_rounded_rect(canvas, w, h, cx + 1, cy + 1, cw - 2, 24, 11, pill);
-            let app_lbl = fit_text(&card.app_name, cw.saturating_sub(24), style);
-            draw_rice_text(canvas, w, h, cx + 12, cy + 7, &app_lbl, ink, style);
+            let dot_y = cy + 10;
+            for (d, dot_col) in [0xffff_5f57_u32, 0xfffe_bc2e, 0xff28_c840].iter().enumerate() {
+                raster::fill_rounded_rect(
+                    canvas,
+                    w,
+                    h,
+                    cx + 10 + d as u32 * 12,
+                    dot_y,
+                    7,
+                    7,
+                    4,
+                    *dot_col,
+                );
+            }
+            let app_lbl = fit_text(&card.app_name, cw.saturating_sub(56), style);
+            draw_rice_text(canvas, w, h, cx + 48, cy + 7, &app_lbl, ink, style);
 
-            // App icon + window title
-            draw_app_icon_or_monogram(
-                canvas,
-                w,
-                h,
-                cx + 14,
-                cy + 36,
-                32,
-                &card.app_id,
-                &card.app_name,
-                accent,
-                style,
-            );
-            let title_text = if card.title.is_empty() {
-                &card.app_name
+            let live_preview = previews.get(idx).and_then(|p| p.as_deref());
+            if let Some(preview) = live_preview {
+                let pic_x = cx + 2;
+                let pic_y = cy + 25;
+                let pic_w = cw.saturating_sub(4);
+                let pic_h = ch.saturating_sub(27);
+                let pw = preview.width.max(1);
+                let ph = preview.height.max(1);
+                let fit_scale = (pic_w as f32 / pw as f32).min(pic_h as f32 / ph as f32);
+                let dw = ((pw as f32 * fit_scale).round() as u32).max(1).min(pic_w);
+                let dh = ((ph as f32 * fit_scale).round() as u32).max(1).min(pic_h);
+                let dx = pic_x + pic_w.saturating_sub(dw) / 2;
+                let dy = pic_y + pic_h.saturating_sub(dh) / 2;
+                let target = raster::scaled_rect(dx, dy, dw, dh);
+                let (_, _, buf_w, buf_h) = raster::scaled_rect(0, 0, w, h);
+                raster::blit_rgba_px(canvas, (buf_w, buf_h), target, (pw, ph), |px, py| {
+                    preview.pixel(px, py)
+                });
+                // Translucent dark caption pill at bottom-left over live preview.
+                let title_text = if card.title.is_empty() {
+                    &card.app_name
+                } else {
+                    &card.title
+                };
+                let fitted = fit_text(title_text, cw.saturating_sub(44), style);
+                let tw = rice_text_width(&fitted, style) + 34;
+                let cap_y = cy + ch.saturating_sub(28);
+                raster::fill_rounded_rect(
+                    canvas, w, h, cx + 10, cap_y, tw.min(cw.saturating_sub(20)), 20, 7, 0xb818_1c24,
+                );
+                draw_app_icon_or_monogram(
+                    canvas, w, h, cx + 14, cap_y + 2, 16, &card.app_id, &card.app_name, accent, style,
+                );
+                draw_rice_text(canvas, w, h, cx + 34, cap_y + 4, &fitted, 0xffff_ffff, style);
             } else {
-                &card.title
-            };
-            let fitted = fit_text(title_text, cw.saturating_sub(62), style);
-            draw_rice_text(canvas, w, h, cx + 54, cy + 44, &fitted, ink, style);
+                // App icon + window title fallback
+                draw_app_icon_or_monogram(
+                    canvas,
+                    w,
+                    h,
+                    cx + 14,
+                    cy + 36,
+                    32,
+                    &card.app_id,
+                    &card.app_name,
+                    accent,
+                    style,
+                );
+                let title_text = if card.title.is_empty() {
+                    &card.app_name
+                } else {
+                    &card.title
+                };
+                let fitted = fit_text(title_text, cw.saturating_sub(62), style);
+                draw_rice_text(canvas, w, h, cx + 54, cy + 44, &fitted, ink, style);
 
-            // Relative size / window state pill at bottom-left
-            let state_word = if card.maximized {
-                t("Maximized")
-            } else if card.minimized {
-                t("Minimized")
-            } else if card.active {
-                t("Active")
-            } else {
-                t("Window")
-            };
-            let sw = rice_text_width(state_word, style) + 14;
-            let badge_y = cy + ch.saturating_sub(28);
-            raster::fill_rounded_rect(
-                canvas,
-                w,
-                h,
-                cx + 14,
-                badge_y,
-                sw,
-                18,
-                6,
-                if card.active { accent } else { pill },
-            );
-            draw_rice_text(
-                canvas,
-                w,
-                h,
-                cx + 21,
-                badge_y + 4,
-                state_word,
-                if card.active { 0xffff_ffff } else { muted },
-                style,
-            );
+                // Relative size / window state pill at bottom-left
+                let state_word = if card.maximized {
+                    t("Maximized")
+                } else if card.minimized {
+                    t("Minimized")
+                } else if card.active {
+                    t("Active")
+                } else {
+                    t("Window")
+                };
+                let sw = rice_text_width(state_word, style) + 14;
+                let badge_y = cy + ch.saturating_sub(28);
+                raster::fill_rounded_rect(
+                    canvas,
+                    w,
+                    h,
+                    cx + 14,
+                    badge_y,
+                    sw,
+                    18,
+                    6,
+                    if card.active { accent } else { pill },
+                );
+                draw_rice_text(
+                    canvas,
+                    w,
+                    h,
+                    cx + 21,
+                    badge_y + 4,
+                    state_word,
+                    if card.active { 0xffff_ffff } else { muted },
+                    style,
+                );
+            }
         }
     }
 

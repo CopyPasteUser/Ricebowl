@@ -126,10 +126,20 @@ def swaylock_argv(locker: str, environment: Mapping[str, str] | None = None) -> 
             for output, path in scene.images:
                 argv.extend(("--image", f"{output}:{path}"))
             argv.extend(("--scaling", "stretch"))
+        try:
+            from . import meridian_settings
+            raw_accent = meridian_settings.load_appearance_accent(env).lstrip("#")
+            accent_hex = raw_accent if len(raw_accent) == 6 else "2b6ef2"
+        except Exception:  # noqa: BLE001 - fall back to default Meridian accent
+            accent_hex = "2b6ef2"
+        overrides = {
+            "--key-hl-color": accent_hex,
+            "--inside-ver-color": f"{accent_hex}e6",
+        }
         for option, value in MERIDIAN_SWAYLOCK_OPTIONS:
             argv.append(option)
             if value is not None:
-                argv.append(value)
+                argv.append(overrides.get(option, value))
         if scene is not None:
             argv.extend(("--indicator-radius", str(scene.radius),
                          "--indicator-thickness", str(scene.thickness)))

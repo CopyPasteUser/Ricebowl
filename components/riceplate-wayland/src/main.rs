@@ -1441,6 +1441,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             );
             let (ow, oh) = if recipe.has(Feature::Win10Taskbar) {
                 (win10_tray::WIN10_OSD_WIDTH, win10_tray::WIN10_OSD_HEIGHT)
+            } else if recipe.has(Feature::MeridianDock) {
+                (MERIDIAN_OSD_SIZE, MERIDIAN_OSD_SIZE)
             } else {
                 (osd::WIDTH, osd::HEIGHT)
             };
@@ -1448,6 +1450,10 @@ fn main() -> Result<(), Box<dyn Error>> {
                 surface.set_anchor(Anchor::TOP | Anchor::LEFT);
                 surface.set_size(ow, oh);
                 surface.set_margin(48, 0, 0, -(MAX_WIDTH as i32));
+            } else if recipe.has(Feature::MeridianDock) {
+                surface.set_anchor(Anchor::BOTTOM);
+                surface.set_size(ow, oh);
+                surface.set_margin(0, 0, -(MAX_WIDTH as i32), 0);
             } else {
                 surface.set_anchor(Anchor::TOP | Anchor::RIGHT);
                 surface.set_size(ow, oh);
@@ -2450,7 +2456,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             // to learn whether it failed. Idle shells keep no poll.
             (!app.app_launches.is_empty() || !app.helper_launches.is_empty())
                 .then_some(Duration::from_millis(250)),
-            (!app.dock_launching.is_empty()).then_some(Duration::from_millis(100)),
+            (!app.dock_launching.is_empty()).then_some(anim::FRAME),
             // One wake-up per frame only while Spotlight or Launchpad fades in; idle = none.
             app.overlay_fading(Instant::now()).then_some(anim::FRAME),
             (app.dock_slide_animating(Instant::now()) || app.dock_slide_collapse)
@@ -2534,6 +2540,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             app.redraw_meridian_menubar_dropdown();
             app.redraw_meridian_desktop_menu();
             app.redraw_notif_drawer();
+            app.redraw_app_switcher();
+            app.redraw_meridian_dock_menu();
         }
         if !startup_trimmed && Instant::now() >= startup_trim_at {
             startup_trimmed = true;
@@ -3292,6 +3300,7 @@ struct MeridianDockMenuLayer {
     selected: usize,
     hovered: Option<usize>,
     pressed: Option<usize>,
+    fade: anim::Tween,
 }
 
 struct MeridianMenubarDropdownLayer {
@@ -3330,6 +3339,7 @@ struct MeridianAppSwitcherLayer {
     configured: bool,
     state: meridian_windows::AppSwitcherState,
     phantom_size: Option<(u32, u32)>,
+    fade: anim::Tween,
 }
 
 struct MeridianMissionControlLayer {
@@ -7944,6 +7954,11 @@ impl RicePlate {
             selected: 0,
             hovered: None,
             pressed: None,
+            fade: anim::Tween::new(
+                Instant::now(),
+                Duration::from_millis(120),
+                self.recipe.look.reduce_motion,
+            ),
         });
         self.dock_menu_focused = false;
     }
@@ -8027,6 +8042,11 @@ impl RicePlate {
             selected: 0,
             hovered: None,
             pressed: None,
+            fade: anim::Tween::new(
+                Instant::now(),
+                Duration::from_millis(120),
+                self.recipe.look.reduce_motion,
+            ),
         });
         self.dock_menu_focused = false;
     }
@@ -8109,6 +8129,7 @@ impl RicePlate {
         raster::with_paint_scale(plan.scale120, || {
             meridian_dock::paint_menu(canvas, width, height, &menu.rows, highlighted, &self.recipe);
         });
+        anim::scale_alpha(canvas, menu.fade.fade(Instant::now()));
         self.surface_scales.apply(surface, (width, height), plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if buffer.attach_to(surface).is_ok() {
@@ -8545,7 +8566,18 @@ impl RicePlate {
                 &self.recipe,
             );
         });
-        anim::scale_alpha(canvas, menu.fade.fade(Instant::now()));
+        if self.recipe.has(Feature::MeridianDock) {
+            let max_px = (10 * plan.scale120 / 120) as usize;
+            anim::slide_down_fade(
+                canvas,
+                plan.buffer.0 as usize,
+                plan.buffer.1 as usize,
+                max_px,
+                menu.fade.progress(Instant::now()),
+            );
+        } else {
+            anim::scale_alpha(canvas, menu.fade.fade(Instant::now()));
+        }
         self.surface_scales.apply(surface, (width, height), plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if buffer.attach_to(surface).is_ok() {
@@ -8986,6 +9018,11 @@ impl RicePlate {
             configured: false,
             state,
             phantom_size,
+            fade: anim::Tween::new(
+                Instant::now(),
+                Duration::from_millis(120),
+                self.recipe.look.reduce_motion,
+            ),
         });
         self.app_switcher_focused = false;
     }
@@ -9057,6 +9094,7 @@ impl RicePlate {
                 meridian_windows::paint_app_switcher(canvas, &layer.state, &self.recipe);
             }
         });
+        anim::scale_alpha(canvas, layer.fade.fade(Instant::now()));
         self.surface_scales.apply(surface, (width, height), plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if buffer.attach_to(surface).is_ok() {
@@ -9188,21 +9226,31 @@ impl RicePlate {
         ) else {
             return;
         };
-        let previews: Vec<Option<std::rc::Rc<window_preview::Preview>>> = if layer.state.ten {
-            layer
-                .state
-                .cards
-                .iter()
-                .map(|c| self.tasks.get(c.window_index).and_then(|t| self.previews.get(&t.handle)))
-                .collect()
-        } else {
-            Vec::new()
-        };
+        let previews: Vec<Option<std::rc::Rc<window_preview::Preview>>> =
+            if layer.state.ten || self.recipe.has(Feature::MeridianDock) {
+                layer
+                    .state
+                    .cards
+                    .iter()
+                    .map(|c| {
+                        self.tasks
+                            .get(c.window_index)
+                            .and_then(|t| self.previews.get(&t.handle))
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            };
         raster::with_paint_scale(plan.scale120, || {
             if layer.state.ten {
                 win10_task_view::paint_with_previews(canvas, &layer.state, &self.recipe, &previews);
             } else {
-                meridian_windows::paint_mission_control(canvas, &layer.state, &self.recipe);
+                meridian_windows::paint_mission_control_with_previews(
+                    canvas,
+                    &layer.state,
+                    &self.recipe,
+                    &previews,
+                );
             }
         });
         anim::scale_alpha(canvas, layer.fade.fade(Instant::now()));
@@ -9478,7 +9526,18 @@ impl RicePlate {
                 );
             }
         });
-        anim::scale_alpha(canvas, cc.fade.fade(Instant::now()));
+        if is_phantom_cc {
+            anim::scale_alpha(canvas, cc.fade.fade(Instant::now()));
+        } else {
+            let max_px = (12 * plan.scale120 / 120) as usize;
+            anim::slide_down_fade(
+                canvas,
+                plan.buffer.0 as usize,
+                plan.buffer.1 as usize,
+                max_px,
+                cc.fade.progress(Instant::now()),
+            );
+        }
         self.surface_scales.apply(surface, (width, height), plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if buffer.attach_to(surface).is_ok() {
@@ -10006,7 +10065,14 @@ impl RicePlate {
                 sp.fade.progress(Instant::now()),
             );
         } else {
-            anim::scale_alpha(canvas, sp.fade.fade(Instant::now()));
+            let max_px = (12 * plan.scale120 / 120) as usize;
+            anim::slide_down_fade(
+                canvas,
+                plan.buffer.0 as usize,
+                plan.buffer.1 as usize,
+                max_px,
+                sp.fade.progress(Instant::now()),
+            );
         }
         self.surface_scales.apply(surface, (width, height), plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
@@ -10155,6 +10221,11 @@ impl RicePlate {
                 .notif_drawer
                 .as_ref()
                 .is_some_and(|l| l.fade.active(now))
+            || self
+                .app_switcher
+                .as_ref()
+                .is_some_and(|l| l.fade.active(now))
+            || self.dock_menu.as_ref().is_some_and(|l| l.fade.active(now))
     }
 
     fn close_launchpad(&mut self) {
@@ -11067,7 +11138,7 @@ impl RicePlate {
                 );
             }
         });
-        if self.recipe.has(Feature::Win10Taskbar) {
+        if self.recipe.has(Feature::Win10Taskbar) || self.recipe.has(Feature::MeridianDock) {
             let max_px = (96 * plan.scale120 / 120) as usize;
             anim::slide_from_right_fade(
                 canvas,
@@ -12838,6 +12909,10 @@ impl RicePlate {
                 let accent = win10_taskbar::Win10Prefs::load_default().accent_argb();
                 raster::with_paint_scale(plan.scale120, || {
                     paint_rubber_band_accent(pixels, logical.0, logical.1, &band, accent);
+                });
+            } else if self.recipe.has(Feature::MeridianDock) {
+                raster::with_paint_scale(plan.scale120, || {
+                    paint_rubber_band_meridian(pixels, logical.0, logical.1, &band);
                 });
             } else {
                 paint_rubber_band_scaled(pixels, logical, plan.scale120, &band);
@@ -18666,6 +18741,8 @@ impl RicePlate {
         }
         let (ow, oh) = if self.recipe.has(Feature::Win10Taskbar) {
             (win10_tray::WIN10_OSD_WIDTH, win10_tray::WIN10_OSD_HEIGHT)
+        } else if self.recipe.has(Feature::MeridianDock) && !notice.alert {
+            (MERIDIAN_OSD_SIZE, MERIDIAN_OSD_SIZE)
         } else {
             (osd::WIDTH, osd::HEIGHT)
         };
@@ -18697,9 +18774,17 @@ impl RicePlate {
                 return;
             }
         };
-        raster::with_paint_scale(plan.scale120, || paint_osd(canvas, &self.recipe, notice));
+        raster::with_paint_scale(plan.scale120, || {
+            if self.recipe.has(Feature::MeridianDock) && !notice.alert {
+                paint_osd_meridian_sized(canvas, ow, oh, &self.recipe, notice);
+            } else {
+                paint_osd(canvas, &self.recipe, notice);
+            }
+        });
         if self.recipe.has(Feature::Win10Taskbar) {
             layer.surface.set_margin(48, 0, 0, 48);
+        } else if self.recipe.has(Feature::MeridianDock) && !notice.alert {
+            layer.surface.set_margin(0, 0, 96, 0);
         } else {
             layer
                 .surface
@@ -18722,6 +18807,8 @@ impl RicePlate {
             layer.pool = None;
             if self.recipe.has(Feature::Win10Taskbar) {
                 layer.surface.set_margin(48, 0, 0, -(MAX_WIDTH as i32));
+            } else if self.recipe.has(Feature::MeridianDock) {
+                layer.surface.set_margin(0, 0, -(MAX_WIDTH as i32), 0);
             } else {
                 layer
                     .surface
@@ -23754,47 +23841,102 @@ fn paint_osd_balloon(canvas: &mut [u8], style: &PanelStyle, notice: &osd::Notice
 /// icon and a segmented level bar. Values come from the same notice as every
 /// other rice, so they stay real; there is no text, the accessible label is
 /// unchanged.
+const MERIDIAN_OSD_SIZE: u32 = 172;
+
 fn paint_osd_meridian(canvas: &mut [u8], style: &PanelStyle, notice: &osd::Notice) {
+    paint_osd_meridian_sized(canvas, osd::WIDTH, osd::HEIGHT, style, notice);
+}
+
+fn paint_osd_meridian_sized(
+    canvas: &mut [u8],
+    w: u32,
+    h: u32,
+    style: &PanelStyle,
+    notice: &osd::Notice,
+) {
     use crate::meridian_glyphs::{self as glyphs, Shape};
-    let (w, h) = (osd::WIDTH, osd::HEIGHT);
     for byte in canvas.iter_mut() {
         *byte = 0;
     }
+    let ink = style.foreground | 0xff00_0000;
+    let bg = style.background | 0xff00_0000;
+    let rim = if style.active_scheme == recipe::ColorScheme::Dark {
+        0xffff_ffff
+    } else {
+        0xff00_0000
+    };
+    let radius = if h >= 120 { 22.0 } else { 18.0 };
+    let border = Shape::RRect {
+        c: (w as f32 / 2.0, h as f32 / 2.0),
+        half: (w as f32 / 2.0 - 0.5, h as f32 / 2.0 - 0.5),
+        r: radius,
+    };
     let panel = Shape::RRect {
         c: (w as f32 / 2.0, h as f32 / 2.0),
-        half: (w as f32 / 2.0 - 1.0, h as f32 / 2.0 - 1.0),
-        r: 18.0,
+        half: (w as f32 / 2.0 - 1.5, h as f32 / 2.0 - 1.5),
+        r: (radius - 1.0).max(1.0),
     };
-    let ink = style.foreground | 0xff00_0000;
-    glyphs::paint(canvas, w, h, &[panel], style.background | 0xff00_0000, 0.92);
-    let icon_c = (36.0_f32, h as f32 / 2.0);
-    if notice.is_brightness() {
-        let sun = glyphs::sun_shapes(icon_c.0, icon_c.1);
-        let big: Vec<Shape> = sun.iter().map(|s| s.scaled(1.7, icon_c)).collect();
-        glyphs::paint(canvas, w, h, &big, ink, 1.0);
-    } else {
-        let level = notice.fill.unwrap_or(0);
-        let muted = notice.fill == Some(0) && notice.value != "0%";
-        let layers = glyphs::audio_layers(icon_c.0, icon_c.1, level, muted, notice.fill.is_some());
-        let big = layers.scaled(1.7, icon_c);
-        glyphs::paint(canvas, w, h, &big.dim, ink, 0.35);
-        glyphs::paint(canvas, w, h, &big.ink, ink, 1.0);
-    }
-    // Segmented bar: 16 rounded segments, filled by the real percentage.
+    glyphs::paint(canvas, w, h, &[border], rim, 0.22);
+    glyphs::paint(canvas, w, h, &[panel], bg, 0.88);
     let segments = 16_u32;
     let lit = notice
         .fill
         .map_or(0, |p| (u32::from(p.min(100)) * segments + 50) / 100);
-    let (x0, x1) = (68.0_f32, w as f32 - 18.0);
-    let pitch = (x1 - x0) / segments as f32;
-    for i in 0..segments {
-        let seg = Shape::RRect {
-            c: (x0 + pitch * (i as f32 + 0.5), h as f32 / 2.0),
-            half: (pitch * 0.5 - 1.1, 5.5),
-            r: 2.0,
-        };
-        let alpha = if i < lit { 1.0 } else { 0.28 };
-        glyphs::paint(canvas, w, h, &[seg], ink, alpha);
+    if h >= 120 {
+        // Authentic centered square macOS volume/brightness HUD.
+        let icon_c = (w as f32 / 2.0, h as f32 * 0.42);
+        let scale = 3.1_f32;
+        if notice.is_brightness() {
+            let sun = glyphs::sun_shapes(icon_c.0, icon_c.1);
+            let big: Vec<Shape> = sun.iter().map(|s| s.scaled(scale, icon_c)).collect();
+            glyphs::paint(canvas, w, h, &big, ink, 1.0);
+        } else {
+            let level = notice.fill.unwrap_or(0);
+            let muted = notice.fill == Some(0) && notice.value != "0%";
+            let layers =
+                glyphs::audio_layers(icon_c.0, icon_c.1, level, muted, notice.fill.is_some());
+            let big = layers.scaled(scale, icon_c);
+            glyphs::paint(canvas, w, h, &big.dim, ink, 0.35);
+            glyphs::paint(canvas, w, h, &big.ink, ink, 1.0);
+        }
+        let (x0, x1) = (18.0_f32, w as f32 - 18.0);
+        let pitch = (x1 - x0) / segments as f32;
+        let bar_y = h as f32 - 26.0;
+        for i in 0..segments {
+            let seg = Shape::RRect {
+                c: (x0 + pitch * (i as f32 + 0.5), bar_y),
+                half: (pitch * 0.5 - 1.1, 3.5),
+                r: 1.5,
+            };
+            let alpha = if i < lit { 1.0 } else { 0.28 };
+            glyphs::paint(canvas, w, h, &[seg], ink, alpha);
+        }
+    } else {
+        let icon_c = (36.0_f32, h as f32 / 2.0);
+        if notice.is_brightness() {
+            let sun = glyphs::sun_shapes(icon_c.0, icon_c.1);
+            let big: Vec<Shape> = sun.iter().map(|s| s.scaled(1.7, icon_c)).collect();
+            glyphs::paint(canvas, w, h, &big, ink, 1.0);
+        } else {
+            let level = notice.fill.unwrap_or(0);
+            let muted = notice.fill == Some(0) && notice.value != "0%";
+            let layers =
+                glyphs::audio_layers(icon_c.0, icon_c.1, level, muted, notice.fill.is_some());
+            let big = layers.scaled(1.7, icon_c);
+            glyphs::paint(canvas, w, h, &big.dim, ink, 0.35);
+            glyphs::paint(canvas, w, h, &big.ink, ink, 1.0);
+        }
+        let (x0, x1) = (68.0_f32, w as f32 - 18.0);
+        let pitch = (x1 - x0) / segments as f32;
+        for i in 0..segments {
+            let seg = Shape::RRect {
+                c: (x0 + pitch * (i as f32 + 0.5), h as f32 / 2.0),
+                half: (pitch * 0.5 - 1.1, 5.5),
+                r: 2.0,
+            };
+            let alpha = if i < lit { 1.0 } else { 0.28 };
+            glyphs::paint(canvas, w, h, &[seg], ink, alpha);
+        }
     }
 }
 
@@ -27139,6 +27281,29 @@ fn paint_rubber_band_accent(
     let fill = (alpha << 24) | (r << 16) | (g << 8) | b;
     let edge = 0xff00_0000 | (accent & 0x00ff_ffff);
     fill_rect(canvas, width, height, x, y, w, h, fill);
+    fill_rect(canvas, width, height, x, y, w, 1, edge);
+    fill_rect(canvas, width, height, x, y + h.saturating_sub(1), w, 1, edge);
+    fill_rect(canvas, width, height, x, y, 1, h, edge);
+    fill_rect(canvas, width, height, x + w.saturating_sub(1), y, 1, h, edge);
+}
+
+/// Frosted neutral macOS desktop selection marquee (premultiplied ARGB).
+fn paint_rubber_band_meridian(
+    canvas: &mut [u8],
+    width: u32,
+    height: u32,
+    band: &desktop_pointer::Rect,
+) {
+    canvas.fill(0);
+    let x = band.x.max(0.0) as u32;
+    let y = band.y.max(0.0) as u32;
+    let w = band.w as u32;
+    let h = band.h as u32;
+    if w == 0 || h == 0 {
+        return;
+    }
+    fill_rect(canvas, width, height, x, y, w, h, 0x3333_3333);
+    let edge = 0xaa9e_a2aa;
     fill_rect(canvas, width, height, x, y, w, 1, edge);
     fill_rect(canvas, width, height, x, y + h.saturating_sub(1), w, 1, edge);
     fill_rect(canvas, width, height, x, y, 1, h, edge);

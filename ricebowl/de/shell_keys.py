@@ -77,8 +77,11 @@ def apply(keyboard: ET.Element, rice: str, env: Mapping[str, str] | None = None)
     used = {binding.get("key") for binding in keyboard.findall("keybind")}
     rows = [_execute(item["key"], MARKER + item["command"]) for item in custom]
     for binding in rows + _shared(window_chrome._ricebowl_cli()):
-        if binding.get("key") not in used:
-            used.add(binding.get("key"))
+        key = binding.get("key")
+        if rice == "meridian" and key == "W-v":
+            continue
+        if key not in used:
+            used.add(key)
             keyboard.append(binding)
     if rice == "phantom":
         window_chrome._add_super_cancel(keyboard)

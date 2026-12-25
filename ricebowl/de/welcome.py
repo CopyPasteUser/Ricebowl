@@ -237,6 +237,29 @@ def launch() -> int:
                 cr.set_line_width(2)
                 cr.rectangle(10, 10, width * 0.46, height - 24)
                 cr.stroke()
+            elif key == "meridian":
+                # Top translucent menu bar
+                cr.set_source_rgba(*pn, 0.88)
+                cr.rectangle(0, 0, width, 7)
+                cr.fill()
+                # Floating rounded app window with traffic-light dots
+                cr.set_source_rgba(1, 1, 1, 0.92)
+                cr.rectangle(14, 12, width * 0.54, height - 28)
+                cr.fill()
+                for di, col in enumerate(((1.0, 0.37, 0.34), (1.0, 0.74, 0.18), (0.16, 0.78, 0.25))):
+                    cr.set_source_rgb(*col)
+                    cr.arc(20 + di * 6, 16, 2, 0, 6.2832)
+                    cr.fill()
+                # Centered floating rounded Dock pill with colored app dots
+                dw = min(width * 0.58, 76)
+                dx = (width - dw) / 2
+                cr.set_source_rgba(*pn, 0.85)
+                cr.rectangle(dx, height - 11, dw, 8)
+                cr.fill()
+                for di, col in enumerate((ac, (0.2, 0.78, 0.35), (1.0, 0.62, 0.04), (0.69, 0.32, 0.87))):
+                    cr.set_source_rgb(*col)
+                    cr.arc(dx + 9 + di * ((dw - 18) / 3), height - 7, 2.3, 0, 6.2832)
+                    cr.fill()
             else:
                 cr.set_source_rgb(*pn)
                 cr.rectangle(0, height - 12, width, 12)

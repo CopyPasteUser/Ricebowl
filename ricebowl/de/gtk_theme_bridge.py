@@ -410,15 +410,88 @@ scrollbar slider:hover {{
 }}
 """
     if base == "macos":
+        track_off = "#555860" if is_dark else "#d1d1d6"
+        btn_bg = "#36383e" if is_dark else "#ffffff"
+        btn_edge = "#52545c" if is_dark else "#c7c7cc"
+        btn_hover = "#42454c" if is_dark else "#f2f2f7"
+        tab_bg = "#2b2d33" if is_dark else "#e5e5ea"
+        sb_col = "rgba(255,255,255,0.28)" if is_dark else "rgba(0,0,0,0.24)"
+        sb_hover = "rgba(255,255,255,0.44)" if is_dark else "rgba(0,0,0,0.40)"
+        focus_ring = _hex_to_rgba(accent, 0.35)
         css += f"""
 .rice-header {{
     padding: 12px 16px;
 }}
 .rice-card {{
     background-color: {canvas};
+    border-radius: 10px;
+}}
+switch {{
+    min-width: 38px;
+    min-height: 22px;
+    border-radius: 999px;
+    background-color: {track_off};
+    border: none;
+    color: transparent;
+    font-size: 1px;
+}}
+switch:checked {{
+    background-color: {accent};
+}}
+switch slider {{
+    min-width: 18px;
+    min-height: 18px;
+    margin: 2px;
+    border-radius: 999px;
+    background-color: #ffffff;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+}}
+button {{
+    background-color: {btn_bg};
+    border: 1px solid {btn_edge};
+    border-radius: 6px;
+    padding: 4px 12px;
+}}
+button:hover {{
+    background-color: {btn_hover};
+}}
+button:focus,
+entry:focus {{
+    box-shadow: 0 0 0 3px {focus_ring};
+    border-color: {accent};
+}}
+scale slider {{
+    min-width: 18px;
+    min-height: 18px;
+    border-radius: 999px;
+    background-color: #ffffff;
+    border: 1px solid {btn_edge};
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+}}
+notebook header tabs {{
+    background-color: {tab_bg};
+    border-radius: 8px;
+    padding: 2px;
+}}
+notebook tab {{
+    border-radius: 6px;
+    padding: 4px 12px;
+    border: none;
 }}
 notebook tab:checked {{
+    background-color: {btn_bg};
     color: {accent};
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+}}
+scrollbar slider {{
+    background-color: {sb_col};
+    border-radius: 999px;
+    min-width: 6px;
+    min-height: 6px;
+}}
+scrollbar slider:hover {{
+    background-color: {sb_hover};
 }}
 """
     elif base == "windows10":

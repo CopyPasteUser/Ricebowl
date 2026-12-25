@@ -546,23 +546,48 @@ pub fn paint_spotlight(canvas: &mut [u8], state: &SpotlightState, style: &PanelS
     };
     canvas.fill(0);
 
-    raster::fill_rounded_rect(canvas, w, buf_h, 0, 0, w, h, 14, border);
-    raster::fill_rounded_rect(canvas, w, buf_h, 1, 1, w - 2, h - 2, 13, surface);
+    raster::fill_rounded_rect(
+        canvas,
+        w,
+        buf_h,
+        0,
+        0,
+        w,
+        h,
+        14,
+        menu_chrome::premultiply(border, 0xe0),
+    );
+    raster::fill_rounded_rect(
+        canvas,
+        w,
+        buf_h,
+        1,
+        1,
+        w - 2,
+        h - 2,
+        13,
+        menu_chrome::premultiply(surface, 0xee),
+    );
 
-    // Search header bar with magnifying glass + input text + caret
-    draw_search_glass(canvas, w, buf_h, 20, 20, muted);
+    // Search header bar with magnifying glass + crisp vector input text + caret
+    draw_search_glass(canvas, w, buf_h, 20, 21, muted);
+    let input_px = 18.0_f32;
     if state.query.is_empty() {
         let placeholder = fit_text(
             t("Search apps, settings, recent files, or math..."),
-            w - 64,
+            w.saturating_sub(80),
             style,
         );
-        draw_rice_text(canvas, w, buf_h, 46, 22, &placeholder, muted, style);
+        crate::text_render::draw_rice_text_sized(
+            canvas, w, buf_h, 46, 18, input_px, &placeholder, muted, style,
+        );
     } else {
-        let shown = fit_text(&state.query, w - 68, style);
-        draw_rice_text(canvas, w, buf_h, 46, 22, &shown, ink, style);
-        let tw = rice_text_width(&shown, style);
-        raster::fill_rect(canvas, w, buf_h, 47 + tw, 18, 2, 18, accent);
+        let shown = fit_text(&state.query, w.saturating_sub(84), style);
+        crate::text_render::draw_rice_text_sized(
+            canvas, w, buf_h, 46, 18, input_px, &shown, ink, style,
+        );
+        let tw = crate::text_render::rice_text_width_sized(&shown, input_px, style);
+        raster::fill_rect(canvas, w, buf_h, 47 + tw, 16, 2, 22, accent);
     }
     raster::fill_rect(canvas, w, buf_h, 14, SPOTLIGHT_HEADER_H, w - 28, 1, divider);
 
@@ -1028,20 +1053,20 @@ pub fn paint_launchpad(
             let row = rel / cols;
             let cx = ox + col as u32 * cw;
             let cy = oy + row as u32 * ch;
-            let icon_size = 54_u32;
+            let icon_size = 58_u32;
             let ix = cx + cw.saturating_sub(icon_size) / 2;
-            let iy = cy + 8;
+            let iy = cy + 6;
             if slot == active_slot {
                 raster::fill_rounded_rect(
                     canvas,
                     w,
                     h,
-                    ix.saturating_sub(6),
-                    iy.saturating_sub(6),
-                    icon_size + 12,
-                    icon_size + 12,
-                    14,
-                    accent,
+                    ix.saturating_sub(8),
+                    iy.saturating_sub(8),
+                    icon_size + 16,
+                    icon_size + 16,
+                    16,
+                    0x36ff_ffff,
                 );
             }
             let app_id = app
@@ -1233,6 +1258,33 @@ fn draw_symbol_badge(
     style: &PanelStyle,
 ) {
     raster::fill_rounded_rect(canvas, w, h, x, y, size, size, (size / 4).max(5), bg);
+    if sym == "=" {
+        let bw = (size / 2).max(8);
+        let bx = x + (size - bw) / 2;
+        raster::fill_rect(canvas, w, h, bx, y + size / 2 - 3, bw, 2, 0xffff_ffff);
+        raster::fill_rect(canvas, w, h, bx, y + size / 2 + 2, bw, 2, 0xffff_ffff);
+        return;
+    }
+    if sym == "*" {
+        // Minimal geometric gear glyph for Settings results
+        let cx = x + size / 2;
+        let cy = y + size / 2;
+        let outer = (size / 2).saturating_sub(4);
+        raster::fill_rounded_rect(canvas, w, h, cx - outer, cy - outer, outer * 2, outer * 2, outer, 0xffff_ffff);
+        let inner = (outer / 2).max(3);
+        raster::fill_rounded_rect(canvas, w, h, cx - inner, cy - inner, inner * 2, inner * 2, inner, bg);
+        return;
+    }
+    if sym == "D" {
+        // Folded document glyph for RecentDoc results
+        let dw = size.saturating_sub(10).max(8);
+        let dh = size.saturating_sub(8).max(10);
+        let dx = x + (size - dw) / 2;
+        let dy = y + (size - dh) / 2;
+        raster::fill_rounded_rect(canvas, w, h, dx, dy, dw, dh, 2, 0xffff_ffff);
+        raster::fill_rect(canvas, w, h, dx + dw - 4, dy, 4, 4, bg);
+        return;
+    }
     let sw = rice_text_width(sym, style);
     draw_rice_text(
         canvas,

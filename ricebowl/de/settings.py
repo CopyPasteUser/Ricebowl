@@ -3415,7 +3415,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         if not self.cards:
             self._text("Turning Wi-Fi off can disconnect an active network session.",
                        css="ricespice-note")
-        self._button("Refresh visible networks", lambda: self.show_page("network", rescan=True),
+        self._button("Refresh visible networks", lambda: self.show_page(self.page or ("wifi" if self.meridian else "network"), rescan=True),
                      sheet="above")
 
         def present(results):
@@ -3438,7 +3438,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                         if state != before:
                             self._background(
                                 lambda: backend.set_wifi(state, expected=before),
-                                lambda _result: self.show_page("network"))
+                                lambda _result: self.show_page(self.page or ("wifi" if self.meridian else "network")))
                         return False
 
                     radio_switch.connect("state-set", radio_changed)
@@ -3449,7 +3449,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                     self._button("Disable Wi-Fi" if enabled else "Enable Wi-Fi",
                                  lambda: self._background(
                                      lambda: backend.set_wifi(not enabled, expected=enabled),
-                                     lambda _result: self.show_page("network")), primary=True)
+                                     lambda _result: self.show_page(self.page or ("wifi" if self.meridian else "network"))), primary=True)
                 networks = snapshot["networks"]
             net_card = None
             if isinstance(snapshot, Exception):
@@ -3514,7 +3514,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                     if not confirm_switch(target):
                         return
                     self._background(lambda: backend.connect_visible_wifi(target),
-                                     lambda _result: self.show_page("network"))
+                                     lambda _result: self.show_page(self.page or ("wifi" if self.meridian else "network")))
 
                 connect_button = self._button(f"Connect to {ssid}", connect, parent=ctl)
                 if ctl is not None:
@@ -3911,7 +3911,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                              lambda _result: self.show_page("network"))
 
     def _audio(self):
-        self._button("Refresh devices and players", lambda: self.show_page("audio"), sheet="above")
+        self._button("Refresh devices and players", lambda: self.show_page("sound" if self.meridian else "audio"), sheet="above")
 
         def collect():
             # Both services are optional; failure of one must not hide the other.
@@ -3966,7 +3966,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                             return
                         self._background(
                             lambda: audio_devices.set_default(kind, name, expected_current=before),
-                            lambda _result: self.show_page("audio"))
+                            lambda _result: self.show_page("sound" if self.meridian else "audio"))
 
                     if self.cards:
                         # Big Sur: choosing a device makes it the default at once.
@@ -3999,13 +3999,13 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                                 system_sounds.play("volume")  # no-op unless the switch is on
                             return result
 
-                        self._background(change, lambda _result: self.show_page("audio"))
+                        self._background(change, lambda _result: self.show_page("sound" if self.meridian else "audio"))
 
                     def toggle_mute(kind=kind, before=level["mute"]):
                         self._background(
                             lambda: audio_devices.set_default_mute(
                                 kind, not before, expected=before),
-                            lambda _result: self.show_page("audio"))
+                            lambda _result: self.show_page("sound" if self.meridian else "audio"))
 
                     if self.cards:
                         # Big Sur: the slider applies when it is let go (or a key is released).
@@ -4060,7 +4060,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                             lambda: audio_devices.set_stream_output(
                                 entry["index"], selected, expected_sink=entry["sink"],
                                 expected_client=entry["client"]),
-                            lambda _result: self.show_page("audio"))
+                            lambda _result: self.show_page("sound" if self.meridian else "audio"))
 
                     self._button("Move " + stream["label"] + " to selected output",
                                  apply_output)
@@ -4080,7 +4080,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                         self._background(lambda: audio_devices.set_stream_volume(
                             entry["index"], int(value), expected=entry["volume"],
                             expected_client=entry["client"]),
-                            lambda _result: self.show_page("audio"))
+                            lambda _result: self.show_page("sound" if self.meridian else "audio"))
 
                     self._button("Set " + stream["label"] + " volume", apply_volume)
                     self._button(("Unmute " if stream["mute"] else "Mute ") + stream["label"],
@@ -4089,7 +4089,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                                          entry["index"], not entry["mute"],
                                          expected=entry["mute"],
                                          expected_client=entry["client"]),
-                                     lambda _result: self.show_page("audio")))
+                                     lambda _result: self.show_page("sound" if self.meridian else "audio")))
             if getattr(self, "luna", False):
                 self._rice_sound_controls()
             self._text("Now playing", css="ricespice-section")
@@ -4117,7 +4117,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                             f"{title} · {player.label}",
                             lambda bus=player.bus_name, action=command: self._background(
                                 lambda: media.media_action(bus, action),
-                                lambda _result: self.show_page("audio")),
+                                lambda _result: self.show_page("sound" if self.meridian else "audio")),
                             parent=controls)
                         button.set_sensitive(enabled)
             self.content = page_box
@@ -4299,7 +4299,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                 self._background(
                     lambda: audio_devices.set_default_balance(int(widget.get_value()),
                                                               expected=before),
-                    lambda _result: self.show_page("audio"))
+                    lambda _result: self.show_page("sound" if self.meridian else "audio"))
 
             if self.cards:
                 scale.connect("button-release-event", lambda *_a: apply_balance() or False)
@@ -5272,7 +5272,8 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         env = dict(os.environ)
         self._button("Refresh", lambda: self.show_page("users"), sheet="above")
         profile = self._meridian_card("Profile")
-        login = self._meridian_card("Startup apps" if self.win10 else "Login Items")
+        is_win10 = getattr(self, "win10", False)
+        login = self._meridian_card("Startup apps" if is_win10 else "Login Items")
         self._text("These programs start when you log in to the RiceBowl desktop. Switching "
                    "one off writes a private override; system files are never edited.",
                    css="ricespice-note")
@@ -7927,12 +7928,13 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         return button
 
     def _meridian_focus(self) -> None:
-        self._text("Focus assist" if self.win10 else "Do Not Disturb", css="ricespice-section")
+        is_win10 = getattr(self, "win10", False)
+        self._text("Focus assist" if is_win10 else "Do Not Disturb", css="ricespice-section")
         self._text(
             "Silences incoming notification banners through the active RicePop/Mako notification service.",
             css="ricespice-note",
         )
-        self._button("Refresh Focus assist state" if self.win10 else "Refresh Focus state",
+        self._button("Refresh Focus assist state" if is_win10 else "Refresh Focus state",
                      lambda: self.show_page("focus"))
 
         def present(status):
@@ -8013,6 +8015,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         self.content.pack_start(card, False, False, 0)
         self._meridian_custom_shortcuts()
         self._meridian_clipboard_history()
+        self._meridian_modifier_keys()
         self._preferences("input")
 
     def _meridian_clipboard_history(self) -> None:
@@ -8058,6 +8061,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             lambda result: self._state(str(result) if isinstance(result, Exception) else "Opening clipboard history")))
         self._meridian_row(card, "Shortcut", open_button, subtitle="Shift + Super + V opens the history.")
 
+    def _meridian_modifier_keys(self) -> None:
         from . import keyboard_layout
         mod_card = self._meridian_card("Modifier Keys")
         current_mods = set(keyboard_layout.load_modifier_options())
@@ -8208,9 +8212,10 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
     def _meridian_night_shift(self) -> None:
         """Night Shift card: mode, schedule, warmth. Real gamma control or an honest error."""
         Gtk = self.Gtk
-        card = self._meridian_card("Night Light" if self.win10 else "Night Shift")
+        is_win10 = getattr(self, "win10", False)
+        card = self._meridian_card("Night Light" if is_win10 else "Night Shift")
         status = daily_tools.night_light_status()
-        unavail = "Night light unavailable" if self.win10 else "Night Shift unavailable"
+        unavail = "Night light unavailable" if is_win10 else "Night Shift unavailable"
         try:
             saved = night_shift.load()
         except Exception as exc:  # noqa: BLE001
@@ -8222,7 +8227,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             return
         mode = Gtk.ComboBoxText()
         mode.get_accessible().set_name(
-            _("Night light schedule" if self.win10 else "Night Shift schedule")
+            _("Night light schedule" if getattr(self, "win10", False) else "Night Shift schedule")
         )
         for ident, label in (("off", "Off"), ("on", "On until turned off"),
                              ("custom", "Custom schedule"), ("sun", "Sunset to sunrise")):
@@ -8434,13 +8439,15 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                      "when the session starts.")
         swatches = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=6)
         current_accent = meridian_settings.load_appearance_accent()
+        is_dark_accent = meridian_appearance.prefers_dark(recipes.load("meridian"))
         for _name, accent_label, colour in meridian_settings.ACCENTS:
             swatch = self.Gtk.Button()
             swatch.set_size_request(26, 26)
             swatch.get_accessible().set_name(_(accent_label))
             swatch.set_tooltip_text(_(accent_label))
             swatch_css = self.Gtk.CssProvider()
-            ring = "3px solid #1c222b" if colour == current_accent else "1px solid #c8cdd8"
+            ring_color = "#ffffff" if is_dark_accent else "#1c222b"
+            ring = f"3px solid {ring_color}" if colour == current_accent else "1px solid #c8cdd8"
             swatch_css.load_from_data(
                 f"button {{ background-image: none; background-color: {colour}; "
                 f"border-radius: 13px; min-width: 26px; min-height: 26px; padding: 0; "
@@ -8451,7 +8458,8 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                 "clicked",
                 lambda _b, c=colour: self._background(
                     lambda: meridian_settings.save_appearance_accent(c),
-                    lambda _saved: (self._state("Accent colour saved"),
+                    lambda _saved: (self._reload_meridian_css(),
+                                    self._state("Accent colour saved"),
                                     self.show_page("wallpaper"))))
             swatches.pack_start(swatch, False, False, 0)
         self._meridian_row(
@@ -8744,7 +8752,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             card,
             "Lock Screen",
             btn_box,
-            subtitle=("Locks with the Windows 10 lock screen of this rice." if self.win10 else
+            subtitle=("Locks with the Windows 10 lock screen of this rice." if getattr(self, "win10", False) else
                       "Meridian uses swaylock (ext-session-lock) with a blurred wallpaper and centred avatar."),
         )
         if self.meridian:
@@ -8769,7 +8777,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             btn.connect(
                 "clicked",
                 lambda _b, s=sz: self._background(
-                    lambda: meridian_settings.save_dock_prefs({**prefs, "icon_size": s}),
+                    lambda: meridian_settings.save_dock_prefs({**meridian_settings.load_dock_prefs(), "icon_size": s}),
                     lambda _r: (self._state(f"Dock icon size saved: {s} px"), self.show_page("dock")),
                 ),
             )
@@ -8782,7 +8790,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             "notify::active",
             lambda sw, _p: self._background(
                 lambda: meridian_settings.save_dock_prefs(
-                    {**prefs, "magnification": bool(sw.get_active())}
+                    {**meridian_settings.load_dock_prefs(), "magnification": bool(sw.get_active())}
                 ),
                 lambda _r: self._state("Dock magnification updated"),
             ),
@@ -8813,7 +8821,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             btn.connect(
                 "clicked",
                 lambda _b, p=pos: self._background(
-                    lambda: meridian_settings.save_dock_prefs({**prefs, "position": p}),
+                    lambda: meridian_settings.save_dock_prefs({**meridian_settings.load_dock_prefs(), "position": p}),
                     lambda _r: (self._state(f"Dock position saved: {p}"), self.show_page("dock")),
                 ),
             )
@@ -8826,7 +8834,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             "notify::active",
             lambda sw, _p: self._background(
                 lambda: meridian_settings.save_dock_prefs(
-                    {**prefs, "auto_hide": bool(sw.get_active())}
+                    {**meridian_settings.load_dock_prefs(), "auto_hide": bool(sw.get_active())}
                 ),
                 lambda _r: self._state("Dock auto-hide updated"),
             ),
@@ -8897,7 +8905,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         self._show_content()
 
     def _meridian_about(self) -> None:
-        card = self._meridian_card("Device specifications" if self.win10 else "About This Computer")
+        card = self._meridian_card("Device specifications" if getattr(self, "win10", False) else "About This Computer")
         for label, value in meridian_settings.about_info():
             val = self.Gtk.Label(label=str(value))
             val.set_selectable(True)

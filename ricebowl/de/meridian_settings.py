@@ -824,6 +824,29 @@ def _save_appearance(mode: str, accent: str | None, env: Mapping[str, str] | Non
         meridian_appearance.refresh_session_scheme(dark, run_env)
         from . import active_theme
         active_theme.sync_best_effort(recipes.load("meridian"), run_env)
+        # Live-refresh session Mako banner colors if running inside a session.
+        try:
+            from . import notification_prefs
+            session_cfg = run_env.get("RICEBOWL_DE_SESSION_CONFIG")
+            if session_cfg and Path(session_cfg).is_dir():
+                mako_cfg = Path(session_cfg) / "mako" / "config"
+                if mako_cfg.is_file() and not mako_cfg.is_symlink():
+                    rendered = notification_prefs.render_session(
+                        None, luna=False, meridian=True, meridian_dark=dark
+                    )
+                    if rendered:
+                        _write(mako_cfg, rendered)
+                    if shutil.which("makoctl"):
+                        subprocess.run(
+                            ["makoctl", "reload"],
+                            stdin=subprocess.DEVNULL,
+                            stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL,
+                            timeout=3,
+                            check=False,
+                        )
+        except Exception:  # noqa: BLE001 - optional live reload
+            pass
     except Exception:  # noqa: BLE001 - appearance saving must never fail because of this
         pass
 
@@ -907,7 +930,10 @@ def accent_css(css: str, accent: str) -> str:
 
     return (css.replace("#2b6ef2", accent).replace("#1f5ad1", shade(0.82))
             .replace("#1f5fe0", shade(0.88)).replace("#5ea5ff", shade(1.0))
-            .replace("rgba(43,110,242", f"rgba({red},{green},{blue}"))
+            .replace("#5a96ff", shade(1.0)).replace("#3d7cf5", accent)
+            .replace("#3b7bf6", accent)
+            .replace("rgba(43,110,242", f"rgba({red},{green},{blue}")
+            .replace("rgba(90,150,255", f"rgba({red},{green},{blue}"))
 
 
 def about_info(env: Mapping[str, str] | None = None) -> list[tuple[str, str]]:

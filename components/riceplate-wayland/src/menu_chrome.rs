@@ -14,6 +14,14 @@ pub(crate) fn blend(base: u32, tint: u32, amount: u32) -> u32 {
     0xff00_0000 | (channel(16) << 16) | (channel(8) << 8) | channel(0)
 }
 
+pub(crate) fn premultiply(rgb: u32, alpha: u8) -> u32 {
+    let a = u32::from(alpha);
+    let r = (((rgb >> 16) & 0xff) * a + 127) / 255;
+    let g = (((rgb >> 8) & 0xff) * a + 127) / 255;
+    let b = ((rgb & 0xff) * a + 127) / 255;
+    (a << 24) | (r << 16) | (g << 8) | b
+}
+
 pub fn header(canvas: &mut [u8], palette: MenuPalette) {
     let (w, h) = (native_menu::WIDTH, native_menu::HEIGHT);
     // The X11 Luna menu has an unusually deep blue enamel account header.

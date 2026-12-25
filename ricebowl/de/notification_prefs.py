@@ -143,7 +143,7 @@ LUNA_FONT = "Tahoma 9"
 MERIDIAN_BANNER_COMMON = (
     ("border-size", "1"), ("border-radius", "12"), ("padding", "10,14"),
     ("margin", "32,12,0,0"), ("width", "336"), ("anchor", "top-right"),
-    ("format", r"<b>%s</b>\n%b"), ("layer", "top"), ("default-timeout", "7000"),
+    ("format", r"<span size='small' alpha='70%%'>%a</span>\n<b>%s</b>\n%b"), ("layer", "top"), ("default-timeout", "7000"),
     ("icons", "1"), ("icon-location", "left"), ("max-icon-size", "32"),
     ("on-button-left", "dismiss"),
 )

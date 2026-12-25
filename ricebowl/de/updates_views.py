@@ -1133,7 +1133,7 @@ def _render_meridian(win, rc_status: dict[str, Any]) -> None:
 
     mid = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
     mid.set_valign(Gtk.Align.CENTER)
-    headline = Gtk.Label(xalign=0, label=_("You're up to date"))
+    headline = Gtk.Label(xalign=0, label=_("Your computer is up to date"))
     headline.get_style_context().add_class("meridian-pane-title")
     sub = Gtk.Label(xalign=0, label=_sources_line(rc_status))
     sub.get_style_context().add_class("meridian-pane-desc")

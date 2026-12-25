@@ -810,8 +810,15 @@ def _chrome_meridian(
   height: 9px !important;
 }
 
-.titlebar-button:hover .toolbarbutton-icon {
-  opacity: 0.75 !important;
+.titlebar-buttonbox:hover .titlebar-button .toolbarbutton-icon {
+  opacity: 0.78 !important;
+}
+
+:root:-moz-window-inactive .titlebar-close,
+:root:-moz-window-inactive .titlebar-min,
+:root:-moz-window-inactive .titlebar-max,
+:root:-moz-window-inactive .titlebar-restore {
+  background-color: #9e9ea4 !important;
 }
 
 .titlebar-close {
@@ -819,15 +826,28 @@ def _chrome_meridian(
   background-color: #ff5f57 !important;
 }
 
+.titlebar-buttonbox:hover .titlebar-close .toolbarbutton-icon {
+  list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 3l6 6M9 3l-6 6' stroke='%234d0000' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E") !important;
+}
+
 .titlebar-min {
   order: 2 !important;
   background-color: #febc2e !important;
+}
+
+.titlebar-buttonbox:hover .titlebar-min .toolbarbutton-icon {
+  list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6h7' stroke='%23995700' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E") !important;
 }
 
 .titlebar-max,
 .titlebar-restore {
   order: 3 !important;
   background-color: #28c840 !important;
+}
+
+.titlebar-buttonbox:hover .titlebar-max .toolbarbutton-icon,
+.titlebar-buttonbox:hover .titlebar-restore .toolbarbutton-icon {
+  list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 6h6M6 3v6' stroke='%23006500' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E") !important;
 }"""
     else:
         controls_css = """/* Meridian / macOS traffic-light window controls (right side: yellow / green / red) */
@@ -861,13 +881,24 @@ def _chrome_meridian(
   height: 9px !important;
 }
 
-.titlebar-button:hover .toolbarbutton-icon {
-  opacity: 0.75 !important;
+.titlebar-buttonbox:hover .titlebar-button .toolbarbutton-icon {
+  opacity: 0.78 !important;
+}
+
+:root:-moz-window-inactive .titlebar-close,
+:root:-moz-window-inactive .titlebar-min,
+:root:-moz-window-inactive .titlebar-max,
+:root:-moz-window-inactive .titlebar-restore {
+  background-color: #9e9ea4 !important;
 }
 
 .titlebar-min {
   order: 1 !important;
   background-color: #febc2e !important;
+}
+
+.titlebar-buttonbox:hover .titlebar-min .toolbarbutton-icon {
+  list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6h7' stroke='%23995700' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E") !important;
 }
 
 .titlebar-max,
@@ -876,9 +907,18 @@ def _chrome_meridian(
   background-color: #28c840 !important;
 }
 
+.titlebar-buttonbox:hover .titlebar-max .toolbarbutton-icon,
+.titlebar-buttonbox:hover .titlebar-restore .toolbarbutton-icon {
+  list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 6h6M6 3v6' stroke='%23006500' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E") !important;
+}
+
 .titlebar-close {
   order: 3 !important;
   background-color: #ff5f57 !important;
+}
+
+.titlebar-buttonbox:hover .titlebar-close .toolbarbutton-icon {
+  list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 3l6 6M9 3l-6 6' stroke='%234d0000' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E") !important;
 }"""
     body = vars_css + """/* Meridian / macOS unified top chrome */
 :root {

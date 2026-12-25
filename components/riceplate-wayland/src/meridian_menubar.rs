@@ -855,7 +855,17 @@ pub fn paint_dropdown(
         menu_chrome::blend(surface, 0xff00_0000, 26)
     };
     canvas.fill(0);
-    raster::fill_rounded_rect(canvas, width, height, 0, 0, width, height, 12, border);
+    raster::fill_rounded_rect(
+        canvas,
+        width,
+        height,
+        0,
+        0,
+        width,
+        height,
+        12,
+        menu_chrome::premultiply(border, 0xe0),
+    );
     raster::fill_rounded_rect(
         canvas,
         width,
@@ -865,7 +875,7 @@ pub fn paint_dropdown(
         width.saturating_sub(2),
         height.saturating_sub(2),
         11,
-        surface,
+        menu_chrome::premultiply(surface, 0xf0),
     );
 
     let mut y = DROPDOWN_PAD_Y;
