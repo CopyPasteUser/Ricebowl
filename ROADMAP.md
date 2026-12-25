@@ -119,8 +119,8 @@ Companion apps, each riced per look:
 
 | App | Repo | Open |
 |-----|------|------|
-| RiceField (files) | `CopyPasteUser/Ricefield` | v1.1 done (unified 10-language i18n, 100% EN/DE/RO, `riceware-core`); default-file-manager integration after 1.0 |
-| Taskotto (task manager) | `CopyPasteUser/Taskotto` | v1.1 done (unified 10-language i18n, Services Start/Stop/Restart, column sorting, `riceware-core`) |
+| RiceField (files) | `CopyPasteUser/Ricefield` | v1.1 done (unified 10-language i18n, 100% EN/DE/RO, `components/riceware-core`); default-file-manager integration after 1.0 |
+| Taskotto (task manager) | `CopyPasteUser/Taskotto` | v1.1 done (unified 10-language i18n, Services Start/Stop/Restart, column sorting, `components/riceware-core`) |
 | Ricepaper (text editor) | `CopyPasteUser/Ricepaper` | v1 done (syntax highlighting, dark mode, printing, encodings, unified 10-language i18n) |
 | RiceView (image viewer) | `CopyPasteUser/Riceview` | v1 done (PNG/JPEG/WebP/GIF/BMP/SVG, EXIF, zoom/rotate/slideshow, unified 10-language i18n) |
 | RiceCalc (calculator) | `CopyPasteUser/Ricecalc` | v1 done (exact decimal standard + scientific mode, history, memory, unified 10-language i18n) |

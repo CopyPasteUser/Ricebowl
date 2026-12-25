@@ -1,0 +1,11 @@
+[package]
+name = "riceware-core"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+description = "Shared zero-GUI i18n, language preference, and color-scheme utilities for Riceware apps"
+repository = "https://github.com/CopyPasteUser/Ricebowl"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
