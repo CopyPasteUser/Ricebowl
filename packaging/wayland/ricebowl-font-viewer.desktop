@@ -1,8 +1,13 @@
 [Desktop Entry]
 Type=Application
 Name=RiceBowl Font Viewer
+Name[de]=RiceBowl Schriftvorschau
+Name[ro]=Vizualizator de fonturi RiceBowl
 Comment=Browse and preview installed system fonts
+Comment[de]=Installierte Systemschriften durchsuchen und testen
+Comment[ro]=Răsfoiește și previzualizează fonturile instalate
 Exec=/usr/bin/ricebowl-wayland-app de font-viewer
-Icon=preferences-desktop-font
+Icon=ricebowl-font-viewer
 Terminal=false
 Categories=Utility;Graphics;
+StartupWMClass=ricebowl-font-viewer

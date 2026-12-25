@@ -89,61 +89,298 @@ class PanelWindow:
         self.window.set_resizable(False)
         self.window.connect("destroy", lambda _w: Gtk.main_quit())
         self.window.connect("key-press-event", self._key)
-        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        root.set_border_width(14)
-        self.window.add(root)
 
-        def section(title):
-            label = Gtk.Label(label=self._(title))
-            label.set_xalign(0)
-            label.get_style_context().add_class("heading")
-            root.pack_start(label, False, False, 0)
+        from . import _shot_icons, gtk_theme_bridge
+        base = "macos"
+        try:
+            from gi.repository import Gdk
+            theme = gtk_theme_bridge.setup_window(
+                self.window, icon_name="ricebowl-screenshot", app_id="ricebowl-screenshot",
+                Gtk=Gtk, Gdk=Gdk, GLib=GLib,
+            )
+            if theme:
+                base = str(theme.get("base_theme", "macos"))
+        except Exception:  # noqa: BLE001 - safe fallback
+            pass
 
-        def radios(options, current, setter):
-            box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        self.window.add(outer)
+
+        def make_mode_tiles(icon_size: int, vertical: bool = True, uppercase: bool = False) -> Gtk.Box:
+            box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8 if vertical else 4)
+            box.set_homogeneous(True)
             group = None
-            for value, label in options:
-                button = Gtk.RadioButton.new_with_label_from_widget(group, self._(label)) \
-                    if group else Gtk.RadioButton.new_with_label(None, self._(label))
-                group = group or button
-                button.set_active(value == current)
-                button.connect("toggled", lambda b, v=value: b.get_active() and setter(v))
-                box.pack_start(button, False, False, 0)
-            root.pack_start(box, False, False, 0)
+            tile_btns: dict[str, Gtk.RadioButton] = {}
+            for value, opt_label in (
+                ("full", "Entire screen"),
+                ("region", "Selection"),
+                ("window", "Window"),
+            ):
+                btn = Gtk.RadioButton.new_from_widget(group) if group else Gtk.RadioButton()
+                group = group or btn
+                btn.set_mode(False)
+                btn.get_style_context().add_class("rice-mode-tile")
+                inner = Gtk.Box(
+                    orientation=Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL,
+                    spacing=6,
+                )
+                inner.set_halign(Gtk.Align.CENTER)
+                inner.set_valign(Gtk.Align.CENTER)
+                inner.pack_start(_shot_icons.make_icon_widget(Gtk, value, size=icon_size), False, False, 0)
+                text = self._(opt_label).upper() if uppercase else self._(opt_label)
+                lbl = Gtk.Label(label=text)
+                if uppercase:
+                    lbl.get_style_context().add_class("rice-section-title")
+                inner.pack_start(lbl, False, False, 0)
+                btn.add(inner)
+                btn.set_active(value == self.choices["mode"])
+                if value == self.choices["mode"] and base == "xp-luna":
+                    btn.get_style_context().add_class("rice-luna-tile-active")
 
-        section("Capture")
-        radios((("full", "Entire screen"), ("region", "Selection"), ("window", "Window")),
-               self.choices["mode"], lambda v: self.choices.update(mode=v))
-        self.hint = Gtk.Label(label=self._("Selection and Window: drag a rectangle with the mouse."))
-        self.hint.set_xalign(0)
-        root.pack_start(self.hint, False, False, 0)
-        section("Timer")
-        radios(((0, "None"), (5, "5 seconds"), (10, "10 seconds")),
-               self.choices["timer"], lambda v: self.choices.update(timer=v))
-        section("Save to")
-        radios((("screenshots", "Screenshots"), ("desktop", "Desktop"),
-                ("documents", "Documents"), ("clipboard", "Clipboard only")),
-               self.choices["place"], lambda v: self.choices.update(place=v))
-        for key, label in (("copy", "Also copy saved pictures to the clipboard"),
-                           ("thumbnail", "Show the picture in the notification"),
-                           ("annotate", "Open in Annotator after capture")):
-            check = Gtk.CheckButton(label=self._(label))
-            check.set_active(self.choices[key])
-            check.connect("toggled", lambda b, k=key: self.choices.update({k: b.get_active()}))
-            root.pack_start(check, False, False, 0)
+                def _on_toggled(b, v=value):
+                    if base == "xp-luna":
+                        for k, tb in tile_btns.items():
+                            ctx = tb.get_style_context()
+                            ctx.add_class("rice-luna-tile-active") if (k == v and b.get_active()) else ctx.remove_class("rice-luna-tile-active")
+                    if b.get_active():
+                        self.choices.update(mode=v)
+
+                btn.connect("toggled", _on_toggled)
+                tile_btns[value] = btn
+                box.pack_start(btn, True, True, 0)
+            return box
+
+        def make_timer_pills() -> Gtk.Box:
+            box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
+            box.get_style_context().add_class("rice-seg-box")
+            group = None
+            for value, opt_label in ((0, "None"), (5, "5s"), (10, "10s")):
+                btn = Gtk.RadioButton.new_with_label_from_widget(group, self._(opt_label)) \
+                    if group else Gtk.RadioButton.new_with_label(None, self._(opt_label))
+                group = group or btn
+                btn.set_mode(False)
+                btn.get_style_context().add_class("rice-tool-btn")
+                btn.set_active(value == self.choices["timer"])
+                btn.connect("toggled", lambda b, v=value: b.get_active() and self.choices.update(timer=v))
+                box.pack_start(btn, True, True, 0)
+            return box
+
+        def make_place_combo() -> Gtk.ComboBoxText:
+            combo = Gtk.ComboBoxText()
+            for value, opt_label in (
+                ("screenshots", "Screenshots"),
+                ("desktop", "Desktop"),
+                ("documents", "Documents"),
+                ("clipboard", "Clipboard only"),
+            ):
+                combo.append(value, self._(opt_label))
+            combo.set_active_id(self.choices["place"])
+            combo.connect("changed", lambda w: self.choices.update(place=w.get_active_id() or "screenshots"))
+            return combo
+
+        def make_checks_box() -> Gtk.Box:
+            checks = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            for key, label in (
+                ("copy", "Also copy saved pictures to the clipboard"),
+                ("thumbnail", "Show the picture in the notification"),
+                ("annotate", "Open in Annotator after capture"),
+            ):
+                check = Gtk.CheckButton(label=self._(label))
+                check.set_active(self.choices[key])
+                check.connect("toggled", lambda b, k=key: self.choices.update({k: b.get_active()}))
+                checks.pack_start(check, False, False, 0)
+            return checks
+
+        def make_capture_btn(label: str, style_class: str = "suggested-action") -> Gtk.Button:
+            btn = Gtk.Button()
+            btn.get_style_context().add_class(style_class)
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+            row.set_halign(Gtk.Align.CENTER)
+            row.pack_start(_shot_icons.make_icon_widget(Gtk, "camera", size=16), False, False, 0)
+            row.pack_start(Gtk.Label(label=label), False, False, 0)
+            btn.add(row)
+            btn.connect("clicked", lambda _b: self._capture())
+            return btn
+
         self.status = Gtk.Label()
         self.status.set_xalign(0)
         self.status.set_line_wrap(True)
-        root.pack_start(self.status, False, False, 0)
-        buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        cancel = Gtk.Button(label=self._("Cancel"))
-        cancel.connect("clicked", lambda _b: self.window.destroy())
-        buttons.pack_end(cancel, False, False, 0)
-        self.take = Gtk.Button(label=self._("Capture"))
-        self.take.get_style_context().add_class("suggested-action")
-        self.take.connect("clicked", lambda _b: self._capture())
-        buttons.pack_end(self.take, False, False, 0)
-        root.pack_start(buttons, False, False, 0)
+        self.status.get_style_context().add_class("rice-subtle")
+
+        if base == "phantom":
+            # Persona 5 Noir-Comic Tactical Capture HUD
+            self.window.set_default_size(600, 0)
+            outer.pack_start(
+                _shot_icons.make_phantom_banner(
+                    Gtk, "PHANTOM // CAPTURE", self._("Selection and Window: drag a rectangle with the mouse."), 62
+                ),
+                False, False, 0,
+            )
+            body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+            body.set_border_width(14)
+            outer.pack_start(body, True, True, 0)
+
+            body.pack_start(make_mode_tiles(30, vertical=True, uppercase=True), False, False, 0)
+
+            cfg_card = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
+            cfg_card.get_style_context().add_class("rice-card")
+            left_col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            tl = Gtk.Label(xalign=0, label=self._("Timer").upper())
+            tl.get_style_context().add_class("rice-section-title")
+            left_col.pack_start(tl, False, False, 0)
+            left_col.pack_start(make_timer_pills(), False, False, 0)
+            sl = Gtk.Label(xalign=0, label=self._("Save to").upper())
+            sl.get_style_context().add_class("rice-section-title")
+            left_col.pack_start(sl, False, False, 0)
+            left_col.pack_start(make_place_combo(), False, False, 0)
+            cfg_card.pack_start(left_col, True, True, 0)
+            cfg_card.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL), False, False, 0)
+            cfg_card.pack_start(make_checks_box(), True, True, 0)
+            body.pack_start(cfg_card, False, False, 0)
+            body.pack_start(self.status, False, False, 0)
+
+            footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            footer.get_style_context().add_class("rice-statusbar")
+            cancel = Gtk.Button(label=self._("Cancel"))
+            cancel.connect("clicked", lambda _b: self.window.destroy())
+            self.take = make_capture_btn(f"★ {self._('Capture').upper()}", "rice-phantom-cta")
+            footer.pack_end(self.take, False, False, 0)
+            footer.pack_end(cancel, False, False, 0)
+            outer.pack_end(footer, False, False, 0)
+
+        elif base == "windows10":
+            # Windows 10 Snip & Sketch Command Bar
+            self.window.set_default_size(580, 0)
+            cmdbar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            cmdbar.get_style_context().add_class("rice-toolbar")
+            self.take = make_capture_btn(self._("Capture"))
+            cmdbar.pack_start(self.take, False, False, 0)
+            cmdbar.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL), False, False, 2)
+            cmdbar.pack_start(make_mode_tiles(18, vertical=False), True, True, 0)
+            outer.pack_start(cmdbar, False, False, 0)
+
+            body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+            body.set_border_width(14)
+            outer.pack_start(body, True, True, 0)
+
+            grid_card = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
+            grid_card.get_style_context().add_class("rice-card")
+            left_col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            tl = Gtk.Label(xalign=0, label=self._("Timer"))
+            tl.get_style_context().add_class("rice-section-title")
+            left_col.pack_start(tl, False, False, 0)
+            left_col.pack_start(make_timer_pills(), False, False, 0)
+            sl = Gtk.Label(xalign=0, label=self._("Save to"))
+            sl.get_style_context().add_class("rice-section-title")
+            left_col.pack_start(sl, False, False, 0)
+            left_col.pack_start(make_place_combo(), False, False, 0)
+            grid_card.pack_start(left_col, True, True, 0)
+            grid_card.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL), False, False, 0)
+            grid_card.pack_start(make_checks_box(), True, True, 0)
+            body.pack_start(grid_card, False, False, 0)
+            body.pack_start(self.status, False, False, 0)
+
+            footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            footer.get_style_context().add_class("rice-statusbar")
+            hint = Gtk.Label(xalign=0, label=self._("Selection and Window: drag a rectangle with the mouse."))
+            hint.get_style_context().add_class("rice-subtle")
+            cancel = Gtk.Button(label=self._("Cancel"))
+            cancel.connect("clicked", lambda _b: self.window.destroy())
+            footer.pack_start(hint, True, True, 0)
+            footer.pack_end(cancel, False, False, 0)
+            outer.pack_end(footer, False, False, 0)
+
+        elif base == "xp-luna":
+            # Windows XP Classic Glossy Capture Dialog
+            self.window.set_default_size(530, 0)
+            header, _b = gtk_theme_bridge.make_header(
+                Gtk=Gtk,
+                icon_name="ricebowl-screenshot",
+                title=self._("Screenshot"),
+                subtitle=self._("Selection and Window: drag a rectangle with the mouse."),
+            )
+            outer.pack_start(header, False, False, 0)
+
+            body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+            body.set_border_width(14)
+            outer.pack_start(body, True, True, 0)
+
+            mode_group = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            mode_group.get_style_context().add_class("rice-xp-group")
+            ml = Gtk.Label(xalign=0, label=self._("Capture"))
+            ml.get_style_context().add_class("rice-section-title")
+            mode_group.pack_start(ml, False, False, 0)
+            mode_group.pack_start(make_mode_tiles(26, vertical=True), False, False, 0)
+            body.pack_start(mode_group, False, False, 0)
+
+            opts_group = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
+            opts_group.get_style_context().add_class("rice-xp-group")
+            left_col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            tl = Gtk.Label(xalign=0, label=self._("Timer"))
+            tl.get_style_context().add_class("rice-section-title")
+            left_col.pack_start(tl, False, False, 0)
+            left_col.pack_start(make_timer_pills(), False, False, 0)
+            sl = Gtk.Label(xalign=0, label=self._("Save to"))
+            sl.get_style_context().add_class("rice-section-title")
+            left_col.pack_start(sl, False, False, 0)
+            left_col.pack_start(make_place_combo(), False, False, 0)
+            opts_group.pack_start(left_col, True, True, 0)
+            opts_group.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL), False, False, 0)
+            opts_group.pack_start(make_checks_box(), True, True, 0)
+            body.pack_start(opts_group, False, False, 0)
+            body.pack_start(self.status, False, False, 0)
+
+            footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            footer.get_style_context().add_class("rice-statusbar")
+            cancel = Gtk.Button(label=self._("Cancel"))
+            cancel.connect("clicked", lambda _b: self.window.destroy())
+            self.take = make_capture_btn(self._("Capture"))
+            footer.pack_end(cancel, False, False, 0)
+            footer.pack_end(self.take, False, False, 0)
+            outer.pack_end(footer, False, False, 0)
+
+        else:
+            # Meridian (macOS Shift+Cmd+5 Floating Capture Dock)
+            self.window.set_default_size(600, 0)
+            dock_wrap = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+            dock_wrap.set_border_width(14)
+            outer.pack_start(dock_wrap, True, True, 0)
+
+            dock_bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            dock_bar.get_style_context().add_class("rice-card")
+            dock_bar.pack_start(make_mode_tiles(24, vertical=True), True, True, 0)
+            dock_bar.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL), False, False, 2)
+            right_cta = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            right_cta.set_valign(Gtk.Align.CENTER)
+            self.take = make_capture_btn(self._("Capture"))
+            cancel = Gtk.Button(label=self._("Cancel"))
+            cancel.connect("clicked", lambda _b: self.window.destroy())
+            right_cta.pack_start(self.take, False, False, 0)
+            right_cta.pack_start(cancel, False, False, 0)
+            dock_bar.pack_end(right_cta, False, False, 0)
+            dock_wrap.pack_start(dock_bar, False, False, 0)
+
+            opt_card = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+            opt_card.get_style_context().add_class("rice-card")
+            left_col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            tl = Gtk.Label(xalign=0, label=self._("Timer"))
+            tl.get_style_context().add_class("rice-section-title")
+            left_col.pack_start(tl, False, False, 0)
+            left_col.pack_start(make_timer_pills(), False, False, 0)
+            sl = Gtk.Label(xalign=0, label=self._("Save to"))
+            sl.get_style_context().add_class("rice-section-title")
+            left_col.pack_start(sl, False, False, 0)
+            left_col.pack_start(make_place_combo(), False, False, 0)
+            opt_card.pack_start(left_col, True, True, 0)
+            opt_card.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL), False, False, 0)
+            opt_card.pack_start(make_checks_box(), True, True, 0)
+            dock_wrap.pack_start(opt_card, False, False, 0)
+
+            hint = Gtk.Label(xalign=0, label=self._("Selection and Window: drag a rectangle with the mouse."))
+            hint.get_style_context().add_class("rice-subtle")
+            dock_wrap.pack_start(hint, False, False, 0)
+            dock_wrap.pack_start(self.status, False, False, 0)
+
         self.window.show_all()
         self.take.grab_focus()
 

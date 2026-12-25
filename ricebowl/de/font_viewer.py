@@ -59,7 +59,7 @@ def launch() -> int:
         gi.require_version("Gdk", "3.0")
         gi.require_version("Gtk", "3.0")
         gi.require_version("Pango", "1.0")
-        from gi.repository import Gdk, Gtk, Pango
+        from gi.repository import Gdk, GLib, Gtk, Pango
     except (ImportError, ValueError):
         return 2
 
@@ -72,71 +72,115 @@ def launch() -> int:
         all_families = []
 
     window = Gtk.Window(title=_("RiceBowl Font Viewer"))
-    window.set_default_size(820, 520)
-    gtk_theme_bridge.apply_active_theme(window, Gtk=Gtk, Gdk=Gdk)
+    window.set_default_size(900, 580)
+    gtk_theme_bridge.setup_window(
+        window, icon_name="ricebowl-font-viewer", app_id="ricebowl-font-viewer",
+        Gtk=Gtk, Gdk=Gdk, GLib=GLib,
+    )
+
+    outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+    window.add(outer)
+
+    header, count_pill = gtk_theme_bridge.make_header(
+        Gtk=Gtk,
+        icon_name="ricebowl-font-viewer",
+        title=_("Font Viewer"),
+        subtitle=_("Browse installed families and preview typography live"),
+        badge=f"{len(all_families)}",
+    )
+    copy_btn = Gtk.Button(label=_("Copy family name"))
+    copy_btn.get_style_context().add_class("suggested-action")
+    copy_btn.set_valign(Gtk.Align.CENTER)
+    open_btn = Gtk.Button(label=_("Open folder"))
+    open_btn.set_valign(Gtk.Align.CENTER)
+    header.pack_end(copy_btn, False, False, 0)
+    header.pack_end(open_btn, False, False, 0)
+    outer.pack_start(header, False, False, 0)
 
     paned = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL)
-    paned.set_position(250)
-    window.add(paned)
+    paned.set_position(270)
+    outer.pack_start(paned, True, True, 0)
 
     # Left pane: searchable family list
-    left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-    left.set_border_width(8)
+    left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+    left.get_style_context().add_class("rice-sidebar")
     search_entry = Gtk.SearchEntry()
     search_entry.set_placeholder_text(_("Search fonts…"))
     left.pack_start(search_entry, False, False, 0)
 
     listbox = Gtk.ListBox()
     scroll_left = Gtk.ScrolledWindow()
+    scroll_left.get_style_context().add_class("rice-card-inset")
     scroll_left.add(listbox)
     left.pack_start(scroll_left, True, True, 0)
     paned.pack1(left, False, False)
 
-    # Right pane: preview + controls
+    # Right pane: preview + controls + waterfall
     right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
     right.set_border_width(14)
+
     title_lbl = Gtk.Label(xalign=0, label=_("Select a font family"))
-    title_lbl.modify_font(Pango.FontDescription("Sans Bold 16"))
+    title_lbl.get_style_context().add_class("rice-title")
     right.pack_start(title_lbl, False, False, 0)
 
-    controls = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+    controls_card = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+    controls_card.get_style_context().add_class("rice-card")
     style_combo = Gtk.ComboBoxText()
-    controls.pack_start(Gtk.Label(label=_("Style:")), False, False, 0)
-    controls.pack_start(style_combo, False, False, 0)
-    controls.pack_start(Gtk.Label(label=_("Size:")), False, False, 0)
+    controls_card.pack_start(Gtk.Label(label=_("Style:")), False, False, 0)
+    controls_card.pack_start(style_combo, False, False, 0)
+    controls_card.pack_start(Gtk.Label(label=_("Size:")), False, False, 0)
     size_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 10, 72, 1)
-    size_scale.set_value(24)
-    controls.pack_start(size_scale, True, True, 0)
-    right.pack_start(controls, False, False, 0)
+    size_scale.set_draw_value(False)
+    size_scale.set_value(26)
+    controls_card.pack_start(size_scale, True, True, 0)
+    size_pill = Gtk.Label(label="26 pt")
+    size_pill.get_style_context().add_class("rice-pill")
+    controls_card.pack_end(size_pill, False, False, 0)
+    right.pack_start(controls_card, False, False, 0)
 
     sample_entry = Gtk.Entry()
     sample_entry.set_text(DEFAULT_SAMPLE)
     right.pack_start(sample_entry, False, False, 0)
 
+    specimen_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+    specimen_box.set_border_width(14)
+
     preview_lbl = Gtk.Label(xalign=0, yalign=0, label=DEFAULT_SAMPLE)
     preview_lbl.set_line_wrap(True)
     preview_lbl.set_selectable(True)
+    specimen_box.pack_start(preview_lbl, False, False, 0)
+
+    sep = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
+    specimen_box.pack_start(sep, False, False, 0)
+
+    waterfall_sample = "AaBbCc 0123 — Quick fox"
+    waterfall_lbls: list[tuple[int, Gtk.Label]] = []
+    for pt in (14, 20, 30):
+        wf_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        pt_tag = Gtk.Label(xalign=0, label=f"{pt} pt")
+        pt_tag.get_style_context().add_class("rice-subtle")
+        pt_tag.set_size_request(44, -1)
+        wf_txt = Gtk.Label(xalign=0, label=waterfall_sample)
+        wf_txt.set_ellipsize(Pango.EllipsizeMode.END)
+        wf_row.pack_start(pt_tag, False, False, 0)
+        wf_row.pack_start(wf_txt, True, True, 0)
+        specimen_box.pack_start(wf_row, False, False, 0)
+        waterfall_lbls.append((pt, wf_txt))
+
     preview_scroll = Gtk.ScrolledWindow()
-    preview_scroll.get_style_context().add_class("rice-card")
-    preview_scroll.add(preview_lbl)
+    preview_scroll.get_style_context().add_class("rice-card-inset")
+    preview_scroll.add(specimen_box)
     right.pack_start(preview_scroll, True, True, 0)
-
-    path_lbl = Gtk.Label(xalign=0)
-    path_lbl.get_style_context().add_class("rice-subtle")
-    path_lbl.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
-    right.pack_start(path_lbl, False, False, 0)
-
-    actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-    copy_btn = Gtk.Button(label=_("Copy family name"))
-    copy_btn.get_style_context().add_class("suggested-action")
-    open_btn = Gtk.Button(label=_("Open folder"))
-    status_lbl = Gtk.Label(xalign=0)
-    status_lbl.get_style_context().add_class("rice-subtle")
-    actions.pack_start(copy_btn, False, False, 0)
-    actions.pack_start(open_btn, False, False, 0)
-    actions.pack_start(status_lbl, True, True, 0)
-    right.pack_start(actions, False, False, 0)
     paned.pack2(right, True, False)
+
+    status_bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+    status_bar.get_style_context().add_class("rice-statusbar")
+    path_lbl = Gtk.Label(xalign=0)
+    path_lbl.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
+    status_lbl = Gtk.Label(xalign=1)
+    status_bar.pack_start(path_lbl, True, True, 0)
+    status_bar.pack_end(status_lbl, False, False, 0)
+    outer.pack_end(status_bar, False, False, 0)
 
     state: dict[str, Any] = {"visible": [], "selected": None}
 
@@ -155,9 +199,14 @@ def launch() -> int:
         if not face:
             return
         pts = int(size_scale.get_value())
+        size_pill.set_text(f"{pts} pt")
+        text = sample_entry.get_text() or DEFAULT_SAMPLE
         desc = Pango.FontDescription.from_string(f"{face.family} {face.style} {pts}")
         preview_lbl.override_font(desc)
-        preview_lbl.set_text(sample_entry.get_text() or DEFAULT_SAMPLE)
+        preview_lbl.set_text(text)
+        for wf_pt, wf_lbl in waterfall_lbls:
+            wf_lbl.override_font(Pango.FontDescription.from_string(f"{face.family} {face.style} {wf_pt}"))
+            wf_lbl.set_text(waterfall_sample if sample_entry.get_text() in ("", DEFAULT_SAMPLE) else text)
         path_lbl.set_text(str(face.path))
 
     def on_row_selected(_lb, row) -> None:
@@ -179,13 +228,21 @@ def launch() -> int:
             listbox.remove(child)
         filtered = filter_families(all_families, query)
         state["visible"] = filtered
+        if count_pill is not None:
+            count_pill.set_text(str(len(filtered)))
         for entry in filtered:
+            row_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+            row_box.set_margin_start(8)
+            row_box.set_margin_end(8)
+            row_box.set_margin_top(5)
+            row_box.set_margin_bottom(5)
             lbl = Gtk.Label(xalign=0, label=entry["family"])
-            lbl.set_margin_start(6)
-            lbl.set_margin_end(6)
-            lbl.set_margin_top(4)
-            lbl.set_margin_bottom(4)
-            listbox.add(lbl)
+            lbl.set_ellipsize(Pango.EllipsizeMode.END)
+            badge = Gtk.Label(label=str(len(entry["faces"])))
+            badge.get_style_context().add_class("rice-subtle")
+            row_box.pack_start(lbl, True, True, 0)
+            row_box.pack_end(badge, False, False, 0)
+            listbox.add(row_box)
         listbox.show_all()
         if filtered:
             listbox.select_row(listbox.get_row_at_index(0))

@@ -160,26 +160,36 @@ def launch(item: Path) -> int:
     import gi
     gi.require_version("Gtk", "3.0")
     gi.require_version("GdkPixbuf", "2.0")
-    from gi.repository import GdkPixbuf, Gtk
+    from gi.repository import Gdk, GdkPixbuf, Gtk
 
-    from . import ui_catalog
+    from . import gtk_theme_bridge, ui_catalog
     _ = ui_catalog.translate
 
     current = load().get(str(item))
     chosen: dict[str, str | None] = {"picture": current}
     window = Gtk.Dialog(title=_("Change Icon"), modal=True)
-    window.set_default_size(360, 0)
+    window.set_default_size(380, 0)
+    gtk_theme_bridge.setup_window(
+        window, icon_name="ricebowl-settings", app_id="ricebowl-desktop-icon",
+        Gtk=Gtk, Gdk=Gdk,
+    )
     window.add_buttons(_("Cancel"), Gtk.ResponseType.CANCEL, _("OK"), Gtk.ResponseType.OK)
     window.set_default_response(Gtk.ResponseType.OK)
     box = window.get_content_area()
     box.set_spacing(10)
     box.set_border_width(14)
-    box.pack_start(Gtk.Label(label=item.name, xalign=0), False, False, 0)
+    title_lbl = Gtk.Label(label=item.name, xalign=0)
+    title_lbl.get_style_context().add_class("rice-title")
+    box.pack_start(title_lbl, False, False, 0)
+    preview_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+    preview_card.get_style_context().add_class("rice-card")
     preview = Gtk.Image()
-    box.pack_start(preview, False, False, 0)
-    note = Gtk.Label(xalign=0)
+    preview_card.pack_start(preview, False, False, 4)
+    note = Gtk.Label(xalign=0.5)
+    note.get_style_context().add_class("rice-subtle")
     note.set_line_wrap(True)
-    box.pack_start(note, False, False, 0)
+    preview_card.pack_start(note, False, False, 0)
+    box.pack_start(preview_card, False, False, 0)
 
     def show() -> None:
         picture = chosen["picture"]

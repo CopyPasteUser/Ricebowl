@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=RiceClip
+Name[de]=RiceClip · Zwischenablage
+Name[ro]=RiceClip · Istoric clipboard
+Comment=Search and manage session-only clipboard history
+Comment[de]=Sitzungs-Zwischenablage durchsuchen und verwalten
+Comment[ro]=Caută și gestionează istoricul clipboard al sesiunii
+Exec=/usr/bin/ricebowl-wayland-app de clip --clip-op gui
+Icon=ricebowl-clip
+Terminal=false
+Categories=Utility;
+StartupWMClass=ricebowl-clip

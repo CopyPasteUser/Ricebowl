@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Emoji & Symbols
+Name[de]=Emoji & Symbole
+Name[ro]=Emoji și simboluri
+Comment=Pick and copy emoji and symbols
+Comment[de]=Emojis und Symbole auswählen und kopieren
+Comment[ro]=Alege și copiază emoji și simboluri
+Exec=/usr/bin/ricebowl-wayland-app de emoji
+Icon=ricebowl-emoji
+Terminal=false
+Categories=Utility;
+StartupWMClass=ricebowl-emoji

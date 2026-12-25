@@ -110,8 +110,54 @@ def show(path: Path, seconds: int = SECONDS) -> int:
     except (GLib.Error, ValueError):
         return 2
 
+    base = "macos"
+    try:
+        from . import gtk_theme_bridge
+        theme = gtk_theme_bridge.resolve_theme()
+        base = str(theme.get("base_theme", "macos"))
+        pal = theme["palette"]
+        radius = int(pal.get("corner_radius", 10))
+        bw = int(pal.get("border_width", 1))
+        card_radius = 14 if base == "macos" else radius
+        extra = ""
+        if base == "xp-luna":
+            extra = (
+                ".shot-hdr { background-image: linear-gradient(to bottom, #2f7df0, #1956c8 56%, #1143aa); "
+                "color: #ffffff; padding: 4px 8px; border-radius: 3px 3px 0 0; font-weight: 700; font-size: 11px; }\n"
+                ".shot-card button { background-image: linear-gradient(to bottom, #4b94f7, #1c5bc4); "
+                "color: #ffffff; border: 1px solid #0e3d8c; }\n"
+            )
+        elif base == "phantom":
+            extra = (
+                ".shot-hdr { background-color: #d90416; color: #ffffff; padding: 4px 8px; "
+                "font-family: 'Anton', sans-serif; letter-spacing: 0.6px; font-size: 12px; }\n"
+                ".shot-card { box-shadow: 4px 4px 0px #d90416; border: 2px solid #ffffff; }\n"
+                ".shot-card button { border: 2px solid #ffffff; border-radius: 0px; font-weight: 700; }\n"
+            )
+        elif base == "windows10":
+            extra = (
+                f".shot-card {{ border-left: 3px solid {pal['accent']}; border-radius: 0px; }}\n"
+                ".shot-hdr { font-weight: 700; font-size: 11px; padding: 0 2px 2px 2px; }\n"
+            )
+        else:
+            extra = ".shot-hdr { font-weight: 700; font-size: 11px; padding: 0 2px 2px 2px; }\n"
+        css = (
+            f"window.shot-preview {{ background: transparent; }}\n"
+            f".shot-card {{ background-color: {pal['surface_alt']}; color: {pal['text']}; "
+            f"border: {bw}px solid {pal['border']}; border-radius: {card_radius}px; padding: 8px; }}\n"
+            f".shot-card image {{ border-radius: {max(0, card_radius - 4)}px; }}\n"
+            f".shot-card button {{ background-color: {pal['accent']}; color: {pal['accent_text']}; "
+            f"border-radius: {max(0, radius - 2)}px; border: {bw}px solid {pal['accent']}; padding: 4px 10px; }}\n"
+            f".shot-card button.shot-ghost {{ background-color: transparent; background-image: none; "
+            f"color: {pal['text']}; border-color: {pal['border']}; }}\n"
+            f".shot-hint {{ font-size: 11px; color: {pal['subtle']}; padding: 4px 2px 0 2px; }}\n"
+            f"{extra}"
+        ).encode("utf-8")
+    except Exception:  # noqa: BLE001
+        css = _CSS
+
     provider = Gtk.CssProvider()
-    provider.load_from_data(_CSS)
+    provider.load_from_data(css)
     Gtk.StyleContext.add_provider_for_screen(
         Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
@@ -129,19 +175,51 @@ def show(path: Path, seconds: int = SECONDS) -> int:
         GtkLayerShell.set_anchor(window, edge, True)
         GtkLayerShell.set_margin(window, edge, MARGIN)
 
-    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-    box.get_style_context().add_class("shot-card")
-    box.pack_start(Gtk.Image.new_from_pixbuf(pixbuf), False, False, 0)
     from . import ui_catalog
-    annotate_btn = Gtk.Button(label=ui_catalog.translate("Annotate"))
-    annotate_btn.get_accessible().set_name(ui_catalog.translate("Annotate"))
+    _ = ui_catalog.translate
+
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+    box.get_style_context().add_class("shot-card")
+
+    hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+    hdr.get_style_context().add_class("shot-hdr")
+    hdr_title = "CAPTURED" if base == "phantom" else _("Screenshot saved")
+    hdr.pack_start(Gtk.Label(xalign=0, label=hdr_title), True, True, 0)
+    dismiss_btn = Gtk.Button(label="×")
+    dismiss_btn.get_style_context().add_class("shot-ghost")
+    dismiss_btn.set_relief(Gtk.ReliefStyle.NONE)
+    dismiss_btn.connect("clicked", lambda _b: Gtk.main_quit())
+    hdr.pack_end(dismiss_btn, False, False, 0)
+    box.pack_start(hdr, False, False, 0)
+
+    box.pack_start(Gtk.Image.new_from_pixbuf(pixbuf), False, False, 0)
+
+    actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+    annotate_btn = Gtk.Button(label=_("Annotate"))
+    annotate_btn.get_accessible().set_name(_("Annotate"))
     annotate_btn.connect("clicked", lambda _b: (
         subprocess.Popen(_annotate_argv(path), stdin=subprocess.DEVNULL,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                          start_new_session=True),
         Gtk.main_quit(),
     ))
-    box.pack_start(annotate_btn, False, False, 0)
+    actions.pack_start(annotate_btn, True, True, 0)
+
+    def _copy_shot(_b) -> None:
+        tool = shutil.which("wl-copy")
+        if tool:
+            try:
+                with path.open("rb") as fh:
+                    subprocess.run([tool, "--type", "image/png"], stdin=fh, check=False, timeout=5)
+            except (OSError, subprocess.SubprocessError):
+                pass
+        Gtk.main_quit()
+
+    copy_btn = Gtk.Button(label=_("Copy"))
+    copy_btn.get_style_context().add_class("shot-ghost")
+    copy_btn.connect("clicked", _copy_shot)
+    actions.pack_start(copy_btn, False, False, 0)
+    box.pack_start(actions, False, False, 0)
     event_box = Gtk.EventBox()
     event_box.add(box)
     event_box.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.ENTER_NOTIFY_MASK

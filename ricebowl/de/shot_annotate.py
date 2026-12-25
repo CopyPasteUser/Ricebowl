@@ -178,7 +178,7 @@ def launch(path: Path) -> int:
     except (ImportError, ValueError):
         return 2
 
-    from . import gtk_theme_bridge, ui_catalog
+    from . import _shot_icons, gtk_theme_bridge, ui_catalog
     _ = ui_catalog.translate
 
     base = Image.open(path).convert("RGBA")
@@ -190,34 +190,50 @@ def launch(path: Path) -> int:
         "width": 4,
         "start": None,
         "current": None,
+        "ox": 0,
+        "oy": 0,
     }
 
     window = Gtk.Window(title=_("Annotate") + f" — {path.name}")
-    window.set_default_size(min(1160, base.width + 60), min(780, base.height + 130))
-    gtk_theme_bridge.apply_active_theme(window, Gtk=Gtk, Gdk=Gdk)
+    window.set_default_size(min(1160, max(760, base.width + 80)), min(780, max(500, base.height + 170)))
+    theme = gtk_theme_bridge.setup_window(
+        window, icon_name="ricebowl-screenshot", app_id="ricebowl-screenshot",
+        Gtk=Gtk, Gdk=Gdk,
+    )
+    rice_base = str((theme or {}).get("base_theme", "macos"))
+
     root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
     window.add(root)
 
-    bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-    bar.set_border_width(8)
+    if rice_base == "phantom":
+        root.pack_start(
+            _shot_icons.make_phantom_banner(Gtk, "PHANTOM // ANNOTATOR", path.name, 54),
+            False, False, 0,
+        )
+    elif rice_base == "xp-luna":
+        hdr, _b = gtk_theme_bridge.make_header(
+            Gtk=Gtk, icon_name="ricebowl-screenshot", title=_("Annotate"), subtitle=path.name,
+        )
+        root.pack_start(hdr, False, False, 0)
+
+    bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
     bar.get_style_context().add_class("rice-toolbar")
     root.pack_start(bar, False, False, 0)
 
-    opts = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-    opts.set_border_width(6)
-    opts.get_style_context().add_class("rice-toolbar")
-    root.pack_start(opts, False, False, 0)
-
     canvas = Gtk.DrawingArea()
     scroll = Gtk.ScrolledWindow()
+    scroll.get_style_context().add_class("rice-studio-canvas")
     scroll.add(canvas)
     root.pack_start(scroll, True, True, 0)
 
+    status_bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+    status_bar.get_style_context().add_class("rice-statusbar")
     status = Gtk.Label(xalign=0, label=_("Arrow"))
-    status.set_margin_start(10)
-    status.set_margin_bottom(6)
-    status.set_margin_top(4)
-    root.pack_start(status, False, False, 0)
+    dims_lbl = Gtk.Label(xalign=1, label=f"{base.width} × {base.height} px")
+    dims_lbl.get_style_context().add_class("rice-mono")
+    status_bar.pack_start(status, True, True, 0)
+    status_bar.pack_end(dims_lbl, False, False, 0)
+    root.pack_end(status_bar, False, False, 0)
 
     def push_edit(new_img: Image.Image) -> None:
         history.append(new_img)
@@ -226,47 +242,143 @@ def launch(path: Path) -> int:
 
     def refresh_canvas() -> None:
         img = history[-1]
-        canvas.set_size_request(img.width, img.height)
+        canvas.set_size_request(img.width + 36, img.height + 36)
+        dims_lbl.set_text(f"{img.width} × {img.height} px")
         canvas.queue_draw()
 
-    def set_tool(name: str, label: str) -> None:
-        state["tool"] = name
-        state["start"] = None
-        state["current"] = None
-        status.set_text(label)
+    tool_buttons: dict[str, Gtk.ToggleButton] = {}
+    updating_tool = {"busy": False}
 
-    for tool_id, label in (
+    def set_tool(name: str, label: str) -> None:
+        if updating_tool["busy"]:
+            return
+        updating_tool["busy"] = True
+        try:
+            state["tool"] = name
+            state["start"] = None
+            state["current"] = None
+            status.set_text(label)
+            for tid, tb in tool_buttons.items():
+                tb.set_active(tid == name)
+                ctx = tb.get_style_context()
+                if tid == name:
+                    ctx.add_class("rice-tool-active")
+                else:
+                    ctx.remove_class("rice-tool-active")
+        finally:
+            updating_tool["busy"] = False
+
+    tools_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
+    tools_box.get_style_context().add_class("rice-seg-box")
+    for idx_t, (tool_id, label) in enumerate((
         ("crop", _("Crop")),
         ("arrow", _("Arrow")),
         ("rect", _("Rectangle")),
         ("highlight", _("Highlight")),
         ("text", _("Text")),
         ("blur", _("Blur")),
-    ):
-        btn = Gtk.Button(label=label)
+    ), start=1):
+        btn = Gtk.ToggleButton()
+        btn.get_style_context().add_class("rice-tool-btn")
+        btn.set_tooltip_text(f"{label} ({idx_t})")
         btn.get_accessible().set_name(label)
-        btn.connect("clicked", lambda _b, tid=tool_id, lbl=label: set_tool(tid, lbl))
-        bar.pack_start(btn, False, False, 0)
+        t_inner = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
+        t_inner.pack_start(_shot_icons.make_icon_widget(Gtk, tool_id, size=16), False, False, 0)
+        if rice_base in ("windows10", "xp-luna", "phantom"):
+            t_inner.pack_start(Gtk.Label(label=label), False, False, 0)
+        btn.add(t_inner)
+        btn.connect("toggled", lambda _b, tid=tool_id, lbl=label: set_tool(tid, lbl))
+        tool_buttons[tool_id] = btn
+        tools_box.pack_start(btn, False, False, 0)
+    bar.pack_start(tools_box, False, False, 0)
+    set_tool("arrow", _("Arrow"))
 
-    opts.pack_start(Gtk.Label(label=_("Color:")), False, False, 0)
-    color_combo = Gtk.ComboBoxText()
-    color_combo.get_accessible().set_name(_("Color"))
-    for idx, (cname, _rgba) in enumerate(PALETTE_SWATCHES):
-        color_combo.append(str(idx), _(cname))
-    color_combo.set_active(0)
-    color_combo.connect("changed", lambda w: state.update(
-        color=PALETTE_SWATCHES[int(w.get_active_id() or "0")][1]
-    ))
-    opts.pack_start(color_combo, False, False, 0)
+    bar.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL), False, False, 2)
 
-    opts.pack_start(Gtk.Label(label=_("Width:")), False, False, 0)
-    width_combo = Gtk.ComboBoxText()
-    width_combo.get_accessible().set_name(_("Stroke width"))
+    swatch_buttons: list[Gtk.Button] = []
+
+    def select_color(idx: int) -> None:
+        state["color"] = PALETTE_SWATCHES[idx][1]
+        for s_idx, s_btn in enumerate(swatch_buttons):
+            ctx = s_btn.get_style_context()
+            if s_idx == idx:
+                ctx.add_class("rice-swatch-active")
+            else:
+                ctx.remove_class("rice-swatch-active")
+
+    colors_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+    for idx, (cname, rgba) in enumerate(PALETTE_SWATCHES):
+        s_btn = Gtk.Button()
+        s_btn.get_style_context().add_class("rice-swatch-btn")
+        s_btn.set_tooltip_text(_(cname))
+        s_btn.get_accessible().set_name(_(cname))
+        dot = Gtk.DrawingArea()
+        dot.set_size_request(18, 18)
+
+        def _draw_swatch(w, cr, col=rgba, is_round=(rice_base == "macos")) -> bool:
+            aw, ah = w.get_allocated_width(), w.get_allocated_height()
+            cr.set_source_rgb(col[0] / 255.0, col[1] / 255.0, col[2] / 255.0)
+            if is_round:
+                cr.arc(aw / 2.0, ah / 2.0, min(aw, ah) * 0.44, 0, 6.2831853)
+            else:
+                cr.rectangle(1, 1, max(1, aw - 2), max(1, ah - 2))
+            cr.fill()
+            return False
+
+        dot.connect("draw", _draw_swatch)
+        s_btn.add(dot)
+        s_btn.connect("clicked", lambda _b, i=idx: select_color(i))
+        swatch_buttons.append(s_btn)
+        colors_box.pack_start(s_btn, False, False, 0)
+    bar.pack_start(colors_box, False, False, 0)
+    select_color(0)
+
+    bar.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL), False, False, 2)
+
+    width_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
+    width_box.get_style_context().add_class("rice-seg-box")
+    width_buttons: dict[int, Gtk.ToggleButton] = {}
+    updating_width = {"busy": False}
+
+    def select_width(w_px: int) -> None:
+        if updating_width["busy"]:
+            return
+        updating_width["busy"] = True
+        try:
+            state["width"] = w_px
+            for wp, wb in width_buttons.items():
+                wb.set_active(wp == w_px)
+                ctx = wb.get_style_context()
+                if wp == w_px:
+                    ctx.add_class("rice-tool-active")
+                else:
+                    ctx.remove_class("rice-tool-active")
+        finally:
+            updating_width["busy"] = False
+
     for w_px in STROKE_WIDTHS:
-        width_combo.append(str(w_px), f"{w_px} px")
-    width_combo.set_active_id("4")
-    width_combo.connect("changed", lambda w: state.update(width=int(w.get_active_id() or "4")))
-    opts.pack_start(width_combo, False, False, 0)
+        wbtn = Gtk.ToggleButton()
+        wbtn.get_style_context().add_class("rice-tool-btn")
+        wbtn.set_tooltip_text(f"{w_px} px")
+        wbtn.get_accessible().set_name(f"{w_px} px")
+        wdot = Gtk.DrawingArea()
+        wdot.set_size_request(16, 16)
+
+        def _draw_wdot(w, cr, radius=max(2.0, min(6.0, w_px * 0.72))) -> bool:
+            ctx = w.get_style_context()
+            c = ctx.get_color(ctx.get_state())
+            cr.set_source_rgba(c.red, c.green, c.blue, c.alpha)
+            cr.arc(w.get_allocated_width() / 2.0, w.get_allocated_height() / 2.0, radius, 0, 6.2831853)
+            cr.fill()
+            return False
+
+        wdot.connect("draw", _draw_wdot)
+        wbtn.add(wdot)
+        wbtn.connect("toggled", lambda _b, wp=w_px: select_width(wp))
+        width_buttons[w_px] = wbtn
+        width_box.pack_start(wbtn, False, False, 0)
+    bar.pack_start(width_box, False, False, 0)
+    select_width(4)
 
     def on_undo(_b=None) -> None:
         if len(history) > 1:
@@ -300,27 +412,46 @@ def launch(path: Path) -> int:
         finally:
             tmp_path.unlink(missing_ok=True)
 
-    for label, cb in (
-        (_("Save"), on_save),
-        (_("Copy"), on_copy),
-        (_("Redo"), on_redo),
-        (_("Undo"), on_undo),
+    for icon_kind, label, cb, show_text in (
+        ("save", _("Save"), on_save, True),
+        ("copy", _("Copy"), on_copy, True),
+        ("redo", _("Redo"), on_redo, False),
+        ("undo", _("Undo"), on_undo, False),
     ):
-        btn = Gtk.Button(label=label)
-        if label == _("Save"):
-            btn.get_style_context().add_class("suggested-action")
+        btn = Gtk.Button()
+        btn.set_tooltip_text(label)
         btn.get_accessible().set_name(label)
+        b_inner = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
+        b_inner.pack_start(_shot_icons.make_icon_widget(Gtk, icon_kind, size=16), False, False, 0)
+        if show_text:
+            b_inner.pack_start(Gtk.Label(label=label), False, False, 0)
+        btn.add(b_inner)
+        if icon_kind == "save":
+            btn.get_style_context().add_class("rice-phantom-cta" if rice_base == "phantom" else "suggested-action")
         btn.connect("clicked", cb)
         bar.pack_end(btn, False, False, 0)
 
-    def on_draw(_widget, cr) -> bool:
+    def on_draw(widget, cr) -> bool:
         img = history[-1]
+        alloc_w = max(img.width + 36, widget.get_allocated_width())
+        alloc_h = max(img.height + 36, widget.get_allocated_height())
+        ox = max(18, (alloc_w - img.width) // 2)
+        oy = max(18, (alloc_h - img.height) // 2)
+        state["ox"], state["oy"] = ox, oy
+        # Studio drop shadow + crisp border around screenshot
+        cr.set_source_rgba(0.0, 0.0, 0.0, 0.32)
+        cr.rectangle(ox + 4, oy + 5, img.width, img.height)
+        cr.fill()
         data = img.tobytes()
         pb = GdkPixbuf.Pixbuf.new_from_data(
             data, GdkPixbuf.Colorspace.RGB, True, 8, img.width, img.height, img.width * 4
         )
-        Gdk.cairo_set_source_pixbuf(cr, pb, 0, 0)
+        Gdk.cairo_set_source_pixbuf(cr, pb, ox, oy)
         cr.paint()
+        cr.set_source_rgba(1.0, 1.0, 1.0, 0.35 if rice_base != "phantom" else 0.95)
+        cr.set_line_width(2.0 if rice_base == "phantom" else 1.0)
+        cr.rectangle(ox - 0.5, oy - 0.5, img.width + 1, img.height + 1)
+        cr.stroke()
         if state["start"] and state["current"]:
             x0, y0 = state["start"]
             x1, y1 = state["current"]
@@ -329,14 +460,14 @@ def launch(path: Path) -> int:
             cr.set_source_rgba(r / 255.0, g / 255.0, b / 255.0, alpha)
             cr.set_line_width(max(1.5, float(state["width"])))
             if state["tool"] == "arrow":
-                cr.move_to(x0, y0)
-                cr.line_to(x1, y1)
+                cr.move_to(ox + x0, oy + y0)
+                cr.line_to(ox + x1, oy + y1)
                 cr.stroke()
             elif state["tool"] == "highlight":
-                cr.rectangle(min(x0, x1), min(y0, y1), abs(x1 - x0), abs(y1 - y0))
+                cr.rectangle(ox + min(x0, x1), oy + min(y0, y1), abs(x1 - x0), abs(y1 - y0))
                 cr.fill()
             else:
-                cr.rectangle(min(x0, x1), min(y0, y1), abs(x1 - x0), abs(y1 - y0))
+                cr.rectangle(ox + min(x0, x1), oy + min(y0, y1), abs(x1 - x0), abs(y1 - y0))
                 cr.stroke()
         return False
 
@@ -355,10 +486,16 @@ def launch(path: Path) -> int:
                 push_edit(apply_text(history[-1], pos, val, color=state["color"], size=size))
         dialog.destroy()
 
+    def _to_img_pos(event) -> tuple[int, int]:
+        img = history[-1]
+        x = max(0, min(img.width - 1, int(event.x) - state["ox"]))
+        y = max(0, min(img.height - 1, int(event.y) - state["oy"]))
+        return (x, y)
+
     def on_press(_widget, event) -> bool:
         if event.button != 1:
             return False
-        pos = (int(event.x), int(event.y))
+        pos = _to_img_pos(event)
         if state["tool"] == "text":
             prompt_text(pos)
             return True
@@ -368,7 +505,7 @@ def launch(path: Path) -> int:
 
     def on_motion(_widget, event) -> bool:
         if state["start"] is not None:
-            state["current"] = (int(event.x), int(event.y))
+            state["current"] = _to_img_pos(event)
             canvas.queue_draw()
         return False
 
@@ -376,7 +513,7 @@ def launch(path: Path) -> int:
         if state["start"] is None:
             return False
         start = state["start"]
-        end = (int(event.x), int(event.y))
+        end = _to_img_pos(event)
         state["start"] = None
         state["current"] = None
         try:

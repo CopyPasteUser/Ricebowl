@@ -71,7 +71,7 @@ package() {
   # Python payload, same tracked-file set as build_wayland_core_deb.sh.
   local paths=(
     launcher.py ricebowl assets/wallpapers assets/avatars
-    assets/icons/RiceHub-Luna-Icons assets/icons/RiceBowl-Meridian-Icons
+    assets/icons/RiceHub-Luna-Icons assets/icons/RiceHub-Ten-Penguin assets/icons/RiceBowl-Meridian-Icons
     assets/cursors/RiceBowl-Meridian-Cursors assets/cursors/RiceBowl-Win10-Cursors
     assets/cursors/RiceBowl-Luna-Cursors assets/sounds assets/plymouth
     assets/fonts/phantom assets/icons/phantom assets/icons/RiceBowl-Phantom-Icons
@@ -116,11 +116,13 @@ package() {
   # Settings & utility launchers + icon
   install -Dm644 packaging/wayland/ricebowl-settings.desktop \
     "$pkgdir/usr/share/applications/ricebowl-settings.desktop"
-  for desk in ricebowl-clock.desktop ricebowl-color-picker.desktop ricebowl-font-viewer.desktop ricebowl-welcome.desktop; do
+  for desk in ricebowl-clock.desktop ricebowl-color-picker.desktop ricebowl-font-viewer.desktop ricebowl-welcome.desktop ricebowl-clip.desktop ricebowl-emoji.desktop ricebowl-screenshot.desktop; do
     install -Dm644 "packaging/wayland/$desk" "$pkgdir/usr/share/applications/$desk"
   done
-  install -Dm644 assets/icons/RiceBowl-Meridian-Icons/scalable/apps/ricebowl-settings.svg \
-    "$pkgdir/usr/share/icons/hicolor/scalable/apps/ricebowl-settings.svg"
+  for ico in ricebowl-settings ricebowl-clock ricebowl-color-picker ricebowl-font-viewer ricebowl-welcome ricebowl-screenshot ricebowl-clip ricebowl-emoji; do
+    install -Dm644 "assets/icons/RiceBowl-Meridian-Icons/scalable/apps/${ico}.svg" \
+      "$pkgdir/usr/share/icons/hicolor/scalable/apps/${ico}.svg"
+  done
 
   # Licences (RiceBowl MIT + embedded Liberation Sans SIL OFL 1.1)
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"

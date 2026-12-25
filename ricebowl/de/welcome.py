@@ -134,38 +134,151 @@ def apply_choices(
     }
 
 
+_RICE_PREVIEWS: dict[str, tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float], str]] = {
+    # rid: (bg_rgb, panel_rgb, accent_rgb, tagline)
+    "meridian": ((0.18, 0.24, 0.36), (0.92, 0.93, 0.96), (0.04, 0.52, 1.0), "Rounded translucent dock & bar"),
+    "win10": ((0.06, 0.14, 0.24), (0.12, 0.12, 0.14), (0.0, 0.47, 0.84), "Sharp flat tiles & Start menu"),
+    "xp-luna-columns": ((0.22, 0.52, 0.28), (0.10, 0.35, 0.78), (0.90, 0.55, 0.17), "Classic glossy blue & warm cream"),
+    "phantom": ((0.04, 0.04, 0.05), (0.85, 0.02, 0.09), (0.85, 0.02, 0.09), "High-contrast Noir-Comic style"),
+}
+
+
 def launch() -> int:
     """Open the on-demand GTK3 Welcome wizard."""
     import gi
     gi.require_version("Gtk", "3.0")
     gi.require_version("Gdk", "3.0")
-    from gi.repository import Gdk, Gtk
-    from . import gtk_theme_bridge
+    from gi.repository import Gdk, GLib, Gtk
+    from . import active_theme, gtk_theme_bridge
+
+    current_rice = recipes.current_selection()[0]
+    selected = {"rice": current_rice if current_rice in VALID_RICES else "meridian"}
 
     window = Gtk.Window(title=_("Welcome to RiceBowl"))
-    window.set_default_size(520, 420)
+    window.set_default_size(680, 580)
     window.set_position(Gtk.WindowPosition.CENTER)
-    gtk_theme_bridge.apply_active_theme(window, Gtk=Gtk, Gdk=Gdk)
+
+    def _preview_theme(rid: str, is_dark: bool) -> None:
+        try:
+            rec = recipes.load(rid)
+            data = active_theme.build_dict(rec, env={"RICEBOWL_COLOR_MODE": "dark" if is_dark else "light"})
+            data["color_mode"] = "dark" if is_dark else "light"
+            # Override palette to reflect toggled dark/light immediately.
+            base = data.get("base_theme", "macos")
+            pal = active_theme._BUILTIN_PALETTES.get((base, data["color_mode"]))
+            if pal:
+                data["palette"] = dict(pal)
+        except Exception:  # noqa: BLE001
+            data = None
+        gtk_theme_bridge.setup_window(
+            window, icon_name="ricebowl-welcome", app_id="ricebowl-welcome",
+            Gtk=Gtk, Gdk=Gdk, GLib=GLib, theme_override=data,
+        )
+
+    _preview_theme(selected["rice"], True)
+
+    outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+    window.add(outer)
+
+    header, _badge = gtk_theme_bridge.make_header(
+        Gtk=Gtk,
+        icon_name="ricebowl-welcome",
+        title=_("Welcome to RiceBowl"),
+        subtitle=_("Choose your language, desktop rice, and default app skins."),
+    )
+    outer.pack_start(header, False, False, 0)
 
     root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-    root.set_border_width(18)
-    window.add(root)
+    root.set_border_width(16)
+    outer.pack_start(root, True, True, 0)
 
-    title = Gtk.Label()
-    title.set_markup(f"<span size='x-large' weight='bold'>{_('Welcome to RiceBowl')}</span>")
-    title.set_xalign(0)
-    root.pack_start(title, False, False, 0)
+    rice_hdr = Gtk.Label(xalign=0, label=_("DESKTOP RICE"))
+    rice_hdr.get_style_context().add_class("rice-section-title")
+    root.pack_start(rice_hdr, False, False, 0)
 
-    subtitle = Gtk.Label(label=_("Choose your language, desktop rice, and default app skins."))
-    subtitle.set_xalign(0)
-    subtitle.set_line_wrap(True)
-    root.pack_start(subtitle, False, False, 0)
+    cards_grid = Gtk.Grid(column_spacing=10, row_spacing=10, column_homogeneous=True)
+    card_buttons: dict[str, Gtk.Button] = {}
 
+    def _update_card_selection() -> None:
+        for rid, btn in card_buttons.items():
+            ctx = btn.get_style_context()
+            if rid == selected["rice"]:
+                ctx.add_class("rice-choice-card-active")
+            else:
+                ctx.remove_class("rice-choice-card-active")
+
+    for idx, (rid, rlabel) in enumerate(RICE_CHOICES):
+        bg_c, panel_c, acc_c, tagline = _RICE_PREVIEWS.get(
+            rid, ((0.15, 0.18, 0.24), (0.25, 0.28, 0.35), (0.2, 0.5, 0.9), "")
+        )
+        btn = Gtk.Button()
+        btn.get_style_context().add_class("rice-choice-card")
+        cbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+
+        mini = Gtk.DrawingArea()
+        mini.set_size_request(-1, 56)
+
+        def _draw_mini(w, cr, bg=bg_c, pn=panel_c, ac=acc_c, key=rid) -> bool:
+            width = max(1, w.get_allocated_width())
+            height = max(1, w.get_allocated_height())
+            cr.set_source_rgb(*bg)
+            cr.rectangle(0, 0, width, height)
+            cr.fill()
+            # Diagonal accent slash for Phantom, clean bottom panel for others.
+            if key == "phantom":
+                cr.set_source_rgb(*ac)
+                cr.move_to(0, height)
+                cr.line_to(width * 0.42, 0)
+                cr.line_to(width * 0.56, 0)
+                cr.line_to(width * 0.14, height)
+                cr.close_path()
+                cr.fill()
+                cr.set_source_rgb(1, 1, 1)
+                cr.set_line_width(2)
+                cr.rectangle(10, 10, width * 0.46, height - 24)
+                cr.stroke()
+            else:
+                cr.set_source_rgb(*pn)
+                cr.rectangle(0, height - 12, width, 12)
+                cr.fill()
+                cr.set_source_rgb(*ac)
+                cr.rectangle(6, height - 9, 24, 6)
+                cr.fill()
+                cr.set_source_rgba(1, 1, 1, 0.9)
+                cr.rectangle(12, 10, width * 0.52, height - 28)
+                cr.fill()
+                cr.set_source_rgb(*ac)
+                cr.rectangle(12, 10, width * 0.52, 6)
+                cr.fill()
+            return False
+
+        mini.connect("draw", _draw_mini)
+        cbox.pack_start(mini, False, False, 0)
+        name_lbl = Gtk.Label(xalign=0, label=rlabel)
+        name_lbl.get_style_context().add_class("rice-title")
+        sub_lbl = Gtk.Label(xalign=0, label=_(tagline) if tagline else "")
+        sub_lbl.get_style_context().add_class("rice-subtle")
+        sub_lbl.set_ellipsize(3)
+        cbox.pack_start(name_lbl, False, False, 0)
+        cbox.pack_start(sub_lbl, False, False, 0)
+        btn.add(cbox)
+
+        def _pick(_b, target=rid) -> None:
+            selected["rice"] = target
+            _update_card_selection()
+            _preview_theme(target, dark_switch.get_active())
+
+        btn.connect("clicked", _pick)
+        card_buttons[rid] = btn
+        cards_grid.attach(btn, idx % 2, idx // 2, 1, 1)
+    root.pack_start(cards_grid, False, False, 0)
+
+    prefs_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+    prefs_card.get_style_context().add_class("rice-card")
     grid = Gtk.Grid(column_spacing=14, row_spacing=10)
-    root.pack_start(grid, True, True, 4)
 
-    lang_lbl = Gtk.Label(label=_("Language"))
-    lang_lbl.set_xalign(0)
+    lang_lbl = Gtk.Label(label=_("Language"), xalign=0)
+    lang_lbl.set_hexpand(True)
     lang_combo = Gtk.ComboBoxText()
     for code in language_prefs.SUPPORTED:
         label = _(language_prefs.LANGUAGE_LABELS[code])
@@ -176,52 +289,47 @@ def launch() -> int:
     grid.attach(lang_lbl, 0, 0, 1, 1)
     grid.attach(lang_combo, 1, 0, 1, 1)
 
-    rice_lbl = Gtk.Label(label=_("Desktop Rice"))
-    rice_lbl.set_xalign(0)
-    rice_combo = Gtk.ComboBoxText()
-    for rid, rlabel in RICE_CHOICES:
-        rice_combo.append(rid, rlabel)
-    current_rice = recipes.current_selection()[0]
-    rice_combo.set_active_id(current_rice if current_rice in VALID_RICES else "meridian")
-    grid.attach(rice_lbl, 0, 1, 1, 1)
-    grid.attach(rice_combo, 1, 1, 1, 1)
-
-    dark_lbl = Gtk.Label(label=_("Dark mode"))
-    dark_lbl.set_xalign(0)
+    dark_lbl = Gtk.Label(label=_("Dark mode"), xalign=0)
     dark_switch = Gtk.Switch()
-    dark_switch.set_halign(Gtk.Align.START)
+    dark_switch.set_halign(Gtk.Align.END)
     dark_switch.set_active(True)
-    grid.attach(dark_lbl, 0, 2, 1, 1)
-    grid.attach(dark_switch, 1, 2, 1, 1)
+    dark_switch.connect("notify::active", lambda sw, _ps: _preview_theme(selected["rice"], sw.get_active()))
+    grid.attach(dark_lbl, 0, 1, 1, 1)
+    grid.attach(dark_switch, 1, 1, 1, 1)
 
-    term_lbl = Gtk.Label(label=_("Use rice terminal style"))
-    term_lbl.set_xalign(0)
+    term_lbl = Gtk.Label(label=_("Use rice terminal style"), xalign=0)
     term_switch = Gtk.Switch()
-    term_switch.set_halign(Gtk.Align.START)
+    term_switch.set_halign(Gtk.Align.END)
     term_switch.set_active(terminal_skins.enabled())
-    grid.attach(term_lbl, 0, 3, 1, 1)
-    grid.attach(term_switch, 1, 3, 1, 1)
+    grid.attach(term_lbl, 0, 2, 1, 1)
+    grid.attach(term_switch, 1, 2, 1, 1)
 
-    browser_lbl = Gtk.Label(label=_("Use rice browser style"))
-    browser_lbl.set_xalign(0)
+    browser_lbl = Gtk.Label(label=_("Use rice browser style"), xalign=0)
     browser_switch = Gtk.Switch()
-    browser_switch.set_halign(Gtk.Align.START)
+    browser_switch.set_halign(Gtk.Align.END)
     browser_switch.set_active(browser_skins.enabled())
-    grid.attach(browser_lbl, 0, 4, 1, 1)
-    grid.attach(browser_switch, 1, 4, 1, 1)
+    grid.attach(browser_lbl, 0, 3, 1, 1)
+    grid.attach(browser_switch, 1, 3, 1, 1)
+
+    prefs_card.pack_start(grid, False, False, 0)
+    root.pack_start(prefs_card, False, False, 0)
 
     status = Gtk.Label(label="")
     status.set_xalign(0)
     status.set_line_wrap(True)
+    status.get_style_context().add_class("rice-subtle")
     root.pack_start(status, False, False, 0)
 
-    buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+    footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+    footer.get_style_context().add_class("rice-statusbar")
     skip_btn = Gtk.Button(label=_("Skip"))
     apply_btn = Gtk.Button(label=_("Apply and finish"))
     apply_btn.get_style_context().add_class("suggested-action")
-    buttons.pack_end(apply_btn, False, False, 0)
-    buttons.pack_end(skip_btn, False, False, 0)
-    root.pack_end(buttons, False, False, 0)
+    footer.pack_end(apply_btn, False, False, 0)
+    footer.pack_end(skip_btn, False, False, 0)
+    outer.pack_end(footer, False, False, 0)
+
+    _update_card_selection()
 
     def _skip(_btn):
         mark_completed()
@@ -230,7 +338,7 @@ def launch() -> int:
     def _apply(_btn):
         try:
             apply_choices(
-                rice=rice_combo.get_active_id() or "meridian",
+                rice=selected["rice"],
                 dark=dark_switch.get_active(),
                 language=lang_combo.get_active_id() or "auto",
                 browser_style=browser_switch.get_active(),

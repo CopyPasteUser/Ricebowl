@@ -1,8 +1,13 @@
 [Desktop Entry]
 Type=Application
 Name=RiceBowl Color Picker
+Name[de]=RiceBowl Farbwähler
+Name[ro]=Selector de culori RiceBowl
 Comment=Pick screen colors and copy HEX, RGB, or HSL
+Comment[de]=Bildschirmfarben aufnehmen und HEX, RGB oder HSL kopieren
+Comment[ro]=Preia culori de pe ecran și copiază HEX, RGB sau HSL
 Exec=/usr/bin/ricebowl-wayland-app de color-picker
-Icon=applications-graphics
+Icon=ricebowl-color-picker
 Terminal=false
 Categories=Graphics;Utility;
+StartupWMClass=ricebowl-color-picker

@@ -19,6 +19,8 @@ from . import luna_appearance, meridian_appearance, ten_settings, window_chrome
 
 # One name for both modes: rewriting the file restyles every program opened next.
 THEME_NAME = "RiceBowl-Ten"
+TEN_ICON_THEME_NAME = "RiceHub-Ten-Penguin"
+ASSETS_ICONS = Path(__file__).resolve().parents[2] / "assets" / "icons"
 
 _PALETTES = {
     True: {
@@ -202,6 +204,26 @@ def _install_theme(config: Path, prefs: Mapping[str, Any]) -> str:
     return name
 
 
+def _install_private_icon_theme(config: Path) -> str | None:
+    """Copy Cobalt's original flat icon theme into ``<config>/share/icons``."""
+    source = ASSETS_ICONS / TEN_ICON_THEME_NAME
+    index = source / "index.theme"
+    if not index.is_file():
+        return None
+    private = meridian_appearance._private_dir
+    share = private(window_chrome.private_data_dir(config))
+    root = private(private(share / "icons") / TEN_ICON_THEME_NAME)
+    meridian_appearance._write(root / "index.theme", index.read_text(encoding="utf-8"))
+    for subdir in ("scalable/apps", "scalable/places"):
+        src_dir = source / subdir
+        if not src_dir.is_dir():
+            continue
+        dst_dir = private(private(root / "scalable") / Path(subdir).name)
+        for svg in sorted(src_dir.glob("*.svg")):
+            meridian_appearance._write(dst_dir / svg.name, svg.read_text(encoding="utf-8"))
+    return TEN_ICON_THEME_NAME
+
+
 def refresh(prefs: Mapping[str, Any], env: Mapping[str, str]) -> bool:
     """Apply a changed mode or accent to programs opened from now on.
 
@@ -256,10 +278,16 @@ def prepare(config: Path, env: Mapping[str, str], *,
             values["GTK_THEME"] = theme
         except OSError as error:
             meridian_appearance._warn(f"private Windows 10 GTK theme unavailable: {error}")
+    icon_theme_name: str | None = None
+    try:
+        icon_theme_name = _install_private_icon_theme(config)
+    except OSError as error:
+        meridian_appearance._warn(f"private Windows 10 icon theme unavailable: {error}")
     try:
         root = meridian_appearance._private_dir(config / "ten-gtk")
-        ini = meridian_appearance.gtk_settings_ini(dark=dark, theme_name=theme, inter_font=font,
-                                                   cursor_theme=cursor)
+        ini = meridian_appearance.gtk_settings_ini(dark=dark, theme_name=theme,
+                                                   icon_theme_name=icon_theme_name,
+                                                   inter_font=font, cursor_theme=cursor)
         for name in ("gtk-3.0", "gtk-4.0"):
             meridian_appearance._write(
                 meridian_appearance._private_dir(root / name) / "settings.ini", ini)
@@ -272,8 +300,8 @@ def prepare(config: Path, env: Mapping[str, str], *,
     if host.dconf and "DCONF_PROFILE" not in base:
         try:
             profile = meridian_appearance._write_dconf(
-                config, dark=dark, theme_name=theme, icon_theme_name=None, inter_font=font,
-                env=base, dconf=host.dconf, run=run, cursor_theme=cursor)
+                config, dark=dark, theme_name=theme, icon_theme_name=icon_theme_name,
+                inter_font=font, env=base, dconf=host.dconf, run=run, cursor_theme=cursor)
         except (OSError, subprocess.SubprocessError) as error:
             meridian_appearance._warn(f"session dconf profile unavailable: {error}")
             profile = None

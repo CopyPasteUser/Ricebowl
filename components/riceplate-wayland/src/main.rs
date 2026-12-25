@@ -1539,8 +1539,11 @@ fn main() -> Result<(), Box<dyn Error>> {
         file_desktop,
         desktop_icon_overrides: {
             let look = icon_look(&recipe);
-            let theme = desktop_icons::icon_theme_for(look)
-                .or_else(|| (look == "phantom").then(|| "RiceBowl-Phantom-Icons".to_owned()));
+            let theme = desktop_icons::icon_theme_for(look).or_else(|| match look {
+                "phantom" => Some("RiceBowl-Phantom-Icons".to_owned()),
+                "win10" => Some("RiceHub-Ten-Penguin".to_owned()),
+                _ => None,
+            });
             app_icons::set_user_theme(theme);
             desktop_icons::load()
         },
@@ -11542,8 +11545,11 @@ impl RicePlate {
             // Also sent by `ricebowl de desktop-icon` after the owner picked a picture.
             self.desktop_icon_overrides = desktop_icons::load();
             let look = icon_look(&self.recipe);
-            let theme = desktop_icons::icon_theme_for(look)
-                .or_else(|| (look == "phantom").then(|| "RiceBowl-Phantom-Icons".to_owned()));
+            let theme = desktop_icons::icon_theme_for(look).or_else(|| match look {
+                "phantom" => Some("RiceBowl-Phantom-Icons".to_owned()),
+                "win10" => Some("RiceHub-Ten-Penguin".to_owned()),
+                _ => None,
+            });
             app_icons::set_user_theme(theme);
             let prefs = widget_prefs::load(icon_look(&self.recipe));
             self.widgets_hidden = widget_prefs::apply(&mut self.recipe, &prefs);

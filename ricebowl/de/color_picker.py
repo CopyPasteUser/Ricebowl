@@ -164,6 +164,29 @@ def _copy_text(text: str, Gtk=None, Gdk=None) -> bool:
     return False
 
 
+def _rel_luminance(r: int, g: int, b: int) -> float:
+    def chan(v: int) -> float:
+        s = v / 255.0
+        return s / 12.92 if s <= 0.03928 else ((s + 0.055) / 1.055) ** 2.4
+
+    return 0.2126 * chan(r) + 0.7152 * chan(g) + 0.0722 * chan(b)
+
+
+def _contrast_ratio(l1: float, l2: float) -> float:
+    hi, lo = max(l1, l2), min(l1, l2)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def _wcag_tag(ratio: float) -> str:
+    if ratio >= 7.0:
+        return "AAA"
+    if ratio >= 4.5:
+        return "AA"
+    if ratio >= 3.0:
+        return "AA+"
+    return "Low"
+
+
 def launch() -> int:
     """Open the GTK3 Color Picker window."""
     try:
@@ -183,65 +206,158 @@ def launch() -> int:
         state["r"], state["g"], state["b"] = hex_to_rgb(history[0])
 
     window = Gtk.Window(title=_("RiceBowl Color Picker"))
-    window.set_default_size(460, 420)
-    gtk_theme_bridge.apply_active_theme(window, Gtk=Gtk, Gdk=Gdk)
+    window.set_default_size(520, 560)
+    gtk_theme_bridge.setup_window(
+        window, icon_name="ricebowl-color-picker", app_id="ricebowl-color-picker",
+        Gtk=Gtk, Gdk=Gdk, GLib=GLib,
+    )
 
-    root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+    outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+    window.add(outer)
+
+    header, _badge = gtk_theme_bridge.make_header(
+        Gtk=Gtk,
+        icon_name="ricebowl-color-picker",
+        title=_("Color Picker"),
+        subtitle=_("Sample screen colors & copy HEX, RGB, or HSL"),
+    )
+    pick_btn = Gtk.Button(label=_("Pick from Screen"))
+    pick_btn.get_style_context().add_class("suggested-action")
+    pick_btn.set_valign(Gtk.Align.CENTER)
+    header.pack_end(pick_btn, False, False, 0)
+    outer.pack_start(header, False, False, 0)
+
+    root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
     root.set_border_width(14)
-    window.add(root)
+    outer.pack_start(root, True, True, 0)
 
+    # Framed color hero with live WCAG contrast badge
+    hero_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+    hero_card.get_style_context().add_class("rice-card-inset")
     swatch = Gtk.DrawingArea()
-    swatch.set_size_request(-1, 88)
+    swatch.set_size_request(-1, 108)
 
-    def draw_swatch(_widget, cr) -> bool:
-        cr.set_source_rgb(state["r"] / 255.0, state["g"] / 255.0, state["b"] / 255.0)
-        cr.paint()
+    def draw_swatch(widget, cr) -> bool:
+        w = widget.get_allocated_width()
+        h = widget.get_allocated_height()
+        r, g, b = int(state["r"]), int(state["g"]), int(state["b"])
+        cr.set_source_rgb(r / 255.0, g / 255.0, b / 255.0)
+        cr.rectangle(0, 0, w, h)
+        cr.fill()
+        lum = _rel_luminance(r, g, b)
+        c_white = _contrast_ratio(lum, 1.0)
+        c_black = _contrast_ratio(lum, 0.0)
+        use_white = c_white >= c_black
+        if use_white:
+            cr.set_source_rgba(1.0, 1.0, 1.0, 0.96)
+        else:
+            cr.set_source_rgba(0.05, 0.05, 0.06, 0.94)
+        cr.select_font_face("monospace", 0, 1)
+        cr.set_font_size(24)
+        hx_txt = rgb_to_hex(r, g, b).upper()
+        cr.move_to(16, 44)
+        cr.show_text(hx_txt)
+        cr.set_font_size(12)
+        cr.move_to(16, 70)
+        cr.show_text(f"W {c_white:.1f}:1 ({_wcag_tag(c_white)})   ·   B {c_black:.1f}:1 ({_wcag_tag(c_black)})")
+        # Contrast preview pill bottom-right
+        pill_x = max(16, w - 134)
+        cr.set_source_rgba(1.0, 1.0, 1.0, 0.92 if not use_white else 0.2)
+        cr.rectangle(pill_x, h - 32, 118, 22)
+        cr.fill()
+        cr.set_source_rgb(0.06, 0.06, 0.07) if not use_white else cr.set_source_rgb(1.0, 1.0, 1.0)
+        cr.set_font_size(11)
+        cr.move_to(pill_x + 10, h - 17)
+        cr.show_text(f"Best: {'White' if use_white else 'Black'}")
         return False
 
     swatch.connect("draw", draw_swatch)
-    root.pack_start(swatch, False, False, 0)
+    hero_card.pack_start(swatch, True, True, 0)
+    root.pack_start(hero_card, False, False, 0)
 
-    pick_btn = Gtk.Button(label=_("Pick from Screen"))
-    pick_btn.get_style_context().add_class("suggested-action")
-    root.pack_start(pick_btn, False, False, 0)
-
+    # Formats card
+    fmt_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+    fmt_card.get_style_context().add_class("rice-card")
+    fmt_grid = Gtk.Grid(column_spacing=10, row_spacing=8)
     fmt_entries: dict[str, Gtk.Entry] = {}
-    for key, lbl in (("hex", "HEX"), ("rgb", "RGB"), ("hsl", "HSL")):
-        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        row.pack_start(Gtk.Label(label=lbl, xalign=0), False, False, 0)
+    for row_idx, (key, lbl) in enumerate((("hex", "HEX"), ("rgb", "RGB"), ("hsl", "HSL"))):
+        tag = Gtk.Label(xalign=0, label=lbl)
+        tag.get_style_context().add_class("rice-section-title")
+        tag.set_size_request(42, -1)
         entry = Gtk.Entry()
+        entry.get_style_context().add_class("rice-mono")
         entry.set_editable(key == "hex")
+        entry.set_hexpand(True)
         fmt_entries[key] = entry
-        row.pack_start(entry, True, True, 0)
         cbtn = Gtk.Button(label=_("Copy"))
         cbtn.connect("clicked", lambda _b, k=key: (
             _copy_text(fmt_entries[k].get_text(), Gtk, Gdk),
             status.set_text(_("Copied: {}").format(fmt_entries[k].get_text())),
         ))
-        row.pack_end(cbtn, False, False, 0)
-        root.pack_start(row, False, False, 0)
+        fmt_grid.attach(tag, 0, row_idx, 1, 1)
+        fmt_grid.attach(entry, 1, row_idx, 1, 1)
+        fmt_grid.attach(cbtn, 2, row_idx, 1, 1)
+    fmt_card.pack_start(fmt_grid, False, False, 0)
+    root.pack_start(fmt_card, False, False, 0)
 
+    # RGB sliders card
+    sliders_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+    sliders_card.get_style_context().add_class("rice-card")
     sliders: dict[str, Gtk.Scale] = {}
+    slider_vals: dict[str, Gtk.Label] = {}
+    chan_colors = {"r": "#e74856", "g": "#16a34a", "b": "#2563eb"}
     for chan, lbl in (("r", "R"), ("g", "G"), ("b", "B")):
-        srow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        srow.pack_start(Gtk.Label(label=lbl), False, False, 0)
+        srow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        dot = Gtk.DrawingArea()
+        dot.set_size_request(10, 10)
+        dot.set_valign(Gtk.Align.CENTER)
+        hx_dot = chan_colors[chan]
+
+        def _draw_dot(w, cr, hx=hx_dot) -> bool:
+            dr, dg, db = hex_to_rgb(hx)
+            cr.set_source_rgb(dr / 255.0, dg / 255.0, db / 255.0)
+            cr.arc(5, 5, 4.5, 0, 6.2831853)
+            cr.fill()
+            return False
+
+        dot.connect("draw", _draw_dot)
+        srow.pack_start(dot, False, False, 0)
+        lbl_w = Gtk.Label(xalign=0, label=lbl)
+        lbl_w.get_style_context().add_class("rice-section-title")
+        lbl_w.set_size_request(16, -1)
+        srow.pack_start(lbl_w, False, False, 0)
         scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 255, 1)
+        scale.set_draw_value(False)
         scale.set_value(int(state[chan]))
         sliders[chan] = scale
         srow.pack_start(scale, True, True, 0)
-        root.pack_start(srow, False, False, 0)
+        val_lbl = Gtk.Label(xalign=1, label=str(int(state[chan])))
+        val_lbl.get_style_context().add_class("rice-mono")
+        val_lbl.set_size_request(34, -1)
+        slider_vals[chan] = val_lbl
+        srow.pack_end(val_lbl, False, False, 0)
+        sliders_card.pack_start(srow, False, False, 0)
+    root.pack_start(sliders_card, False, False, 0)
 
-    recent_label = Gtk.Label(xalign=0, label=_("Recent colors"))
-    recent_label.get_style_context().add_class("rice-subtle")
-    root.pack_start(recent_label, False, False, 0)
+    # Recent swatches card
+    recent_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+    recent_card.get_style_context().add_class("rice-card")
+    recent_label = Gtk.Label(xalign=0, label=_("RECENT COLORS"))
+    recent_label.get_style_context().add_class("rice-section-title")
+    recent_card.pack_start(recent_label, False, False, 0)
     recent_box = Gtk.FlowBox()
-    recent_box.set_max_children_per_line(8)
+    recent_box.set_max_children_per_line(10)
+    recent_box.set_column_spacing(6)
+    recent_box.set_row_spacing(6)
     recent_box.set_selection_mode(Gtk.SelectionMode.NONE)
-    root.pack_start(recent_box, False, False, 0)
+    recent_card.pack_start(recent_box, False, False, 0)
+    root.pack_start(recent_card, False, False, 0)
 
-    status = Gtk.Label(xalign=0)
-    status.get_style_context().add_class("rice-subtle")
-    root.pack_start(status, False, False, 0)
+    status_bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+    status_bar.get_style_context().add_class("rice-statusbar")
+    status = Gtk.Label(xalign=0, label=_("Ready"))
+    status_bar.pack_start(status, True, True, 0)
+    outer.pack_end(status_bar, False, False, 0)
 
     def sync_ui(save: bool = False) -> None:
         state["updating"] = True
@@ -252,6 +368,7 @@ def launch() -> int:
                 fmt_entries[k].set_text(fmt[k])
             for c, val in (("r", r), ("g", g), ("b", b)):
                 sliders[c].set_value(val)
+                slider_vals[c].set_text(str(val))
             swatch.queue_draw()
             if save:
                 rebuild_recent(record_color(fmt["hex"]))
@@ -261,8 +378,34 @@ def launch() -> int:
     def rebuild_recent(items: list[str]) -> None:
         for child in recent_box.get_children():
             recent_box.remove(child)
+        if not items:
+            empty = Gtk.Label(xalign=0, label=_("No saved colors yet — click Pick from Screen."))
+            empty.get_style_context().add_class("rice-subtle")
+            recent_box.add(empty)
+            recent_box.show_all()
+            return
+        current_hex = rgb_to_hex(int(state["r"]), int(state["g"]), int(state["b"]))
         for hx in items[:16]:
-            btn = Gtk.Button(label=hx)
+            btn = Gtk.Button()
+            btn.get_style_context().add_class("rice-swatch-btn")
+            if hx.lower() == current_hex.lower():
+                btn.get_style_context().add_class("rice-swatch-active")
+            btn.set_tooltip_text(hx.upper())
+            chip = Gtk.DrawingArea()
+            chip.set_size_request(34, 24)
+
+            def _draw_chip(w, cr, hex_val=hx) -> bool:
+                try:
+                    cr_r, cr_g, cr_b = hex_to_rgb(hex_val)
+                except ValueError:
+                    cr_r, cr_g, cr_b = 128, 128, 128
+                cr.set_source_rgb(cr_r / 255.0, cr_g / 255.0, cr_b / 255.0)
+                cr.rectangle(0, 0, w.get_allocated_width(), w.get_allocated_height())
+                cr.fill()
+                return False
+
+            chip.connect("draw", _draw_chip)
+            btn.add(chip)
             btn.connect("clicked", lambda _b, h=hx: set_from_hex(h))
             recent_box.add(btn)
         recent_box.show_all()

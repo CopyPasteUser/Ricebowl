@@ -43,6 +43,13 @@ class TenAppearance(unittest.TestCase):
             self.assertFalse(stat.S_IMODE(path.lstat().st_mode) & 0o077, path)
         self.assertEqual(values["XCURSOR_THEME"], "RiceBowl-Win10-Cursors")
         self.assertFalse((self.home / "config" / "gtk-3.0").exists())
+        ini = (self.config / "ten-gtk" / "gtk-3.0" / "settings.ini").read_text(encoding="utf-8")
+        self.assertIn(f"gtk-icon-theme-name={ten_appearance.TEN_ICON_THEME_NAME}", ini)
+        installed_icon = (
+            window_chrome.private_data_dir(self.config)
+            / "icons" / ten_appearance.TEN_ICON_THEME_NAME / "index.theme"
+        )
+        self.assertTrue(installed_icon.is_file())
 
     def test_the_theme_follows_mode_and_accent_without_a_new_session(self):
         values = self.prepare()

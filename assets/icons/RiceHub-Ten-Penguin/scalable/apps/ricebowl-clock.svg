@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <rect x="4" y="4" width="56" height="56" fill="#d83b01"/>
+  <rect x="4" y="55" width="56" height="5" fill="#ffb900"/>
+  <polygon points="46,4 60,4 60,18" fill="#ffffff" fill-opacity="0.16"/>
+  <circle cx="32" cy="32" r="16" fill="none" stroke="#ffffff" stroke-width="3.2"/><circle cx="32" cy="18.8" r="1.4" fill="#ffffff"/><circle cx="32" cy="45.2" r="1.4" fill="#ffffff"/><circle cx="18.8" cy="32" r="1.4" fill="#ffffff"/><circle cx="45.2" cy="32" r="1.4" fill="#ffffff"/><path d="M32 32V22" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"/><path d="M32 32L40 36.5" fill="none" stroke="#ffd866" stroke-width="2.8" stroke-linecap="round"/><circle cx="32" cy="32" r="2.4" fill="#ffd866"/>
+</svg>

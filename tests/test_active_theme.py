@@ -93,6 +93,26 @@ def test_gtk_theme_bridge_phantom_css_uses_square_borders():
     assert "2px solid" in css
 
 
+def test_gtk_theme_bridge_css_parses_cleanly_for_all_rices_and_modes():
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gtk
+
+    for base in ("macos", "windows10", "xp-luna", "phantom"):
+        for mode in ("dark", "light"):
+            theme = {
+                "format_version": 1,
+                "base_theme": base,
+                "color_mode": mode,
+                "palette": dict(active_theme._BUILTIN_PALETTES[(base, mode)]),
+            }
+            provider = Gtk.CssProvider()
+            errors: list[str] = []
+            provider.connect("parsing-error", lambda _p, _s, err: errors.append(err.message))
+            provider.load_from_data(gtk_theme_bridge.build_css(theme))
+            assert errors == [], (base, mode, errors)
+
+
 def test_refresh_current_always_syncs_active_theme_without_session_env():
     from ricebowl.de import riceprofile
     with tempfile.TemporaryDirectory() as tmp:

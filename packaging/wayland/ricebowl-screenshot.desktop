@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=RiceBowl Screenshot
+Name[de]=RiceBowl Bildschirmfoto
+Name[ro]=Captură de ecran RiceBowl
+Comment=Capture and annotate screenshots
+Comment[de]=Bildschirmfotos aufnehmen und kommentieren
+Comment[ro]=Captează și adnotează capturi de ecran
+Exec=/usr/bin/ricebowl-wayland-app de screenshot-panel
+Icon=ricebowl-screenshot
+Terminal=false
+Categories=Graphics;Utility;
+StartupWMClass=ricebowl-screenshot

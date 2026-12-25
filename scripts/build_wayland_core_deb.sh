@@ -47,7 +47,11 @@ git -C "$project_root" archive -o "$work/source.tar" HEAD -- \
     packaging/wayland/ricebowl-color-picker.desktop \
     packaging/wayland/ricebowl-font-viewer.desktop \
     packaging/wayland/ricebowl-welcome.desktop \
+    packaging/wayland/ricebowl-clip.desktop \
+    packaging/wayland/ricebowl-emoji.desktop \
+    packaging/wayland/ricebowl-screenshot.desktop \
     launcher.py ricebowl assets/wallpapers assets/avatars assets/icons/RiceHub-Luna-Icons \
+    assets/icons/RiceHub-Ten-Penguin \
     assets/icons/RiceBowl-Meridian-Icons assets/cursors/RiceBowl-Meridian-Cursors assets/cursors/RiceBowl-Win10-Cursors assets/cursors/RiceBowl-Luna-Cursors assets/sounds assets/plymouth \
     assets/fonts/phantom assets/icons/phantom assets/icons/RiceBowl-Phantom-Icons \
     assets/cursors/RiceBowl-Phantom-Cursors assets/status/phantom assets/themes/RiceBowl-Phantom \
@@ -84,7 +88,7 @@ install -D -m 0755 "$snapshot/packaging/wayland/ricebowl-bluetooth-default" \
     "$stage/usr/lib/ricebowl-wayland/bin/ricebowl-bluetooth-default"
 install -D -m 0644 "$snapshot/packaging/wayland/ricebowl-settings.desktop" \
     "$stage/usr/share/applications/ricebowl-settings.desktop"
-for desk in ricebowl-clock.desktop ricebowl-color-picker.desktop ricebowl-font-viewer.desktop ricebowl-welcome.desktop; do
+for desk in ricebowl-clock.desktop ricebowl-color-picker.desktop ricebowl-font-viewer.desktop ricebowl-welcome.desktop ricebowl-clip.desktop ricebowl-emoji.desktop ricebowl-screenshot.desktop; do
     install -D -m 0644 "$snapshot/packaging/wayland/$desk" \
         "$stage/usr/share/applications/$desk"
 done
@@ -92,14 +96,17 @@ for font in Anton-Regular.ttf OFL.txt; do
     install -D -m 0644 "$snapshot/assets/fonts/phantom/$font" \
         "$stage/usr/share/fonts/truetype/ricebowl-phantom/$font"
 done
-install -D -m 0644 "$snapshot/assets/icons/RiceBowl-Meridian-Icons/scalable/apps/ricebowl-settings.svg" \
-    "$stage/usr/share/icons/hicolor/scalable/apps/ricebowl-settings.svg"
+for ico in ricebowl-settings ricebowl-clock ricebowl-color-picker ricebowl-font-viewer ricebowl-welcome ricebowl-screenshot ricebowl-clip ricebowl-emoji; do
+    install -D -m 0644 "$snapshot/assets/icons/RiceBowl-Meridian-Icons/scalable/apps/${ico}.svg" \
+        "$stage/usr/share/icons/hicolor/scalable/apps/${ico}.svg"
+done
 
 # Only committed files can enter the package; Python __file__ paths still
 # point to a real tree so recipes, wallpapers and Creator work.
 manifest="$work/tracked-files"
 git -C "$project_root" ls-tree -r -z --name-only HEAD -- \
     launcher.py ricebowl assets/wallpapers assets/avatars assets/icons/RiceHub-Luna-Icons \
+    assets/icons/RiceHub-Ten-Penguin \
     assets/icons/RiceBowl-Meridian-Icons assets/cursors/RiceBowl-Meridian-Cursors assets/cursors/RiceBowl-Win10-Cursors assets/cursors/RiceBowl-Luna-Cursors assets/sounds assets/plymouth \
     assets/fonts/phantom assets/icons/phantom assets/icons/RiceBowl-Phantom-Icons \
     assets/cursors/RiceBowl-Phantom-Cursors assets/status/phantom assets/themes/RiceBowl-Phantom \

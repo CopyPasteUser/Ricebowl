@@ -112,12 +112,14 @@ def restore_row(row: ClipRow, snapshot: ClipSnapshot) -> None:
                  session_id=snapshot.session_id)
 
 
-def _apply_active_rice_css(Gtk, window) -> None:
+def _apply_active_rice_css(Gtk, window, GLib=None) -> dict | None:
     try:
         from gi.repository import Gdk
         from . import gtk_theme_bridge
-        if gtk_theme_bridge.apply_active_theme(window, Gtk=Gtk, Gdk=Gdk):
-            return
+        return gtk_theme_bridge.setup_window(
+            window, icon_name="ricebowl-clip", app_id="ricebowl-clip",
+            Gtk=Gtk, Gdk=Gdk, GLib=GLib,
+        )
     except Exception:  # noqa: BLE001 - fall back cleanly if theme bridge unavailable
         pass
     try:
@@ -142,6 +144,7 @@ def _apply_active_rice_css(Gtk, window) -> None:
             )
     except Exception:
         pass
+    return None
 
 
 class RiceClipWindow:
@@ -157,23 +160,27 @@ class RiceClipWindow:
         self.pending_event_refresh = False
 
         self.window = Gtk.Window(title=_("RiceClip · Clipboard history"))
-        self.window.set_default_size(700, 480)
-        self.window.set_size_request(430, 300)
+        self.window.set_default_size(740, 500)
+        self.window.set_size_request(460, 320)
         self.window.connect("destroy", self._close)
         self.window.connect("key-press-event", self._on_key_press)
-        _apply_active_rice_css(Gtk, self.window)
-        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=9)
+        _apply_active_rice_css(Gtk, self.window, GLib)
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        self.window.add(outer)
+
+        from . import gtk_theme_bridge
+        header, _badge = gtk_theme_bridge.make_header(
+            Gtk=Gtk,
+            icon_name="ricebowl-clip",
+            title="RiceClip",
+            subtitle=_("Session-only text history · search visible previews"),
+            badge=_("LIVE"),
+        )
+        outer.pack_start(header, False, False, 0)
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         root.set_border_width(14)
-        self.window.add(root)
-
-        heading = Gtk.Label()
-        heading.set_markup("<span size='x-large' weight='bold'>RiceClip</span>")
-        heading.set_xalign(0)
-        root.pack_start(heading, False, False, 0)
-
-        description = Gtk.Label(label=_("Session-only text history · search visible previews"))
-        description.set_xalign(0)
-        root.pack_start(description, False, False, 0)
+        outer.pack_start(root, True, True, 0)
 
         self.search = Gtk.SearchEntry()
         self.search.set_placeholder_text(_("Filter clipboard previews"))
@@ -182,6 +189,7 @@ class RiceClipWindow:
         root.pack_start(self.search, False, False, 0)
 
         scroller = Gtk.ScrolledWindow()
+        scroller.get_style_context().add_class("rice-card-inset")
         scroller.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
         self.store = Gtk.ListStore(int, str, str)
         self.list = Gtk.TreeView(model=self.store)
@@ -206,6 +214,7 @@ class RiceClipWindow:
         controls = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         root.pack_start(controls, False, False, 0)
         self.copy_button = Gtk.Button(label=_("Copy selected"))
+        self.copy_button.get_style_context().add_class("suggested-action")
         self.copy_button.get_accessible().set_name(_("Restore selected history item to clipboard"))
         self.copy_button.connect("clicked", lambda _button: self._copy())
         controls.pack_start(self.copy_button, False, False, 0)
@@ -220,14 +229,18 @@ class RiceClipWindow:
         self.pause_button.connect("clicked", lambda _button: self._pause())
         controls.pack_start(self.pause_button, False, False, 0)
         self.clear_button = Gtk.Button(label=_("Clear history"))
+        self.clear_button.get_style_context().add_class("rice-destructive")
         self.clear_button.connect("clicked", lambda _button: self._clear())
         controls.pack_end(self.clear_button, False, False, 0)
 
+        status_bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        status_bar.get_style_context().add_class("rice-statusbar")
         self.status = Gtk.Label(label=_("Connecting to existing RiceClip watcher…"))
         self.status.set_xalign(0)
         self.status.set_line_wrap(True)
         self.status.get_accessible().set_name(_("RiceClip status"))
-        root.pack_start(self.status, False, False, 0)
+        status_bar.pack_start(self.status, True, True, 0)
+        outer.pack_end(status_bar, False, False, 0)
         self._buttons()
         self.window.show_all()
         self._start_events()

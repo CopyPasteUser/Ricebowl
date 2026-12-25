@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#60a5fa"/>
+      <stop offset="100%" stop-color="#1d4ed8"/>
+    </linearGradient>
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="plate"><rect x="4" y="4" width="56" height="56" rx="13.5"/></clipPath>
+  </defs>
+  <rect x="4" y="5" width="56" height="56" rx="13.5" fill="#000000" fill-opacity="0.18"/>
+  <rect x="4" y="4" width="56" height="56" rx="13.5" fill="url(#bg)"/>
+  <g clip-path="url(#plate)"><rect x="4" y="4" width="56" height="25" fill="url(#gloss)"/></g>
+  <rect x="4.75" y="4.75" width="54.5" height="54.5" rx="12.75" fill="none" stroke="rgba(255,255,255,0.32)" stroke-width="1.5"/>
+  <path d="M18 13h20l10 10v28H18z" fill="#ffffff"/><path d="M38 13v10h10z" fill="#0a0a0c" opacity="0.2"/><rect x="23" y="28" width="19" height="2.8" rx="1.2" fill="#0a0a0c" opacity="0.55"/><rect x="23" y="34" width="19" height="2.8" rx="1.2" fill="#0a0a0c" opacity="0.45"/><rect x="23" y="40" width="13" height="2.8" rx="1.2" fill="#0a0a0c" opacity="0.35"/>
+</svg>

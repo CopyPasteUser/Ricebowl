@@ -258,14 +258,45 @@ class EmojiWindow:
         self.category = RECENT if load_recent() else 0
         self.tone = 0
         self.window = Gtk.Window(title=self._("Emoji & Symbols"))
-        self.window.set_default_size(460, 440)
-        self.window.set_size_request(340, 320)
+        self.window.set_default_size(480, 480)
+        self.window.set_size_request(360, 340)
         self.window.connect("destroy", lambda _w: Gtk.main_quit())
         self.window.connect("key-press-event", self._key)
-        _apply_meridian_css(Gtk, self.window)
+        try:
+            from gi.repository import Gdk
+            from . import gtk_theme_bridge
+            gtk_theme_bridge.setup_window(
+                self.window, icon_name="ricebowl-emoji", app_id="ricebowl-emoji",
+                Gtk=Gtk, Gdk=Gdk, GLib=GLib,
+            )
+            header, _badge = gtk_theme_bridge.make_header(
+                Gtk=Gtk,
+                icon_name="ricebowl-emoji",
+                title=self._("Emoji & Symbols"),
+                subtitle="",
+            )
+        except Exception:  # noqa: BLE001 - safe fallback
+            _apply_meridian_css(Gtk, self.window)
+            header = None
+
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        self.window.add(outer)
+
+        self.tone_box = Gtk.ComboBoxText()
+        for label in TONE_LABELS:
+            self.tone_box.append_text(self._(label))
+        self.tone_box.set_active(0)
+        self.tone_box.set_valign(Gtk.Align.CENTER)
+        self.tone_box.get_accessible().set_name(self._("Skin tone"))
+        self.tone_box.connect("changed", self._tone_changed)
+
+        if header is not None:
+            header.pack_end(self.tone_box, False, False, 0)
+            outer.pack_start(header, False, False, 0)
+
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         root.set_border_width(10)
-        self.window.add(root)
+        outer.pack_start(root, True, True, 0)
 
         top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         self.search_entry = Gtk.SearchEntry()
@@ -274,16 +305,12 @@ class EmojiWindow:
         self.search_entry.connect("search-changed", lambda _e: self._fill())
         self.search_entry.connect("activate", lambda _e: self._pick_first())
         top.pack_start(self.search_entry, True, True, 0)
-        self.tone_box = Gtk.ComboBoxText()
-        for label in TONE_LABELS:
-            self.tone_box.append_text(self._(label))
-        self.tone_box.set_active(0)
-        self.tone_box.get_accessible().set_name(self._("Skin tone"))
-        self.tone_box.connect("changed", self._tone_changed)
-        top.pack_start(self.tone_box, False, False, 0)
+        if header is None:
+            top.pack_start(self.tone_box, False, False, 0)
         root.pack_start(top, False, False, 0)
 
         tabs = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
+        tabs.get_style_context().add_class("rice-seg-box")
         self.tab_buttons: dict[int, object] = {}
         group = None
         for index, label in [(RECENT, "\U0001F552")] + [
@@ -291,6 +318,7 @@ class EmojiWindow:
             button = Gtk.RadioButton.new_from_widget(group) if group else Gtk.RadioButton()
             group = group or button
             button.set_mode(False)
+            button.get_style_context().add_class("rice-tool-btn")
             button.set_label(label)
             name = self._("Recent") if index == RECENT else self._(emoji_data.CATEGORIES[index])
             button.set_tooltip_text(name)
@@ -301,6 +329,7 @@ class EmojiWindow:
         root.pack_start(tabs, False, False, 0)
 
         scroller = Gtk.ScrolledWindow()
+        scroller.get_style_context().add_class("rice-card-inset")
         scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         self.grid = Gtk.FlowBox()
         self.grid.set_selection_mode(Gtk.SelectionMode.NONE)
@@ -312,10 +341,13 @@ class EmojiWindow:
         scroller.add(self.grid)
         root.pack_start(scroller, True, True, 0)
 
+        status_bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        status_bar.get_style_context().add_class("rice-statusbar")
         self.status = Gtk.Label()
         self.status.set_xalign(0)
         self.status.set_line_wrap(True)
-        root.pack_start(self.status, False, False, 0)
+        status_bar.pack_start(self.status, True, True, 0)
+        outer.pack_end(status_bar, False, False, 0)
         self.tab_buttons[self.category].set_active(True)
         self._fill()
         self.window.show_all()

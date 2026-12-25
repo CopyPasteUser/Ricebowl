@@ -2,8 +2,12 @@
 Type=Application
 Name=RiceBowl Welcome
 Name[de]=Willkommen bei RiceBowl
+Name[ro]=Bun venit în RiceBowl
 Comment=Choose your language, desktop rice, and app skins
+Comment[de]=Sprache, Desktop-Rice und App-Designs auswählen
+Comment[ro]=Alege limba, stilul de desktop și aspectul aplicațiilor
 Exec=/usr/bin/ricebowl-wayland-app de welcome
-Icon=ricebowl-settings
+Icon=ricebowl-welcome
 Terminal=false
 Categories=Settings;System;
+StartupWMClass=ricebowl-welcome

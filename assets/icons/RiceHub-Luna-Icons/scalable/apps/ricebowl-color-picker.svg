@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="sh" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#000000" stop-opacity="0.36"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f2dcff"/>
+      <stop offset="48%" stop-color="#9b64e8"/>
+      <stop offset="100%" stop-color="#552ca6"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="32" cy="57.5" rx="22" ry="3.8" fill="url(#sh)"/>
+  <rect x="5" y="5" width="54" height="52" rx="10" fill="url(#bg)" stroke="#311666" stroke-width="2.2"/>
+  <path d="M10 13Q32 4 54 13" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" opacity="0.62"/>
+  <circle cx="24" cy="38" r="8.5" fill="#ff5f56" stroke="#ffffff" stroke-width="1.8"/><circle cx="40" cy="38" r="8.5" fill="#34d399" stroke="#ffffff" stroke-width="1.8"/><circle cx="32" cy="24" r="8.5" fill="#38bdf8" stroke="#ffffff" stroke-width="1.8"/><path d="M40 16l8 8-3 3-8-8z" fill="#ffffff"/><path d="M29 36l9-9 4 4-9 9-5 1z" fill="#ffffff" stroke="#0a0a0c" stroke-width="1.2" stroke-linejoin="round"/>
+</svg>

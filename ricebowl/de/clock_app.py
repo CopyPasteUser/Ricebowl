@@ -185,7 +185,7 @@ def _notify_timer_done() -> None:
     if tool:
         try:
             subprocess.run(
-                [tool, "--app-name=RiceBowl Clock", "--icon=preferences-system-time",
+                [tool, "--app-name=RiceBowl Clock", "--icon=ricebowl-clock",
                  "Timer finished", "Your countdown has reached 00:00."],
                 check=False, timeout=5,
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -208,35 +208,65 @@ def launch(ics_path: Path | None = None) -> int:
     _ = ui_catalog.translate
 
     window = Gtk.Window(title=_("RiceBowl Clock"))
-    window.set_default_size(520, 440)
-    gtk_theme_bridge.apply_active_theme(window, Gtk=Gtk, Gdk=Gdk)
+    window.set_default_size(640, 500)
+    gtk_theme_bridge.setup_window(
+        window, icon_name="ricebowl-clock", app_id="ricebowl-clock",
+        Gtk=Gtk, Gdk=Gdk, GLib=GLib,
+    )
+
+    outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+    window.add(outer)
+
+    header, header_pill = gtk_theme_bridge.make_header(
+        Gtk=Gtk,
+        icon_name="ricebowl-clock",
+        title=_("RiceBowl Clock"),
+        subtitle=_("World time, countdown timer, stopwatch & calendar notes"),
+        badge=datetime.now().astimezone().strftime("%Z") or "LOCAL",
+    )
+    outer.pack_start(header, False, False, 0)
 
     notebook = Gtk.Notebook()
-    window.add(notebook)
+    outer.pack_start(notebook, True, True, 0)
 
     # --- Tab 1: Clock ---
-    clock_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+    clock_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
     clock_box.set_border_width(16)
-    big_time = Gtk.Label()
-    big_time.set_markup("<span size='34000' weight='bold'>--:--:--</span>")
+
+    hero_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+    hero_card.get_style_context().add_class("rice-card")
+    big_time = Gtk.Label(label="--:--:--")
+    big_time.get_style_context().add_class("rice-hero-num")
+    big_time.set_markup("<span font_family='monospace' size='38000' weight='bold'>--:--:--</span>")
     big_date = Gtk.Label()
     big_date.get_style_context().add_class("rice-subtle")
-    clock_box.pack_start(big_time, False, False, 6)
-    clock_box.pack_start(big_date, False, False, 0)
+    hero_card.pack_start(big_time, False, False, 4)
+    hero_card.pack_start(big_date, False, False, 0)
+    clock_box.pack_start(hero_card, False, False, 0)
 
-    world_grid = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-    world_grid.set_margin_top(12)
-    world_labels: dict[str, Gtk.Label] = {}
-    for label, _t, _d in world_clocks():
-        if label == "Local":
-            continue
-        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        row.get_style_context().add_class("rice-card")
-        row.pack_start(Gtk.Label(xalign=0, label=label), True, True, 0)
-        val = Gtk.Label(xalign=1)
-        world_labels[label] = val
-        row.pack_end(val, False, False, 0)
-        world_grid.pack_start(row, False, False, 0)
+    world_title = Gtk.Label(xalign=0, label=_("WORLD CLOCKS"))
+    world_title.get_style_context().add_class("rice-section-title")
+    clock_box.pack_start(world_title, False, False, 0)
+
+    world_grid = Gtk.Grid(column_spacing=10, row_spacing=10, column_homogeneous=True)
+    world_labels: dict[str, tuple[Gtk.Label, Gtk.Label]] = {}
+    wc_items = [(lbl, t, d) for lbl, t, d in world_clocks() if lbl != "Local"]
+    for idx, (label, _t, _d) in enumerate(wc_items):
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        card.get_style_context().add_class("rice-row-card")
+        top_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        city_lbl = Gtk.Label(xalign=0, label=label)
+        city_lbl.get_style_context().add_class("rice-section-title")
+        date_pill = Gtk.Label()
+        date_pill.get_style_context().add_class("rice-pill")
+        top_row.pack_start(city_lbl, True, True, 0)
+        top_row.pack_end(date_pill, False, False, 0)
+        val_lbl = Gtk.Label(xalign=0)
+        val_lbl.get_style_context().add_class("rice-mono")
+        card.pack_start(top_row, False, False, 0)
+        card.pack_start(val_lbl, False, False, 0)
+        world_labels[label] = (val_lbl, date_pill)
+        world_grid.attach(card, idx % 2, idx // 2, 1, 1)
     clock_box.pack_start(world_grid, False, False, 0)
     notebook.append_page(clock_box, Gtk.Label(label=_("Clock")))
 
@@ -244,10 +274,14 @@ def launch(ics_path: Path | None = None) -> int:
         clocks = world_clocks()
         for lbl, t_str, d_str in clocks:
             if lbl == "Local":
-                big_time.set_markup(f"<span size='34000' weight='bold'>{t_str}</span>")
+                big_time.set_markup(
+                    f"<span font_family='monospace' size='38000' weight='bold'>{t_str}</span>"
+                )
                 big_date.set_text(d_str)
             elif lbl in world_labels:
-                world_labels[lbl].set_text(f"{t_str}  ({d_str})")
+                val_lbl, date_pill = world_labels[lbl]
+                val_lbl.set_markup(f"<span font_family='monospace' size='18000' weight='bold'>{t_str}</span>")
+                date_pill.set_text(d_str)
         return True
 
     tick_clock()
@@ -256,26 +290,41 @@ def launch(ics_path: Path | None = None) -> int:
     # --- Tab 2: Timer ---
     timer_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
     timer_box.set_border_width(16)
-    timer_display = Gtk.Label()
-    timer_display.set_markup("<span size='32000' weight='bold'>05:00</span>")
-    timer_box.pack_start(timer_display, False, False, 8)
 
-    spin_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+    timer_hero = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+    timer_hero.get_style_context().add_class("rice-card")
+    timer_display = Gtk.Label()
+    timer_display.set_markup("<span font_family='monospace' size='36000' weight='bold'>05:00</span>")
+    timer_progress = Gtk.ProgressBar()
+    timer_progress.set_fraction(1.0)
+    timer_hero.pack_start(timer_display, False, False, 4)
+    timer_hero.pack_start(timer_progress, False, False, 0)
+    timer_box.pack_start(timer_hero, False, False, 0)
+
+    spin_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+    spin_card.get_style_context().add_class("rice-card")
+    spin_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
     h_spin = Gtk.SpinButton.new_with_range(0, 23, 1)
     m_spin = Gtk.SpinButton.new_with_range(0, 59, 1)
     s_spin = Gtk.SpinButton.new_with_range(0, 59, 1)
     m_spin.set_value(5)
     for lbl, spin in ((_("H"), h_spin), (_("M"), m_spin), (_("S"), s_spin)):
-        spin_row.pack_start(Gtk.Label(label=lbl), False, False, 0)
-        spin_row.pack_start(spin, True, True, 0)
-    timer_box.pack_start(spin_row, False, False, 0)
+        grp = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        tag = Gtk.Label(xalign=0, label=lbl)
+        tag.get_style_context().add_class("rice-section-title")
+        grp.pack_start(tag, False, False, 0)
+        grp.pack_start(spin, False, False, 0)
+        spin_row.pack_start(grp, True, True, 0)
+    spin_card.pack_start(spin_row, False, False, 0)
 
-    timer_state: dict[str, Any] = {"remaining": 300, "running": False, "source": None}
+    timer_state: dict[str, Any] = {"remaining": 300, "total": 300, "running": False, "source": None}
 
     def render_timer() -> None:
         timer_display.set_markup(
-            f"<span size='32000' weight='bold'>{format_countdown(timer_state['remaining'])}</span>"
+            f"<span font_family='monospace' size='36000' weight='bold'>{format_countdown(timer_state['remaining'])}</span>"
         )
+        total = max(1, int(timer_state.get("total", 1)))
+        timer_progress.set_fraction(max(0.0, min(1.0, timer_state["remaining"] / total)))
 
     def stop_timer_source() -> None:
         if timer_state["source"] is not None:
@@ -296,7 +345,7 @@ def launch(ics_path: Path | None = None) -> int:
         return True
 
     presets = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-    for mins in (1, 5, 10, 25):
+    for mins in (1, 5, 10, 15, 25):
         pbtn = Gtk.Button(label=f"{mins}m")
         def set_preset(_b, m=mins):
             stop_timer_source()
@@ -304,10 +353,12 @@ def launch(ics_path: Path | None = None) -> int:
             m_spin.set_value(m)
             s_spin.set_value(0)
             timer_state["remaining"] = m * 60
+            timer_state["total"] = m * 60
             render_timer()
         pbtn.connect("clicked", set_preset)
         presets.pack_start(pbtn, True, True, 0)
-    timer_box.pack_start(presets, False, False, 0)
+    spin_card.pack_start(presets, False, False, 0)
+    timer_box.pack_start(spin_card, False, False, 0)
 
     t_actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
     t_start = Gtk.Button(label=_("Start"))
@@ -320,9 +371,11 @@ def launch(ics_path: Path | None = None) -> int:
             return
         if timer_state["remaining"] <= 0:
             try:
-                timer_state["remaining"] = parse_timer_hms(
+                total = parse_timer_hms(
                     h_spin.get_value_as_int(), m_spin.get_value_as_int(), s_spin.get_value_as_int()
                 )
+                timer_state["remaining"] = total
+                timer_state["total"] = total
             except ValueError:
                 return
         timer_state["running"] = True
@@ -332,11 +385,14 @@ def launch(ics_path: Path | None = None) -> int:
     def on_timer_reset(_b):
         stop_timer_source()
         try:
-            timer_state["remaining"] = parse_timer_hms(
+            total = parse_timer_hms(
                 h_spin.get_value_as_int(), m_spin.get_value_as_int(), s_spin.get_value_as_int()
             )
+            timer_state["remaining"] = total
+            timer_state["total"] = total
         except ValueError:
             timer_state["remaining"] = 300
+            timer_state["total"] = 300
         render_timer()
 
     t_start.connect("clicked", on_timer_start)
@@ -348,14 +404,20 @@ def launch(ics_path: Path | None = None) -> int:
     notebook.append_page(timer_box, Gtk.Label(label=_("Timer")))
 
     # --- Tab 3: Stopwatch ---
-    sw_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+    sw_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
     sw_box.set_border_width(16)
+    sw_hero = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+    sw_hero.get_style_context().add_class("rice-card")
     sw_display = Gtk.Label()
-    sw_display.set_markup("<span size='32000' weight='bold'>00:00.00</span>")
-    sw_box.pack_start(sw_display, False, False, 8)
+    sw_display.set_markup("<span font_family='monospace' size='36000' weight='bold'>00:00.00</span>")
+    sw_hero.pack_start(sw_display, False, False, 4)
+    sw_box.pack_start(sw_hero, False, False, 0)
+
     sw_state: dict[str, Any] = {"running": False, "start_mono": 0.0, "elapsed_ms": 0, "source": None}
-    laps_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+    laps_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+    laps_box.set_border_width(8)
     laps_scroll = Gtk.ScrolledWindow()
+    laps_scroll.get_style_context().add_class("rice-card-inset")
     laps_scroll.add(laps_box)
     laps_count = {"n": 0}
 
@@ -369,7 +431,7 @@ def launch(ics_path: Path | None = None) -> int:
             sw_state["source"] = None
             return False
         sw_display.set_markup(
-            f"<span size='32000' weight='bold'>{format_duration(sw_current_ms())}</span>"
+            f"<span font_family='monospace' size='36000' weight='bold'>{format_duration(sw_current_ms())}</span>"
         )
         return True
 
@@ -396,8 +458,13 @@ def launch(ics_path: Path | None = None) -> int:
 
     def on_sw_lap(_b):
         laps_count["n"] += 1
-        lbl = Gtk.Label(xalign=0, label=f"#{laps_count['n']:02d}  {format_duration(sw_current_ms())}")
-        laps_box.pack_start(lbl, False, False, 0)
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        row.get_style_context().add_class("rice-row-card")
+        row.pack_start(Gtk.Label(xalign=0, label=f"#{laps_count['n']:02d}"), True, True, 0)
+        t_lbl = Gtk.Label(xalign=1, label=format_duration(sw_current_ms()))
+        t_lbl.get_style_context().add_class("rice-mono")
+        row.pack_end(t_lbl, False, False, 0)
+        laps_box.pack_start(row, False, False, 0)
         laps_box.show_all()
 
     def on_sw_reset(_b):
@@ -406,7 +473,7 @@ def launch(ics_path: Path | None = None) -> int:
         laps_count["n"] = 0
         for child in laps_box.get_children():
             laps_box.remove(child)
-        sw_display.set_markup("<span size='32000' weight='bold'>00:00.00</span>")
+        sw_display.set_markup("<span font_family='monospace' size='36000' weight='bold'>00:00.00</span>")
 
     sw_start.connect("clicked", on_sw_start)
     sw_lap.connect("clicked", on_sw_lap)
@@ -419,13 +486,30 @@ def launch(ics_path: Path | None = None) -> int:
     notebook.append_page(sw_box, Gtk.Label(label=_("Stopwatch")))
 
     # --- Tab 4: Calendar ---
-    cal_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-    cal_box.set_border_width(12)
+    cal_split = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+    cal_split.set_border_width(14)
     calendar = Gtk.Calendar()
-    cal_box.pack_start(calendar, False, False, 0)
+    cal_split.pack_start(calendar, False, False, 0)
+
+    notes_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+    notes_card.get_style_context().add_class("rice-card")
+    day_title = Gtk.Label(xalign=0)
+    day_title.get_style_context().add_class("rice-title")
+    notes_card.pack_start(day_title, False, False, 0)
+
     notes_cache = load_notes()
-    note_entry = Gtk.Entry()
-    note_entry.set_placeholder_text(_("Add a local note for the selected day…"))
+    note_view = Gtk.TextView()
+    note_view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+    note_view.set_left_margin(8)
+    note_view.set_right_margin(8)
+    note_view.set_top_margin(8)
+    note_view.set_bottom_margin(8)
+    note_buf = note_view.get_buffer()
+    note_scroll = Gtk.ScrolledWindow()
+    note_scroll.get_style_context().add_class("rice-card-inset")
+    note_scroll.add(note_view)
+    notes_card.pack_start(note_scroll, True, True, 0)
+
     note_status = Gtk.Label(xalign=0)
     note_status.get_style_context().add_class("rice-subtle")
 
@@ -446,28 +530,29 @@ def launch(ics_path: Path | None = None) -> int:
 
     def on_day_changed(_cal) -> None:
         iso = selected_iso()
-        note_entry.set_text(notes_cache.get(iso, ""))
+        day_title.set_text(iso)
+        note_buf.set_text(notes_cache.get(iso, ""))
         refresh_marks()
 
     def on_save_note(_b=None) -> None:
         iso = selected_iso()
+        start, end = note_buf.get_bounds()
+        text = note_buf.get_text(start, end, True)
         try:
             notes_cache.clear()
-            notes_cache.update(save_note(iso, note_entry.get_text()))
+            notes_cache.update(save_note(iso, text))
             refresh_marks()
             note_status.set_text(_("Saved note for {}").format(iso))
         except (OSError, ValueError) as exc:
             note_status.set_text(str(exc))
 
-    note_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-    note_row.pack_start(note_entry, True, True, 0)
+    note_actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+    note_actions.pack_start(note_status, True, True, 0)
     save_btn = Gtk.Button(label=_("Save note"))
     save_btn.get_style_context().add_class("suggested-action")
     save_btn.connect("clicked", on_save_note)
-    note_entry.connect("activate", on_save_note)
-    note_row.pack_end(save_btn, False, False, 0)
-    cal_box.pack_start(note_row, False, False, 0)
-    cal_box.pack_start(note_status, False, False, 0)
+    note_actions.pack_end(save_btn, False, False, 0)
+    notes_card.pack_start(note_actions, False, False, 0)
 
     if ics_path is not None:
         events = parse_ics_summary(ics_path)
@@ -478,14 +563,18 @@ def launch(ics_path: Path | None = None) -> int:
                 + ", ".join(f"{e['summary']} ({e['start']})" for e in events[:5]),
             )
             ev_lbl.set_line_wrap(True)
-            cal_box.pack_start(ev_lbl, False, False, 4)
+            ev_lbl.get_style_context().add_class("rice-subtle")
+            notes_card.pack_start(ev_lbl, False, False, 2)
 
+    cal_split.pack_start(notes_card, True, True, 0)
     calendar.connect("day-selected", on_day_changed)
     calendar.connect("month-changed", on_day_changed)
     on_day_changed(calendar)
-    notebook.append_page(cal_box, Gtk.Label(label=_("Calendar")))
+    notebook.append_page(cal_split, Gtk.Label(label=_("Calendar")))
     if ics_path is not None:
         notebook.set_current_page(3)
+
+    del header_pill
 
     def on_destroy(_w) -> None:
         GLib.source_remove(clock_source)
