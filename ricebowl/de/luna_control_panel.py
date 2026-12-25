@@ -140,9 +140,12 @@ PROPERTY_SHEETS: dict[str, dict] = {
     },
     "updates": {
         "title": "Automatic Updates Properties",
-        "tabs": (("pending", "Updates"), ("install", "Install")),
+        "tabs": (("pending", "Updates"), ("install", "Automatic Updates"), ("software", "Software")),
         "sections": {
-            "Install updates": "install",
+            "System updates": "pending",
+            "Automatic Updates": "install",
+            "Install software": "software",
+            "Update history": "software",
         },
     },
     "printers": {
@@ -351,6 +354,9 @@ def msgids() -> Iterable[str]:
 # selected tab. Selectors are all under .ricespice-luna (the Control Panel
 # window), so nothing leaks to other rices or other applications.
 LUNA_P26_CSS = b"""
+.ricespice-luna .luna-update-banner {
+  background: #ffffff; border: 1px solid #aca899; padding: 8px 10px; margin-bottom: 4px;
+}
 .ricespice-luna .luna-side-scroll {
   background-image: linear-gradient(to bottom, #7ba2e7, #6375d6);
   border-right: 1px solid #5a6fc4;

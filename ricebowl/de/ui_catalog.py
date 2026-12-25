@@ -23,7 +23,7 @@ import re
 from collections.abc import Mapping
 
 _SAME = frozenset({
-    "Apps", "Magenta", "Gold", "Widgets",
+    "Apps", "Magenta", "Gold", "Widgets", "Software",
     "Downloads",
     "Bluetooth", "Finder", "Internet", "Terminal", "Status", "OK", "Monospace", "Sans", "Serif",
     "RiceSpice", "Gtk", "Gdk", "Chrome", "Classic", "Campus-WiFi", "Gateway", "Standardprogramme",
@@ -162,8 +162,35 @@ GERMAN: dict[str, str] = {
     "Updates come from this computer's package manager. Installing asks for the administrator password.":
         "Updates kommen vom Paketmanager dieses Computers. Beim Installieren wird das Administratorpasswort abgefragt.",
     "Update sources: {}": "Updatequellen: {}",
-    "No supported package manager (apt, pacman, dnf) was found on this system.":
-        "Auf diesem System wurde kein unterstützter Paketmanager (apt, pacman, dnf) gefunden.",
+    "No supported package manager (apt, pacman, dnf, zypper, apk, xbps) was found on this system.":
+        "Auf diesem System wurde kein unterstützter Paketmanager (apt, pacman, dnf, zypper, apk, xbps) gefunden.",
+    "zypper is missing.": "zypper fehlt.",
+    "apk is missing.": "apk fehlt.",
+    "xbps-install is missing.": "xbps-install fehlt.",
+    "xbps-query is missing.": "xbps-query fehlt.",
+    "xbps-remove is missing.": "xbps-remove fehlt.",
+    "Install software": "Software installieren",
+    "Search packages (e.g. htop, gimp)…": "Pakete suchen (z. B. htop, gimp)…",
+    "Search software": "Software suchen",
+    "Search": "Suchen",
+    "Searching…": "Suche läuft…",
+    "{} result(s)": "{} Ergebnis(se)",
+    "No matching packages found.": "Keine passenden Pakete gefunden.",
+    "Search failed: {}": "Suche fehlgeschlagen: {}",
+    "Installed {} ({})": "{} installiert ({})",
+    "You're up to date": "Sie sind auf dem neuesten Stand",
+    "Download and install": "Herunterladen und installieren",
+    "Update Now": "Jetzt aktualisieren",
+    "Checking for updates…": "Es wird nach Updates gesucht…",
+    "Restart required": "Neustart erforderlich",
+    "Pending patches": "Ausstehende Patches",
+    "Available updates": "Verfügbare Updates",
+    "Automatic (recommended)": "Automatisch (empfohlen)",
+    "Check weekly and notify me": "Wöchentlich prüfen und benachrichtigen",
+    "Check daily without notifying": "Täglich prüfen ohne Benachrichtigung",
+    "Turn off Automatic Updates": "Automatische Updates deaktivieren",
+    "No updates installed yet.": "Es wurden noch keine Updates installiert.",
+    "RiceCooker is unavailable: ": "RiceCooker ist nicht verfügbar: ",
     "checkupdates is missing (install the pacman-contrib package). RiceCooker never runs 'pacman -Sy' to check, because a partial upgrade can break Arch Linux.":
         "checkupdates fehlt (Paket pacman-contrib installieren). RiceCooker führt zum Prüfen nie 'pacman -Sy' aus, weil ein Teil-Upgrade Arch Linux beschädigen kann.",
     "pacman is missing.": "pacman fehlt.",

@@ -18,20 +18,51 @@ from dataclasses import dataclass
 from pathlib import Path
 
 OS_RELEASE = Path("/etc/os-release")
-SYSTEM_ORDER = ("apt", "pacman", "dnf")
-FAMILY_IDS = {"debian": "apt", "ubuntu": "apt", "arch": "pacman", "manjaro": "pacman",
-              "endeavouros": "pacman", "fedora": "dnf", "rhel": "dnf", "centos": "dnf"}
-DISPLAY = {"apt": "apt (PackageKit)", "pacman": "pacman", "dnf": "dnf", "flatpak": "Flatpak"}
-REQUIRED_TOOLS = {"apt": ("dpkg", "apt-get"), "pacman": ("pacman",), "dnf": ("dnf", "rpm"),
-                  "flatpak": ("flatpak",)}
+SYSTEM_ORDER = ("apt", "pacman", "dnf", "zypper", "apk", "xbps")
+FAMILY_IDS = {
+    "debian": "apt", "ubuntu": "apt", "linuxmint": "apt", "pop": "apt",
+    "elementary": "apt", "kali": "apt", "devuan": "apt", "mx": "apt",
+    "arch": "pacman", "manjaro": "pacman", "endeavouros": "pacman",
+    "cachyos": "pacman", "garuda": "pacman", "artix": "pacman",
+    "fedora": "dnf", "rhel": "dnf", "centos": "dnf", "rocky": "dnf",
+    "almalinux": "dnf", "nobara": "dnf",
+    "opensuse": "zypper", "opensuse-tumbleweed": "zypper", "opensuse-leap": "zypper",
+    "suse": "zypper", "sles": "zypper",
+    "alpine": "apk", "postmarketos": "apk",
+    "void": "xbps",
+}
+DISPLAY = {
+    "apt": "apt (PackageKit)",
+    "pacman": "pacman",
+    "dnf": "dnf",
+    "zypper": "zypper",
+    "apk": "apk",
+    "xbps": "xbps",
+    "aur": "AUR",
+    "flatpak": "Flatpak",
+}
+REQUIRED_TOOLS = {
+    "apt": ("dpkg", "apt-get"),
+    "pacman": ("pacman",),
+    "dnf": ("dnf", "rpm"),
+    "zypper": ("zypper", "rpm"),
+    "apk": ("apk",),
+    "xbps": ("xbps-install", "xbps-query", "xbps-remove"),
+    "flatpak": ("flatpak",),
+}
 
-NO_BACKEND = ("No supported package manager (apt, pacman, dnf) was found on this system.")
+NO_BACKEND = ("No supported package manager (apt, pacman, dnf, zypper, apk, xbps) was found on this system.")
 MISSING_REASONS = {
     "checkupdates": "checkupdates is missing (install the pacman-contrib package). RiceCooker never "
                     "runs 'pacman -Sy' to check, because a partial upgrade can break Arch Linux.",
     "pacman": "pacman is missing.",
     "dnf": "dnf is missing.",
     "rpm": "rpm is missing.",
+    "zypper": "zypper is missing.",
+    "apk": "apk is missing.",
+    "xbps-install": "xbps-install is missing.",
+    "xbps-query": "xbps-query is missing.",
+    "xbps-remove": "xbps-remove is missing.",
     "dpkg": "dpkg is missing.",
     "apt-get": "apt-get is missing.",
     "flatpak": "Flatpak is not installed.",
@@ -47,13 +78,14 @@ PROTECTED_NAMES = frozenset({
     "plasma-desktop", "xfce4", "xfce4-session", "xfwm4", "ubuntu-desktop", "ubuntu-desktop-minimal",
     "ubuntu-minimal", "ubuntu-standard", "ubuntu-session", "python3", "python3-gi", "python",
     "python-gobject", "libgtk-3-0", "libgtk-3-0t64", "gtk3", "base", "linux", "linux-firmware",
-    "glibc", "pacman", "dnf", "dnf5", "rpm", "flatpak", "filesystem", "bash", "coreutils", "grub",
+    "glibc", "pacman", "dnf", "dnf5", "rpm", "zypper", "apk-tools", "alpine-base",
+    "xbps", "base-system", "runit", "flatpak", "filesystem", "bash", "coreutils", "grub",
     "shim", "bluez", "foot", "fedora-release", "archlinux-keyring", "kernel",
 })
 PROTECTED_PREFIXES = ("ricebowl", "riceplate", "ricecooker", "linux-image", "linux-generic",
                       "linux-lts", "linux-zen", "linux-hardened", "libc6", "systemd-", "ubuntu-desktop",
                       "xfce4-session", "gnome-shell", "kernel-", "glibc-", "labwc", "pacman-",
-                      "dnf-", "rpm-", "flatpak-")
+                      "dnf-", "rpm-", "zypper-", "xbps-", "flatpak-")
 
 
 def is_protected(name: str) -> bool:
@@ -70,6 +102,30 @@ class Backend:
     @property
     def display(self) -> str:
         return DISPLAY.get(self.name, self.name)
+
+
+def distro_info(reader=None) -> dict[str, str]:
+    """Return ``{"id": ..., "pretty_name": ...}`` read from ``/etc/os-release``."""
+    try:
+        text = (reader or (lambda: OS_RELEASE.read_text(encoding="utf-8", errors="replace")))()
+    except OSError:
+        return {"id": "linux", "pretty_name": "Linux"}
+    values: dict[str, str] = {}
+    for line in text.splitlines():
+        key, sep, value = line.partition("=")
+        if sep:
+            values[key.strip()] = value.strip().strip('"').strip("'")
+    distro_id = (values.get("ID") or "linux").lower()
+    pretty = values.get("PRETTY_NAME") or values.get("NAME") or distro_id.title() or "Linux"
+    return {"id": distro_id, "pretty_name": pretty}
+
+
+def aur_helper(which=shutil.which) -> str | None:
+    """Return ``paru`` or ``yay`` when installed for optional AUR update checks."""
+    for helper in ("paru", "yay"):
+        if which(helper):
+            return helper
+    return None
 
 
 def os_family(reader=None) -> str | None:
@@ -170,6 +226,52 @@ def parse_flatpak_updates(text: str) -> list[tuple[str, str, str]]:
     return out
 
 
+def parse_zypper_lu(text: str) -> list[tuple[str, str, str, str]]:
+    """Pipe-delimited rows of ``zypper --non-interactive list-updates``: (repo, name, ver, arch)."""
+    out = []
+    for line in text.splitlines():
+        cols = [c.strip() for c in line.split("|")]
+        if len(cols) >= 6 and cols[0] == "v" and valid_package_name(cols[2]):
+            out.append((cols[1], cols[2], cols[4], cols[5]))
+    return out
+
+
+def parse_apk_updates(text: str) -> list[tuple[str, str]]:
+    """``name-old < new`` rows from ``apk version -l '<'``."""
+    out = []
+    for line in text.splitlines():
+        if " < " not in line:
+            continue
+        left, _sep, right = line.partition(" < ")
+        pkg_full = left.strip().split()[0]
+        new_ver = right.strip().split()[0]
+        # Strip -<version> suffix when present (e.g. busybox-1.36.1-r0 -> busybox).
+        match = re.match(r"^(.+?)-\d", pkg_full)
+        name = match.group(1) if match else pkg_full
+        if valid_package_name(name) and new_ver:
+            out.append((name, new_ver))
+    return out
+
+
+def parse_xbps_updates(text: str) -> list[tuple[str, str, str]]:
+    """``pkg-ver_rev update arch ...`` rows from ``xbps-install -Sun``."""
+    out = []
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) >= 3 and parts[1] == "update":
+            token = parts[0]
+            arch = parts[2]
+            match = re.match(r"^(.+)-([0-9][^\s]*)$", token)
+            if match and valid_package_name(match.group(1)):
+                out.append((match.group(1), match.group(2), arch))
+    return out
+
+
+def parse_aur_updates(text: str) -> list[tuple[str, str]]:
+    """``name old -> new`` rows from ``paru -Qua`` / ``yay -Qua``."""
+    return parse_checkupdates(text)
+
+
 # ---------------------------------------------------------------- reboot checks
 
 def kernel_modules_missing(uname=os.uname, exists=os.path.isdir) -> bool:
@@ -181,11 +283,16 @@ def reboot_required(system: str | None, *, which=shutil.which, runner=subprocess
                     exists=os.path.exists, uname=os.uname, isdir=os.path.isdir) -> bool:
     if system == "apt":
         return bool(exists("/var/run/reboot-required"))
-    if system == "pacman":
+    if system in ("pacman", "apk", "xbps"):
         return kernel_modules_missing(uname, isdir)
     if system == "dnf" and which("dnf"):
         try:
             return run(["dnf", "needs-restarting", "-r"], runner, 60).returncode == 1
+        except (OSError, subprocess.SubprocessError):
+            return False
+    if system == "zypper" and which("zypper"):
+        try:
+            return run(["zypper", "needs-rebooting"], runner, 60).returncode == 102
         except (OSError, subprocess.SubprocessError):
             return False
     return False
@@ -209,10 +316,30 @@ def file_owner(system: str, path: str, runner=subprocess.run) -> str | None:
         result = run(["pacman", "-Qoq", "--", path], runner, 60)
         names = result.stdout.split()
         return names[0] if result.returncode == 0 and len(names) == 1 else None
-    if system == "dnf":
+    if system in ("dnf", "zypper"):
         result = run(["rpm", "-qf", "--qf", "%{NAME}\\n", "--", path], runner, 60)
         names = sorted(set(result.stdout.split()))
         return names[0] if result.returncode == 0 and len(names) == 1 else None
+    if system == "apk":
+        result = run(["apk", "info", "--who-owns", "--", path], runner, 60)
+        if result.returncode != 0:
+            return None
+        for line in result.stdout.splitlines():
+            if " is owned by " in line:
+                pkg = line.split(" is owned by ", 1)[1].strip()
+                match = re.match(r"^(.+?)-\d", pkg)
+                return match.group(1) if match else pkg
+        return None
+    if system == "xbps":
+        result = run(["xbps-query", "-o", "--", path], runner, 60)
+        if result.returncode != 0:
+            return None
+        for line in result.stdout.splitlines():
+            owner, sep, _rest = line.partition(": ")
+            if sep:
+                match = re.match(r"^(.+)-([0-9][^\s]*)$", owner.strip())
+                return match.group(1) if match else owner.strip()
+        return None
     return None
 
 
@@ -322,6 +449,12 @@ def removal_command(system: str, package: str) -> list[str]:
         return ["pkexec", "pacman", "-R", "--noconfirm", "--", package]
     if system == "dnf":
         return ["pkexec", "dnf", "remove", "-y", "--", package]
+    if system == "zypper":
+        return ["pkexec", "zypper", "--non-interactive", "remove", "--", package]
+    if system == "apk":
+        return ["pkexec", "apk", "del", "--", package]
+    if system == "xbps":
+        return ["pkexec", "xbps-remove", "-y", "--", package]
     return ["pkexec", "apt-get", "remove", "-y", "--", package]
 
 
@@ -394,6 +527,45 @@ def parse_flatpak_search(text: str) -> list[tuple[str, str, str, str, str]]:
         cols = [c.strip() for c in line.split("\t")]
         if len(cols) >= 5 and cols[2] and "." in cols[2] and valid_package_name(cols[2]):
             out.append((cols[0], cols[1], cols[2], cols[3], cols[4]))
+    return out
+
+
+def parse_zypper_search(text: str) -> list[tuple[str, str]]:
+    """Pipe-delimited rows of ``zypper --non-interactive search``: (name, summary)."""
+    out: list[tuple[str, str]] = []
+    for line in text.splitlines():
+        cols = [c.strip() for c in line.split("|")]
+        if len(cols) >= 4 and cols[1] and cols[1] != "Name" and valid_package_name(cols[1]):
+            out.append((cols[1], cols[2]))
+    return out
+
+
+def parse_apk_search(text: str) -> list[tuple[str, str]]:
+    """``name-ver - summary`` rows from ``apk search -v``."""
+    out: list[tuple[str, str]] = []
+    for line in text.splitlines():
+        left, sep, summary = line.partition(" - ")
+        if not sep:
+            continue
+        match = re.match(r"^(.+?)-\d", left.strip())
+        name = match.group(1) if match else left.strip()
+        if valid_package_name(name):
+            out.append((name, summary.strip()))
+    return out
+
+
+def parse_xbps_search(text: str) -> list[tuple[str, str]]:
+    """``[*] pkg-ver summary`` rows from ``xbps-query -Rs``."""
+    out: list[tuple[str, str]] = []
+    for line in text.splitlines():
+        match = re.match(r"^\[[^\]]+\]\s+(\S+)\s+(.*)$", line.strip())
+        if not match:
+            continue
+        token, summary = match.group(1), match.group(2).strip()
+        name_match = re.match(r"^(.+)-([0-9][^\s]*)$", token)
+        name = name_match.group(1) if name_match else token
+        if valid_package_name(name):
+            out.append((name, summary))
     return out
 
 

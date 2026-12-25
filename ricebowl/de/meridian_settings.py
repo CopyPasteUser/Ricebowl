@@ -95,7 +95,8 @@ _SEARCH_KEYWORDS: dict[str, tuple[str, ...]] = {
     "fingerprint": ("touch", "unlock", "fprintd", "finger", "reader", "fingerabdruck"),
     "region": ("language", "locale", "format", "sprache", "region", "24-hour", "first day of week"),
     "defaults": ("default", "browser", "mail", "email", "files", "terminal", "standardprogramme", "mimeapps"),
-    "updates": ("update", "upgrade", "apt", "ricecooker", "software", "aktualisierung"),
+    "updates": ("update", "upgrade", "apt", "pacman", "dnf", "zypper", "apk", "xbps",
+                "flatpak", "aur", "ricecooker", "software", "windows update", "aktualisierung"),
     "about": ("general", "system", "hardware", "cpu", "ram", "memory", "kernel", "os", "über"),
 }
 
@@ -143,6 +144,11 @@ window.ricespice-meridian .meridian-pane-title { font-size: 20px; font-weight: 7
 window.ricespice-meridian .meridian-pane-desc { font-size: 12.5px; opacity: 0.68; }
 window.ricespice-meridian .meridian-badge-large {
   border-radius: 11px; min-width: 52px; min-height: 52px; padding: 0;
+}
+window.ricespice-meridian .meridian-update-hero { padding: 4px 0; }
+window.ricespice-meridian .meridian-update-pill {
+  background-color: #d70015; color: #ffffff; font-size: 10.5px; font-weight: 600;
+  padding: 2px 8px; border-radius: 999px;
 }
 window.ricespice-meridian .meridian-tile {
   background: transparent; border: none; box-shadow: none; padding: 8px 6px; border-radius: 10px;

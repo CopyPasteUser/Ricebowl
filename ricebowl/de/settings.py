@@ -389,6 +389,19 @@ messagedialog button:hover, messagedialog button:focus,
 .phantom-dialog radio:checked, .phantom-dialog check:checked, .ricespice-phantom check:checked {
   background: #d90416; color: #ffffff; border-color: #ffffff;
 }
+.ricespice-phantom .phantom-update-pkg {
+  background: #141418; border-left: 3px solid #d90416; padding: 6px 10px;
+}
+.ricespice-phantom .phantom-update-sec {
+  background: #d90416; color: #ffffff; font-weight: bold; font-size: 10.5px;
+  padding: 2px 7px; border: 1px solid #ffffff;
+}
+.ricespice-phantom .phantom-update-bar trough {
+  background: #1c1c24; border: 2px solid #ffffff; border-radius: 0; min-height: 10px;
+}
+.ricespice-phantom .phantom-update-bar progress {
+  background: #d90416; border-radius: 0; min-height: 10px;
+}
 .phantom-dialog check:checked, .ricespice-phantom check:checked {
   -gtk-icon-source: -gtk-icontheme("object-select-symbolic");
 }
@@ -5474,194 +5487,9 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         self._background(read, present)
 
     def _updates(self):
-        """RiceCooker: refresh, list and install apt updates through PackageKit."""
-        from . import ricecooker
-        Gtk, GLib = self.Gtk, self.GLib
-        rc_status = ricecooker.status()
-        reason = rc_status["reason"]
-        if reason is not None:
-            self._text("RiceCooker is unavailable: " + _(reason), css="ricespice-note")
-            self._show_content()
-            return
-        self._text("RiceCooker", css="ricespice-section")
-        self._text("Updates come from this computer's apt software sources through "
-                   "PackageKit. Installing asks for the administrator password."
-                   if rc_status["summary"].startswith("apt") else
-                   "Updates come from this computer's package manager. Installing asks for "
-                   "the administrator password.", css="ricespice-note")
-        self._text(_("Update sources: {}").format(rc_status["summary"]), css="ricespice-note")
-        for item in rc_status["backends"]:
-            if not item["usable"]:
-                self._text(item["display"] + ": " + _(item["reason"]),
-                           css="ricespice-note")
-        state = ricecooker.load_state()
-        status = Gtk.Label(xalign=0)
-        status.set_line_wrap(True)
-        if state["checked"]:
-            import time as _time
-            status.set_text(_("Last checked: {}").format(
-                _time.strftime("%Y-%m-%d %H:%M", _time.localtime(state["checked"]))))
-        else:
-            status.set_text(_("Not checked yet"))
-        self.content.pack_start(status, False, False, 0)
-        listing = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-
-        def progress(percent, phase):
-            text = _("Working…") if percent < 0 else _("Working… {}%").format(percent)
-            GLib.idle_add(status.set_text, f"{text}  {phase}".strip())
-
-        def show(updates):
-            for child in listing.get_children():
-                listing.remove(child)
-            for child in actions.get_children():
-                actions.remove(child)
-            if isinstance(updates, Exception):
-                status.set_text(_("Check failed: {}").format(_(str(updates))))
-                updates = []
-            else:
-                status.set_text(_("{} update(s) ready to install").format(len(updates))
-                                if updates else _("Your software is up to date"))
-            for update in updates[:100]:
-                tag = _("Security") + " · " if update.kind == "security" else ""
-                row = Gtk.Label(xalign=0, label=f"{tag}{update.name} {update.version}"
-                                + (f" — {update.summary}" if update.summary else ""))
-                row.set_ellipsize(3)
-                listing.pack_start(row, False, False, 0)
-            if len(updates) > 100:
-                listing.pack_start(Gtk.Label(xalign=0, label=_("…and {} more").format(
-                    len(updates) - 100)), False, False, 0)
-            check = Gtk.Button(label=_("Check for updates"))
-            check.connect("clicked", lambda _b: self._background(
-                lambda: _safe(lambda: ricecooker.check(progress=progress)), show))
-            actions.pack_start(check, False, False, 0)
-            if updates:
-                ids = [u.package_id for u in updates]
-                install = Gtk.Button(label=_("Install all updates"))
-                install.get_style_context().add_class("suggested-action")
-                install.connect("clicked", lambda _b: self._background(
-                    lambda: _safe(lambda: ricecooker.install(ids, progress=progress)), installed))
-                actions.pack_start(install, False, False, 0)
-            listing.show_all()
-            actions.show_all()
-
-        def installed(result):
-            if isinstance(result, Exception):
-                status.set_text(_("Installation failed: {}").format(_(str(result))))
-                return
-            message = _("{} updates installed.").format(result["installed"])
-            if result["reboot"]:
-                message += " " + _("Restart the computer to finish.")
-            self._background(lambda: _safe(lambda: ricecooker.check(refresh=False)),
-                             lambda updates: (show(updates), status.set_text(message)))
-
-        def _safe(work):
-            try:
-                return work()
-            except ricecooker.RiceCookerError as exc:
-                return exc
-
-        self.content.pack_start(listing, False, False, 4)
-        self.content.pack_start(actions, False, False, 4)
-        self._text("Install software", css="ricespice-section")
-        search_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        search_entry = Gtk.Entry()
-        search_entry.set_placeholder_text(_("Search packages (e.g. htop, gimp)…"))
-        search_entry.get_accessible().set_name(_("Search software"))
-        search_btn = Gtk.Button(label=_("Search"))
-        search_row.pack_start(search_entry, True, True, 0)
-        search_row.pack_start(search_btn, False, False, 0)
-        self.content.pack_start(search_row, False, False, 2)
-        search_status = Gtk.Label(xalign=0)
-        search_status.set_line_wrap(True)
-        self.content.pack_start(search_status, False, False, 0)
-        search_results = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        self.content.pack_start(search_results, False, False, 4)
-
-        def on_pkg_installed(result, label):
-            if isinstance(result, Exception):
-                search_status.set_text(_("Installation failed: {}").format(_(str(result))))
-            else:
-                search_status.set_text(_("Installed {} ({})").format(label, result["backend"]))
-
-        def show_search(results):
-            for child in search_results.get_children():
-                search_results.remove(child)
-            if isinstance(results, Exception):
-                search_status.set_text(_("Search failed: {}").format(_(str(results))))
-                return
-            search_status.set_text(
-                _("{} result(s)").format(len(results)) if results else _("No matching packages found.")
-            )
-            for item in results[:25]:
-                row_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-                text_lbl = Gtk.Label(
-                    xalign=0,
-                    label=f"{item.name} [{item.backend}]"
-                    + (f" {item.version}" if item.version else "")
-                    + (f" — {item.summary}" if item.summary else ""),
-                )
-                text_lbl.set_ellipsize(3)
-                row_box.pack_start(text_lbl, True, True, 0)
-                inst_btn = Gtk.Button(label=_("Install"))
-                inst_btn.connect(
-                    "clicked",
-                    lambda _b, pkg=item: self._background(
-                        lambda: _safe(lambda: ricecooker.install_package(
-                            pkg.backend, pkg.install_id, progress=progress
-                        )),
-                        lambda res, name=pkg.name: on_pkg_installed(res, name),
-                    ),
-                )
-                row_box.pack_end(inst_btn, False, False, 0)
-                search_results.pack_start(row_box, False, False, 0)
-            search_results.show_all()
-
-        def run_search(_widget=None):
-            term = search_entry.get_text().strip()
-            search_status.set_text(_("Searching…"))
-            self._background(lambda: _safe(lambda: ricecooker.search(term)), show_search)
-
-        search_btn.connect("clicked", run_search)
-        search_entry.connect("activate", run_search)
-        self._text("Automatic checks", css="ricespice-section")
-        prefs = ricecooker.load_prefs()
-        interval = Gtk.ComboBoxText()
-        interval.get_accessible().set_name("Check for updates automatically")
-        for key, label in (("daily", "Daily"), ("weekly", "Weekly"), ("never", "Never")):
-            interval.append(key, _(label))
-        interval.set_active_id(prefs["check"])
-        interval.connect("changed", lambda w: self._background(
-            lambda: ricecooker.save_prefs({"check": w.get_active_id()}),
-            lambda _p: self._state("Update preference saved")))
-        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        row.pack_start(Gtk.Label(label=_("Check automatically")), False, False, 0)
-        row.pack_start(interval, False, False, 0)
-        self.content.pack_start(row, False, False, 0)
-        notify = Gtk.CheckButton(label=_("Notify me when updates are ready"))
-        notify.set_active(prefs["notify"])
-        notify.connect("toggled", lambda w: self._background(
-            lambda: ricecooker.save_prefs({"notify": bool(w.get_active())}),
-            lambda _p: self._state("Update preference saved")))
-        self.content.pack_start(notify, False, False, 0)
-        self._text("Update history", css="ricespice-section")
-        history = ricecooker.load_history()
-        if not history:
-            self._text("No updates installed yet.", css="ricespice-note")
-        else:
-            import time as _time
-            for entry in history[:10]:
-                when = _time.strftime("%Y-%m-%d %H:%M", _time.localtime(entry["timestamp"]))
-                sample = ", ".join(entry["packages"][:4])
-                more = f" (+{entry['count'] - 4})" if entry["count"] > 4 else ""
-                backend = "/".join(entry.get("backends") or [])
-                line = f"{when} · {entry['count']} ({backend}): {sample}{more}" if backend else f"{when} · {entry['count']}: {sample}{more}"
-                lbl = Gtk.Label(xalign=0, label=line)
-                lbl.set_ellipsize(3)
-                self.content.pack_start(lbl, False, False, 0)
-        self._show_content()
-        # The cached list needs no network; "Check for updates" refreshes it.
-        self._background(lambda: _safe(lambda: ricecooker.check(refresh=False)), show)
+        """RiceCooker: distro-agnostic updates & software with rice-native UIs."""
+        from . import updates_views
+        updates_views.render_updates_page(self)
 
     def _help(self):
         """Honest, local help: what the Luna desktop does and where to change it."""

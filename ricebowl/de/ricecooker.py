@@ -171,7 +171,9 @@ def status(*, which=shutil.which, release=None) -> dict:
         reason = None
     return {"backends": [{"name": b.name, "display": b.display, "usable": b.usable,
                           "reason": b.reason} for b in found],
-            "summary": ", ".join(b.display for b in usable), "reason": reason}
+            "summary": ", ".join(b.display for b in usable), "reason": reason,
+            "distro": pb.distro_info(release),
+            "aur_helper": pb.aur_helper(which) if any(b.name == "pacman" and b.usable for b in found) else None}
 
 
 def available() -> str | None:
@@ -289,6 +291,43 @@ def _check_flatpak(which, runner) -> list[Update]:
     return updates
 
 
+def _check_zypper(which, runner) -> list[Update]:
+    result = pb.run(["zypper", "--non-interactive", "list-updates"], runner, 180)
+    if result.returncode != 0:
+        raise RiceCookerError(pb.first_line(result, "zypper list-updates failed"))
+    return [Update(f"@zypper;{name};{ver};{arch}", name, ver, arch, repo, "normal", "", "zypper")
+            for repo, name, ver, arch in pb.parse_zypper_lu(result.stdout)]
+
+
+def _check_apk(which, runner) -> list[Update]:
+    result = pb.run(["apk", "version", "-l", "<"], runner, 120)
+    if result.returncode != 0:
+        raise RiceCookerError(pb.first_line(result, "apk version failed"))
+    return [Update(f"@apk;{name};{ver};", name, ver, "", "apk", "normal", "", "apk")
+            for name, ver in pb.parse_apk_updates(result.stdout)]
+
+
+def _check_xbps(which, runner) -> list[Update]:
+    result = pb.run(["xbps-install", "-Sun"], runner, 120)
+    if result.returncode != 0:
+        raise RiceCookerError(pb.first_line(result, "xbps-install -Sun failed"))
+    return [Update(f"@xbps;{name};{ver};{arch}", name, ver, arch, "xbps", "normal", "", "xbps")
+            for name, ver, arch in pb.parse_xbps_updates(result.stdout)]
+
+
+def _check_aur(which, runner) -> list[Update]:
+    helper = pb.aur_helper(which)
+    if not helper:
+        return []
+    result = pb.run([helper, "-Qua"], runner, 120)
+    if result.returncode == 1:  # no AUR updates available
+        return []
+    if result.returncode != 0:
+        raise RiceCookerError(pb.first_line(result, f"{helper} -Qua failed"))
+    return [Update(f"@aur;{name};{ver};", name, ver, "", "AUR", "normal", "", "aur")
+            for name, ver in pb.parse_aur_updates(result.stdout)]
+
+
 def check(*, refresh: bool = True, progress: Callable[[int, str], None] | None = None,
           env: dict | None = None, which=shutil.which, runner=subprocess.run,
           release=None) -> list[Update]:
@@ -310,8 +349,19 @@ def check(*, refresh: bool = True, progress: Callable[[int, str], None] | None =
                 updates += _check_packagekit(refresh, progress)
             elif item.name == "pacman":
                 updates += _check_pacman(which, runner)
+                if pb.aur_helper(which):
+                    try:
+                        updates += _check_aur(which, runner)
+                    except (OSError, subprocess.SubprocessError, RiceCookerError) as exc:
+                        problems.append(f"AUR: {exc}")
             elif item.name == "dnf":
                 updates += _check_dnf(which, runner)
+            elif item.name == "zypper":
+                updates += _check_zypper(which, runner)
+            elif item.name == "apk":
+                updates += _check_apk(which, runner)
+            elif item.name == "xbps":
+                updates += _check_xbps(which, runner)
             elif item.name == "flatpak":
                 updates += _check_flatpak(which, runner)
         except (OSError, subprocess.SubprocessError) as exc:
@@ -392,7 +442,7 @@ def install(package_ids: list[str], *, progress: Callable[[int, str], None] | No
     groups: dict[str, list[str]] = {}
     for package_id in package_ids:
         groups.setdefault(_id_backend(package_id), []).append(package_id)
-    if not set(groups) <= {"packagekit", "pacman", "dnf", "flatpak"}:
+    if not set(groups) <= {"packagekit", "pacman", "dnf", "zypper", "apk", "xbps", "aur", "flatpak"}:
         raise RiceCookerError("Nothing valid to install")
     name_ok = lambda n: bool(n) and not n.startswith("-") and all(  # noqa: E731
         c.isalnum() or c in "._+-:@" for c in n)
@@ -411,6 +461,22 @@ def install(package_ids: list[str], *, progress: Callable[[int, str], None] | No
         if not all(map(name_ok, names)):
             raise RiceCookerError("Nothing valid to install")
         _privileged(["dnf", "upgrade", "-y", "--", *names], progress, which, runner, "dnf upgrade")
+    if "zypper" in groups:
+        _privileged(["zypper", "--non-interactive", "update"], progress, which, runner, "zypper update")
+    if "apk" in groups:
+        _privileged(["apk", "upgrade"], progress, which, runner, "apk upgrade")
+    if "xbps" in groups:
+        _privileged(["xbps-install", "-Suy"], progress, which, runner, "xbps-install -Suy")
+    if "aur" in groups:
+        helper = pb.aur_helper(which)
+        if not helper:
+            raise RiceCookerError("No AUR helper (paru, yay) is installed.")
+        if progress:
+            progress(-1, f"{helper} -Sua")
+        # AUR helpers must NEVER run as root via pkexec.
+        result = pb.run([helper, "-Sua", "--noconfirm"], runner, 3600)
+        if result.returncode != 0:
+            raise RiceCookerError(pb.first_line(result, f"{helper} -Sua failed"))
     if "flatpak" in groups:
         if (failure := _tool_failure("flatpak", which)):
             raise failure
@@ -518,6 +584,39 @@ def search(query: str, *, limit: int = 40, which=shutil.which,
                 problems.append(pb.first_line(res, "dnf search failed"))
         except (OSError, subprocess.SubprocessError) as exc:
             problems.append(str(exc))
+    elif system == "zypper" and which("zypper"):
+        any_tried = True
+        try:
+            res = pb.run(["zypper", "--non-interactive", "search", "--", term], runner, 90)
+            if res.returncode == 0:
+                for name, summary in pb.parse_zypper_search(res.stdout):
+                    results.append(PackageResult(name, summary, "", "zypper", "zypper", name))
+            elif res.returncode != 104:  # 104 = no packages found
+                problems.append(pb.first_line(res, "zypper search failed"))
+        except (OSError, subprocess.SubprocessError) as exc:
+            problems.append(str(exc))
+    elif system == "apk" and which("apk"):
+        any_tried = True
+        try:
+            res = pb.run(["apk", "search", "-v", "--", term], runner, 60)
+            if res.returncode == 0:
+                for name, summary in pb.parse_apk_search(res.stdout):
+                    results.append(PackageResult(name, summary, "", "apk", "apk", name))
+            else:
+                problems.append(pb.first_line(res, "apk search failed"))
+        except (OSError, subprocess.SubprocessError) as exc:
+            problems.append(str(exc))
+    elif system == "xbps" and which("xbps-query"):
+        any_tried = True
+        try:
+            res = pb.run(["xbps-query", "-Rs", "--", term], runner, 60)
+            if res.returncode == 0:
+                for name, summary in pb.parse_xbps_search(res.stdout):
+                    results.append(PackageResult(name, summary, "", "xbps", "xbps", name))
+            elif res.returncode != 2:  # 2 = no match
+                problems.append(pb.first_line(res, "xbps-query failed"))
+        except (OSError, subprocess.SubprocessError) as exc:
+            problems.append(str(exc))
 
     if which("flatpak"):
         any_tried = True
@@ -545,7 +644,7 @@ def install_package(backend: str, install_id: str, *,
                     env: dict | None = None, which=shutil.which,
                     runner=subprocess.run) -> dict:
     """Install one package via ``apt``, ``pacman``, ``dnf`` (polkit) or user ``flatpak``."""
-    if backend not in ("apt", "pacman", "dnf", "flatpak"):
+    if backend not in ("apt", "pacman", "dnf", "zypper", "apk", "xbps", "flatpak"):
         raise RiceCookerError(f"Unsupported backend: {backend}")
     if not pb.valid_package_name(install_id):
         raise RiceCookerError("Invalid package identifier.")
@@ -564,6 +663,21 @@ def install_package(backend: str, install_id: str, *,
             raise failure
         _privileged(["dnf", "install", "-y", "--", install_id],
                     progress, which, runner, f"dnf install {install_id}")
+    elif backend == "zypper":
+        if (failure := _tool_failure("zypper", which)):
+            raise failure
+        _privileged(["zypper", "--non-interactive", "install", "--", install_id],
+                    progress, which, runner, f"zypper install {install_id}")
+    elif backend == "apk":
+        if (failure := _tool_failure("apk", which)):
+            raise failure
+        _privileged(["apk", "add", "--", install_id],
+                    progress, which, runner, f"apk add {install_id}")
+    elif backend == "xbps":
+        if (failure := _tool_failure("xbps-install", which)):
+            raise failure
+        _privileged(["xbps-install", "-y", "--", install_id],
+                    progress, which, runner, f"xbps-install {install_id}")
     else:
         if (failure := _tool_failure("flatpak", which)):
             raise failure
