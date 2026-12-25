@@ -12,7 +12,7 @@
  },
  "generator": "scripts/sg4_asset_inventory.py",
  "counts": {
-  "total": 1174,
+  "total": 1175,
   "by_category": {
    "avatar": 12,
    "boot-splash": 13,
@@ -28,7 +28,7 @@
    "recipe-pack": 14,
    "sound": 63,
    "status-icon": 86,
-   "theme-config": 7,
+   "theme-config": 8,
    "wallpaper": 13,
    "window-chrome": 60
   },
@@ -11673,7 +11673,9 @@
    "rices": [
     "winxp"
    ],
-   "users": [],
+   "users": [
+    "ricebowl/de/settings.py"
+   ],
    "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
    "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
    "generated_by": "scripts/build_luna_control_icons.py",
@@ -16992,8 +16994,8 @@
   },
   {
    "path": "assets/themes/RiceBowl-Luna/gtk-3.0/gtk.css",
-   "sha256": "b46ff0e9e54279f67ce4a8e14849dd6a5386e2a61bad2bcd1a45bf9d619fafd6",
-   "size": 8108,
+   "sha256": "ff9e34feda853fa599c925dc72fc9b72e4e3cd9d61bb453841c9c1789bb6fa5b",
+   "size": 8998,
    "category": "gtk-theme",
    "rices": [
     "xp-luna-columns (Wayland/labwc)"
@@ -17008,8 +17010,8 @@
   },
   {
    "path": "assets/themes/RiceBowl-Luna/gtk-4.0/gtk.css",
-   "sha256": "79ba791b878cc714f8cd56f5f00d9b6acb22f286cd473f410df1368e074e5b5e",
-   "size": 6823,
+   "sha256": "8377729d15607a75cb5a84f67f0608eb2a81c8b241940e14cebf5bcc5f3276fa",
+   "size": 7199,
    "category": "gtk-theme",
    "rices": [
     "xp-luna-columns (Wayland/labwc)"
@@ -17021,6 +17023,35 @@
    "generator_reproduces_tracked_bytes": null,
    "flags": [],
    "first_commit": "e9d290d8 2026-12-22"
+  },
+  {
+   "path": "assets/themes/RiceBowl-Luna/index.theme",
+   "sha256": "6e9dda9e2a4d0beae1b20b5538e54877b2d037b2eab9961ddd921f37416b885f",
+   "size": 277,
+   "category": "theme-config",
+   "rices": [
+    "xp-luna-columns (Wayland/labwc)"
+   ],
+   "users": [
+    "RICEPACK_SPEC.md",
+    "assets/trusted-ricebowl-aero-seven-icons.json",
+    "assets/trusted-ricebowl-chrome-before-fidelity.json",
+    "assets/trusted-ricehub-assets.json",
+    "docs/sg4-asset-rights-audit.md",
+    "ricebowl/de/desktop_icons.py",
+    "ricebowl/de/luna_appearance.py",
+    "ricebowl/de/meridian_appearance.py",
+    "ricebowl/de/phantom_appearance.py",
+    "ricebowl/de/ten_appearance.py",
+    "scripts/build_meridian_assets.py",
+    "scripts/gen_phantom_icons.py"
+   ],
+   "declared_licence": "MIT (repo-wide LICENSE; no per-asset licence declaration)",
+   "origin": "original project asset (CONTRIBUTORS.md / RICEHUB.md state RiceBowl bundles no Microsoft or Apple artwork)",
+   "generated_by": null,
+   "generator_reproduces_tracked_bytes": null,
+   "flags": [],
+   "first_commit": null
   },
   {
    "path": "assets/themes/RiceBowl-Luna/openbox-3/close-active.png",

@@ -160,17 +160,16 @@ pub(super) fn digital(
     style: &PanelStyle,
 ) {
     panel(canvas, size);
-    let zoom = 3;
-    let tw = (rice_text_width(clock, style) + 4) * zoom;
+    let tw = crate::text_render::rice_text_width_sized(clock, 40.5, style);
     zoomed(
         canvas,
         size,
         size.0.saturating_sub(tw) / 2,
-        6,
+        10,
         clock,
         INK,
         style,
-        zoom,
+        3,
     );
     let date = ui_language::session().long_date(sample.now.date_naive());
     let year = sample.now.format("%Y").to_string();

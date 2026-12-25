@@ -209,6 +209,30 @@ entry:focus, button:focus {{
   outline-offset: 1px;
 }}
 """
+    elif base == "xp-luna":
+        extra += """
+@define-color headerbar_bg_color #245edb;
+@define-color headerbar_fg_color #ffffff;
+@define-color headerbar_backdrop_color #7a96df;
+button {
+  border: 1px solid #003c74;
+  border-radius: 3px;
+  background-image: linear-gradient(to bottom, #ffffff, #ecebe5 65%, #d6d0c5);
+}
+button:hover {
+  box-shadow: inset 0 2px #fdd889, inset 0 -2px #f8b330;
+}
+entry {
+  border: 1px solid #7f9db9;
+  border-radius: 1px;
+}
+progressbar progress {
+  background-image: repeating-linear-gradient(to right, #39c839 0px, #39c839 8px, #ffffff 8px, #ffffff 10px);
+}
+notebook tab:checked {
+  box-shadow: inset 0 3px #e68b2c;
+}
+"""
 
     return f"""/* RiceBowl generated GTK4 / Libadwaita palette */
 @define-color window_bg_color {surface};

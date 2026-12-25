@@ -78,10 +78,13 @@ PROPERTY_SHEETS: dict[str, dict] = {
         "title": "Themes and Appearance",
         "tabs": (("theme", "Themes"), ("desktop", "Desktop Icons"), ("options", "Options")),
         "sections": {
+            "Desktop design": "theme",
             "Desktop theme": "theme",
+            "Icon theme": "theme",
             "System desktop icons": "desktop",
             "App shortcuts on Desktop": "desktop",
             "Desktop background": "options",
+            "Terminal": "options",
             "Browser": "options",
             "Graphics & Memory Mode": "options",
         },

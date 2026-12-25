@@ -187,9 +187,9 @@ pub fn background(
         // is calculated once per scanline and remains entirely opaque.
         for y in 0..height {
             let tone = if y == 0 {
-                0xff83_b9ff
+                0xff4a_90ec
             } else if y < 3 {
-                0xff4c_8beb
+                0xff72_aef8
             } else if y < height / 2 {
                 mix_rgb(
                     0xff1f_58c4,
@@ -204,9 +204,6 @@ pub fn background(
                 )
             };
             fill_rect(canvas, width, height, 0, y, width, 1, tone);
-        }
-        if height > 3 {
-            fill_rect(canvas, width, height, 0, 2, width, 1, 0xff1d_4ea4);
         }
         // The notification area stays part of the same physical panel and
         // starts precisely at the actual right-side status widget geometry.
@@ -946,11 +943,11 @@ pub fn status_icon(
 /// An original XP-like "show hidden icons" chevron. The existing fourth
 /// SNI tray slot remains its only hit target and still opens the real popup.
 pub fn tray_overflow_chevron(canvas: &mut [u8], width: u32, height: u32, x: u32) {
-    if height < 22 {
+    if height < 24 {
         return;
     }
     let top = (height - 24) / 2;
-    fill_rounded_rect(canvas, width, height, x + 2, top, 24, 24, 6, 0xff15_598f);
+    fill_rounded_rect(canvas, width, height, x + 2, top, 24, 24, 12, 0xff15_598f);
     fill_rounded_rect(
         canvas,
         width,
@@ -959,19 +956,18 @@ pub fn tray_overflow_chevron(canvas: &mut [u8], width: u32, height: u32, x: u32)
         top + 1,
         22,
         21,
-        5,
+        11,
         0xff53_b6ed,
     );
-    fill_rect(canvas, width, height, x + 5, top + 2, 18, 1, 0xffc5_f2ff);
-    // White facing-left double chevron, not a static count masquerading as
-    // an interactive control.
+    fill_rect(canvas, width, height, x + 8, top + 2, 12, 1, 0xffc5_f2ff);
+    // Crisp white left-pointing double chevron (`<<`).
     for origin in [8_u32, 15] {
         for step in 0..4 {
             fill_rect(
                 canvas,
                 width,
                 height,
-                x + origin + step,
+                x + origin + (3 - step),
                 top + 8 + step,
                 1,
                 7 - step * 2,

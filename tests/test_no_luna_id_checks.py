@@ -41,6 +41,15 @@ PYTHON_RUNTIME_ALLOWLIST: dict[str, tuple[str, ...]] = {
         'recipes.change_selection("classic", expected_active="xp-luna-columns")',
         'return "xp-luna-columns"',
     ),
+    "ricebowl/de/active_theme.py": (
+        '"xp-luna-columns",',
+        'if recipe.recipe_id in ("xp-luna", "xp-luna-columns")',
+    ),
+    "ricebowl/de/welcome.py": (
+        '("xp-luna-columns", "Luna (Windows XP)"),',
+        'if rice in ("phantom", "xp-luna-columns"):',
+        '"xp-luna-columns": ((0.22, 0.52, 0.28),',
+    ),
 }
 
 

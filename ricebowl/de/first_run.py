@@ -43,7 +43,7 @@ TEXT = {
 
 
 def hint_text(environ: Mapping[str, str] | None = None) -> tuple[str, str]:
-    return TEXT[ui_catalog.language(environ)]
+    return TEXT.get(ui_catalog.language(environ), TEXT["en"])
 
 
 def is_luna(recipe: str | None) -> bool:

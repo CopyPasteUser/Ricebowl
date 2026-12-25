@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=RiceBowl-Luna
+Comment=Original RiceBowl XP Luna inspired GTK3/GTK4 theme
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=RiceBowl-Luna
+IconTheme=RiceHub-Luna-Icons
+CursorTheme=RiceBowl-Luna-Cursors
+ButtonLayout=:minimize,maximize,close

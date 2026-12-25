@@ -142,7 +142,17 @@ pub(crate) fn paint(canvas: &mut [u8], grid: Grid, state: &AppSwitcherState, sty
     if let Some(app) = state.selected_app() {
         let title = fit_rice_text(&app.display_name, field.2 - 16, style);
         let x = field.0 + field.2.saturating_sub(rice_text_width(&title, style)) / 2;
-        draw_rice_text(canvas, w, h, x, field.1 + 5, &title, 0xff00_0000, style);
+        let th = crate::text_render::rice_text_height(style);
+        draw_rice_text(
+            canvas,
+            w,
+            h,
+            x,
+            field.1 + field.3.saturating_sub(th) / 2,
+            &title,
+            0xff00_0000,
+            style,
+        );
     }
 }
 

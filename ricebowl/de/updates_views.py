@@ -980,7 +980,10 @@ def _render_luna(win, rc_status: dict[str, Any]) -> None:
                 bar.pulse()
             else:
                 bar.set_fraction(max(0.0, min(1.0, percent / 100.0)))
-            status.set_text((_("Working…") if percent < 0 else _("Working… {}%").format(percent)) + f"  {phase}".strip())
+            status.set_text(
+                (_("Working…") if percent < 0 else _("Working… {}%").format(percent))
+                + (f"  {phase.strip()}" if phase.strip() else "")
+            )
             return False
         GLib.idle_add(update_ui)
 
@@ -999,7 +1002,14 @@ def _render_luna(win, rc_status: dict[str, Any]) -> None:
             st = status_state(updates_list)
             shield_state["color"] = xp_shield_color(st["kind"])
             shield.queue_draw()
-            status.set_text(_headline_for_state(st))
+            if updates_list:
+                from . import ui_catalog as _uc
+                if _uc.language() == "de":
+                    status.set_text(_("{} Update(s) bereit zur Installation").format(len(updates_list)))
+                else:
+                    status.set_text(_headline_for_state(st))
+            else:
+                status.set_text(_headline_for_state(st))
             banner_title.set_text(format_checked_time(ricecooker.load_state()["checked"]))
         if updates_list:
             for idx, update in enumerate(updates_list[:100]):
@@ -1365,7 +1375,10 @@ def _render_phantom(win, rc_status: dict[str, Any]) -> None:
                 bar.pulse()
             else:
                 bar.set_fraction(max(0.0, min(1.0, percent / 100.0)))
-            status.set_text((_("Working…") if percent < 0 else _("Working… {}%").format(percent)) + f"  {phase}".strip())
+            status.set_text(
+                (_("Working…") if percent < 0 else _("Working… {}%").format(percent))
+                + (f"  {phase.strip()}" if phase.strip() else "")
+            )
             return False
         GLib.idle_add(update_ui)
 

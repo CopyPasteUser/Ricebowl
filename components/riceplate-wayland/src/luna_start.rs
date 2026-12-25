@@ -89,6 +89,33 @@ impl Canvas<'_> {
         );
     }
 
+    /// Source-over alpha-blended rect so flyout shadows darken opaque menu pixels
+    /// instead of punching transparent holes through them.
+    fn blend_rect(&mut self, x: u32, y: u32, w: u32, h: u32, rgb: u32, alpha: u8) {
+        let (x0, y0) = (self.px(x), self.px(y));
+        let x1 = self.px(x + w).min(self.w);
+        let y1 = self.px(y + h).min(self.h);
+        let a = u32::from(alpha);
+        let sr = (rgb >> 16) & 0xff;
+        let sg = (rgb >> 8) & 0xff;
+        let sb = rgb & 0xff;
+        for py in y0.min(self.h)..y1 {
+            for px in x0.min(self.w)..x1 {
+                let i = ((py * self.w + px) * 4) as usize;
+                let da = u32::from(self.pixels[i + 3]);
+                let out_a = a + (da * (255 - a) + 127) / 255;
+                let inv = 255 - a;
+                let db = u32::from(self.pixels[i]);
+                let dg = u32::from(self.pixels[i + 1]);
+                let dr = u32::from(self.pixels[i + 2]);
+                self.pixels[i] = ((sb * a + db * inv + 127) / 255).min(255) as u8;
+                self.pixels[i + 1] = ((sg * a + dg * inv + 127) / 255).min(255) as u8;
+                self.pixels[i + 2] = ((sr * a + dr * inv + 127) / 255).min(255) as u8;
+                self.pixels[i + 3] = out_a.min(255) as u8;
+            }
+        }
+    }
+
     fn rounded(&mut self, x: u32, y: u32, w: u32, h: u32, radius: u32, color: u32) {
         let (x0, y0) = (self.px(x), self.px(y));
         let (x1, y1) = (self.px(x + w), self.px(y + h));
@@ -422,27 +449,15 @@ fn header(c: &mut Canvas<'_>, fonts: &StartFonts, palette: MenuPalette, user: &s
             tone,
         );
     }
-    let base_w = c.px(native_menu::WIDTH);
-    crate::raster::fill_rect(
-        c.pixels,
-        c.w,
-        c.h,
-        0,
-        rows.saturating_sub(2),
-        base_w,
-        1,
-        0xffe7_9a3c,
-    );
-    crate::raster::fill_rect(
-        c.pixels,
-        c.w,
-        c.h,
-        0,
-        rows.saturating_sub(1),
-        base_w,
-        1,
-        0xffff_d28a,
-    );
+    let base_w = c.px(native_menu::WIDTH).max(1);
+    for col in 0..base_w {
+        let dist = ((col as f32 / base_w as f32) - 0.5).abs() * 2.0;
+        let glow = ((1.0 - dist * dist).max(0.0) * 255.0).round() as u32;
+        let top_rule = blend(0xff0b_3a8e, 0xffe7_9a3c, glow);
+        let bot_rule = blend(0xff14_4fa8, 0xffff_d28a, glow);
+        crate::raster::fill_rect(c.pixels, c.w, c.h, col, rows.saturating_sub(2), 1, 1, top_rule);
+        crate::raster::fill_rect(c.pixels, c.w, c.h, col, rows.saturating_sub(1), 1, 1, bot_rule);
+    }
     // Original penguin user picture (resampled pixel art) in a white frame.
     c.rounded(5, 2, 34, 34, 4, 0xffff_ffff);
     c.art(
@@ -603,6 +618,15 @@ fn footer(
             0 => {
                 c.rounded(icon_x + 5, top + 8, 8, 8, 4, 0xffde_ecff);
                 c.rect(icon_x + 4, top + 12, 10, 7, 0xffff_cb68);
+            }
+            1 => {
+                // Authentic XP amber Key icon for Log Off.
+                let key_ink = if enabled { 0xffff_f6d6 } else { 0xffa5_b5c9 };
+                c.rounded(icon_x + 3, top + 10, 7, 7, 3, key_ink);
+                c.rounded(icon_x + 5, top + 12, 3, 3, 1, blend(base, 0xffff_ffff, 30));
+                c.rect(icon_x + 9, top + 13, 6, 2, key_ink);
+                c.rect(icon_x + 12, top + 15, 2, 2, key_ink);
+                c.rect(icon_x + 14, top + 15, 1, 2, key_ink);
             }
             _ => {
                 c.rounded(
@@ -935,8 +959,8 @@ fn flyouts(c: &mut Canvas<'_>, input: &Inputs<'_>, palette: MenuPalette) {
     let fonts = input.fonts;
     for column in state.flyout_columns(input.menu) {
         let (x, y, w, h) = (column.x, column.y, column.width, column.height());
-        // Drop shadow, XP's blue frame and white body.
-        c.rect(x + 2, y + 2, w, h, 0x5000_0000);
+        // Source-over drop shadow, XP's blue frame and white body.
+        c.blend_rect(x + 2, y + 2, w, h, 0x0000_0000, 0x55);
         c.rect(x, y, w, h, 0xff7a_96df);
         c.rect(x + 1, y + 1, w - 2, h - 2, 0xffff_ffff);
         for (visible, row) in column.rows.iter().enumerate() {

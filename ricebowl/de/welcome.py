@@ -161,7 +161,7 @@ def launch() -> int:
     def _preview_theme(rid: str, is_dark: bool) -> None:
         try:
             rec = recipes.load(rid)
-            data = active_theme.build_dict(rec, env={"RICEBOWL_COLOR_MODE": "dark" if is_dark else "light"})
+            data = active_theme.build_dict(rec, env={"RICEBOWL_COLOR_SCHEME": "prefer-dark" if is_dark else "prefer-light"})
             data["color_mode"] = "dark" if is_dark else "light"
             # Override palette to reflect toggled dark/light immediately.
             base = data.get("base_theme", "macos")
@@ -175,7 +175,8 @@ def launch() -> int:
             Gtk=Gtk, Gdk=Gdk, GLib=GLib, theme_override=data,
         )
 
-    _preview_theme(selected["rice"], True)
+    initial_dark = not selected["rice"].startswith("xp-luna")
+    _preview_theme(selected["rice"], initial_dark)
 
     outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
     window.add(outer)
@@ -260,6 +261,31 @@ def launch() -> int:
                     cr.set_source_rgb(*col)
                     cr.arc(dx + 9 + di * ((dw - 18) / 3), height - 7, 2.3, 0, 6.2832)
                     cr.fill()
+            elif key.startswith("xp-luna"):
+                # Sky-blue backdrop + rolling green hill
+                cr.set_source_rgb(0.24, 0.56, 0.90)
+                cr.rectangle(0, 0, width, height)
+                cr.fill()
+                cr.set_source_rgb(0.32, 0.68, 0.24)
+                cr.rectangle(0, height * 0.56, width, height * 0.44)
+                cr.fill()
+                # Royal-blue taskbar + glossy green Start pill
+                cr.set_source_rgb(0.14, 0.37, 0.83)
+                cr.rectangle(0, height - 12, width, 12)
+                cr.fill()
+                cr.set_source_rgb(0.22, 0.55, 0.16)
+                cr.rectangle(0, height - 12, 28, 12)
+                cr.fill()
+                # White window with royal-blue caption + red close button
+                cr.set_source_rgb(1, 1, 1)
+                cr.rectangle(12, 10, width * 0.54, height - 28)
+                cr.fill()
+                cr.set_source_rgb(0.0, 0.33, 0.89)
+                cr.rectangle(12, 10, width * 0.54, 7)
+                cr.fill()
+                cr.set_source_rgb(0.88, 0.29, 0.20)
+                cr.rectangle(12 + width * 0.54 - 7, 11, 6, 5)
+                cr.fill()
             else:
                 cr.set_source_rgb(*pn)
                 cr.rectangle(0, height - 12, width, 12)

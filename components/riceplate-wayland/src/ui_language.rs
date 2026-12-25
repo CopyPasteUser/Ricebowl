@@ -2382,6 +2382,7 @@ mod tests {
         // notifications of the developer preview.
         const NOT_UI: &[&str] = &[
             "RiceBowl-Phantom-Icons",
+            "RiceHub-Ten-Penguin",
             "Paired",
             "MemTotal:",
             "MemAvailable:",

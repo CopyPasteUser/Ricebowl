@@ -57,7 +57,7 @@ SKINS: dict[str, dict] = {
               "blink": True, "fonts": ("Cascadia Mono", "Liberation Mono", "DejaVu Sans Mono"),
               "size": (11, 11), "home": "C:\\Users\\{user}"},
     "luna": {"bg": "000000", "fg": "C0C0C0", "palette": _VGA, "cursor": "underline",
-             "blink": True, "fonts": ("Lucida Console", "DejaVu Sans Mono"), "size": (10, 10),
+             "blink": True, "fonts": ("Lucida Console", "Liberation Mono", "DejaVu Sans Mono"), "size": (10, 10),
              "home": "C:\\Documents and Settings\\{user}"},
     "meridian": {"bg": "1E1E1E", "fg": "EDEDED", "palette": _DARK_PRO, "cursor": "block",
                  "blink": False, "fonts": ("SF Mono", "JetBrains Mono", "Liberation Mono", "DejaVu Sans Mono"), "size": (12, 12),

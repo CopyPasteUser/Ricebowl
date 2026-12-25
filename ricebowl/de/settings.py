@@ -175,7 +175,7 @@ LUNA_ICON_FILES = {
     "audio": "ricehub-luna-cp-audio.svg",
     "displays": "ricehub-luna-task-video-display.svg",
     "input": "ricehub-luna-task-input-mouse.svg",
-    "keybinds": "ricehub-luna-task-input-mouse.svg",
+    "keybinds": "ricehub-luna-task-input-keyboard.svg",
     "bluetooth": "ricehub-luna-task-bluetooth.svg",
     "power": "ricehub-luna-task-battery.svg",
     "timezone": "ricehub-luna-task-preferences-system-time.svg",
@@ -4163,7 +4163,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         self._text("Sound effects" if self.luna else "System sounds", css="ricespice-section")
         self._text("Login, logout, error, notification, emptying the Recycle Bin and "
                    "plugging or removing a drive each have their own sound in this rice."
-                   if self.win10 else
+                   if (self.win10 or self.luna) else
                    "Login, logout, error, notification, emptying the Trash and "
                    "plugging or removing a drive each have their own sound in this rice.",
                    css="ricespice-note")
@@ -6995,15 +6995,16 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             combo.set_hexpand(True)
             self._button("Add to Desktop", add_selected, primary=True, parent=add_box)
             self.content.pack_start(add_box, False, False, 0)
-        add_btn = None if self.phantom else self._button("Add to Desktop", add_selected, primary=True) if meridian_card is None else self.Gtk.Button(label=_("Add to Desktop"))
-        if meridian_card is not None:
+        elif meridian_card is not None:
+            add_btn = self.Gtk.Button(label=_("Add to Desktop"))
             add_btn.get_style_context().add_class("suggested-action")
             add_btn.connect("clicked", add_selected)
             add_box.pack_start(add_btn, False, False, 0)
             self._meridian_row(meridian_card, "App shortcuts on Desktop", add_box)
-        elif not self.phantom:
+        else:
             self._text("App shortcuts on Desktop", css="ricespice-section")
             self.content.pack_start(add_box, False, False, 0)
+            self._button("Add to Desktop", add_selected, primary=True, parent=add_box)
 
         for app in on_desktop:
             ident = str(app["id"])
@@ -7034,16 +7035,20 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             None if meridian_card is None else self._meridian_card("Terminal"))
         self._browser_style_section(
             None if meridian_card is None else self._meridian_card("Browser"))
-        widgets_btn = self.Gtk.Button(label=_("Desktop Widgets…"))
-        widgets_btn.connect("clicked", lambda _b: self.show_page("widgets"))
         if meridian_card is not None:
+            widgets_btn = self.Gtk.Button(label=_("Desktop Widgets…"))
+            widgets_btn.connect("clicked", lambda _b: self.show_page("widgets"))
             self._meridian_row(
                 self._meridian_card("Desktop Widgets"),
                 "Desktop Widgets",
                 widgets_btn,
                 subtitle="Configure visibility, positions and weather location.",
             )
+        elif self.luna:
+            self._desktop_widgets_section()
         else:
+            widgets_btn = self.Gtk.Button(label=_("Desktop Widgets…"))
+            widgets_btn.connect("clicked", lambda _b: self.show_page("widgets"))
             self.content.pack_start(widgets_btn, False, False, 0)
 
     def _terminal_style_section(self, meridian_card=None) -> None:
@@ -7389,7 +7394,9 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                 lambda _r: self._state("Icon theme saved"))
 
         combo.connect("changed", changed)
-        note = "Used by the menus, the taskbar or Dock and app shortcuts of this rice."
+        note = ("Used by the menus, the taskbar and app shortcuts of this rice."
+                if (self.luna or self.win10) else
+                "Used by the menus, the taskbar or Dock and app shortcuts of this rice.")
         if meridian_card is not None:
             self._meridian_row(meridian_card, "Icon theme", combo, subtitle=note)
         else:
@@ -7402,7 +7409,9 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         new_meridian = "meridian" in target_token
         new_luna = "xp-luna" in target_token
         new_win10 = "win10" in target_token
-        if new_meridian == self.meridian and new_luna == self.luna and new_win10 == self.win10:
+        new_phantom = "phantom" in target_token
+        if (new_meridian == self.meridian and new_luna == self.luna
+                and new_win10 == self.win10 and new_phantom == self.phantom):
             self.show_page(self.page)
             return
         # launch() starts the new window only after this one has given up the
@@ -7410,7 +7419,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         # the rice choice again, in the look of the new rice.
         self.reopen_requested = True
         self.reopen_look = ("meridian" if new_meridian else "luna" if new_luna
-                            else "win10" if new_win10 else "")
+                            else "win10" if new_win10 else "phantom" if new_phantom else "")
         self.reopen_page = RICE_CHOICE_PAGE
         self.window.destroy()
 

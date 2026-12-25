@@ -941,6 +941,9 @@ fn main() -> Result<(), Box<dyn Error>> {
                 follows_system,
             )
         } else {
+            let override_prefs = color_scheme::load_override();
+            recipe.look.reduce_motion =
+                override_prefs.reduce_motion.unwrap_or(false) || luna_dim::reduced_motion();
             (None, None, false)
         };
     let icon_outputs = icon_positions::restore(&mut recipe).unwrap_or_else(|error| {
@@ -23614,6 +23617,11 @@ fn paint_panel_pointer(
                 {
                     let x = placed.x + index as u32 * tray::SLOT_WIDTH;
                     if entry.needs_attention {
+                        let att_color = if style.has(Feature::TrayStatusCards) {
+                            0xfff8_b330
+                        } else {
+                            style.active
+                        };
                         fill_rounded_rect(
                             canvas,
                             width,
@@ -23623,7 +23631,7 @@ fn paint_panel_pointer(
                             tray::SLOT_WIDTH,
                             height.saturating_sub(6),
                             style.task_radius,
-                            style.active,
+                            att_color,
                         );
                     }
                     if let Some(icon) = &entry.icon {
@@ -23765,15 +23773,36 @@ fn paint_osd_balloon(canvas: &mut [u8], style: &PanelStyle, notice: &osd::Notice
     } else {
         (BALLOON_BORDER, 1)
     };
-    fill_rounded_rect(canvas, width, height, 0, 0, width, height, 6, border_color);
+    fill_rounded_rect(
+        canvas,
+        width,
+        height,
+        2,
+        2,
+        width.saturating_sub(2),
+        height.saturating_sub(2),
+        6,
+        menu_chrome::premultiply(0x0000_0000, 0x38),
+    );
+    fill_rounded_rect(
+        canvas,
+        width,
+        height,
+        0,
+        0,
+        width.saturating_sub(2),
+        height.saturating_sub(2),
+        6,
+        border_color,
+    );
     fill_rounded_rect(
         canvas,
         width,
         height,
         border,
         border,
-        width - 2 * border,
-        height - 2 * border,
+        width.saturating_sub(2 + 2 * border),
+        height.saturating_sub(2 + 2 * border),
         6 - border.min(5),
         BALLOON_FILL,
     );
@@ -26465,6 +26494,11 @@ fn paint_session_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dial
                 fill_rect(canvas, w, h, x + 25, y + 21, 14, 3, ink);
                 fill_rect(canvas, w, h, x + 33, y + 24, 3, 6, ink);
             }
+            Choice::StandBy => {
+                // Distinct crescent moon glyph for Stand By (XP Luna amber button).
+                fill_rounded_rect(canvas, w, h, x + 12, y + 12, 24, 24, 12, ink);
+                fill_rounded_rect(canvas, w, h, x + 19, y + 9, 20, 20, 10, face);
+            }
             Choice::Restart => {
                 fill_rounded_rect(canvas, w, h, x + 11, y + 11, 26, 26, 13, ink);
                 fill_rounded_rect(canvas, w, h, x + 15, y + 15, 18, 18, 9, face);
@@ -26757,9 +26791,19 @@ fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog:
     }
     let (w, h) = (luna_dialog::WIDTH, luna_dialog::HEIGHT);
     canvas.fill(0);
-    fill_rect(canvas, w, h, 0, 0, w, h, 0xff1a_439c);
-    fill_rect(canvas, w, h, 3, 3, w - 6, h - 6, 0xfff6_f3e9);
-    fill_rect(canvas, w, h, 4, 4, w - 8, 34, 0xff1c_57c3);
+    fill_rounded_rect(canvas, w, h, 0, 0, w, h, 6, 0xff00_3c74);
+    fill_rounded_rect(canvas, w, h, 2, 2, w - 4, h - 4, 4, 0xffec_e9d8);
+    // Authentic multi-stop glossy XP Luna caption bar.
+    for row in 0..34_u32 {
+        let tone = if row < 2 {
+            0xff6a_a8ff
+        } else if row < 12 {
+            menu_chrome::blend(0xff3c_86f7, 0xff00_54e3, row * 255 / 12)
+        } else {
+            menu_chrome::blend(0xff00_54e3, 0xff00_3bb8, (row - 12) * 255 / 22)
+        };
+        fill_rect(canvas, w, h, 3, 3 + row, w - 6, 1, tone);
+    }
     // Authentic-ish blue caption and a distinct red close glyph, all original.
     draw_rice_text(
         canvas,
@@ -27766,7 +27810,7 @@ fn paint_icon(
     // Selection alone receives a cobalt label background (#316ac5) + dotted focus.
     if style.has(Feature::DesktopXpIcons) {
         if focused {
-            fill_rounded_rect(canvas, width, height, 2, 58, 100, 26, 4, 0xd025_5ed3);
+            fill_rounded_rect(canvas, width, height, 2, 58, 100, 26, 4, 0xff31_6ac5);
             for dx in (3..101).step_by(2) {
                 fill_rect(canvas, width, height, dx, 58, 1, 1, 0xffff_ffdc);
                 fill_rect(canvas, width, height, dx, 83, 1, 1, 0xffff_ffdc);
@@ -28036,7 +28080,15 @@ fn paint_file_icon(
             }
         }
         if selected {
-            fill_rounded_rect(canvas, w, h, 2, 59, w - 4, 25, 3, 0xe722_5bb9);
+            fill_rounded_rect(canvas, w, h, 2, 59, w - 4, 25, 3, 0xff31_6ac5);
+            for dx in (3..w.saturating_sub(3)).step_by(2) {
+                fill_rect(canvas, w, h, dx, 59, 1, 1, 0xffff_ffdc);
+                fill_rect(canvas, w, h, dx, 83, 1, 1, 0xffff_ffdc);
+            }
+            for dy in (60..83).step_by(2) {
+                fill_rect(canvas, w, h, 2, dy, 1, 1, 0xffff_ffdc);
+                fill_rect(canvas, w, h, w.saturating_sub(3), dy, 1, 1, 0xffff_ffdc);
+            }
         }
         let label = fit_rice_text(&entry.label, w.saturating_sub(9), style);
         let left = w.saturating_sub(rice_text_width(&label, style)) / 2;
@@ -39706,7 +39758,7 @@ mod tests {
         paint_icon(&mut highlighted, icon, &style, true, None);
         let at = ((64 * recipe::ICON_WIDTH + 10) * 4) as usize;
         assert_eq!(&plain[at..at + 4], &0_u32.to_le_bytes());
-        assert_eq!(&highlighted[at..at + 4], &0xd025_5ed3_u32.to_le_bytes());
+        assert_eq!(&highlighted[at..at + 4], &0xff31_6ac5_u32.to_le_bytes());
         let classic = recipe::parse(
             include_str!("../../../tests/fixtures/riceplate-desktop-v5.json"),
             Some("mockup-desktop"),

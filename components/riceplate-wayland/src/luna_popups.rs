@@ -1555,6 +1555,22 @@ impl Pen<'_> {
         }
     }
 
+    fn rounded(&mut self, r: Rect, radius: u32, color: u32) {
+        if r.w > 0 && r.h > 0 && r.x >= 0 && r.y >= 0 {
+            crate::raster::fill_rounded_rect(
+                self.canvas,
+                W,
+                H,
+                r.x as u32,
+                r.y as u32,
+                r.w as u32,
+                r.h as u32,
+                radius,
+                color,
+            );
+        }
+    }
+
     fn bevel(&mut self, r: Rect, raised: bool) {
         let (hi, lo) = if raised { (WHITE, DARK) } else { (DARK, WHITE) };
         self.rect(r.x, r.y, r.w, r.h, if raised { BEIGE } else { WHITE });
@@ -1885,14 +1901,16 @@ fn paint_volume(pen: &mut Pen, view: &View) {
     );
 }
 
-/// A radio button with its label, taking its state from `View::rows`.
+/// A circular XP radio button with its label, taking its state from `View::rows`.
 fn radio_row(pen: &mut Pen, view: &View, index: usize, rect: Rect, label: &str, checked: bool) {
     let enabled = view.rows.get(index).is_some_and(|row| row.enabled);
     let (ink, inside) = if enabled { (INK, WHITE) } else { (GRAY, BEIGE) };
-    pen.bevel(Rect::new(rect.x + 2, rect.y + 2, 11, 11), false);
-    pen.rect(rect.x + 3, rect.y + 3, 9, 9, inside);
+    let border = if enabled { 0xff1c_5180 } else { SHADOW };
+    pen.rounded(Rect::new(rect.x + 1, rect.y + 1, 13, 13), 6, border);
+    pen.rounded(Rect::new(rect.x + 2, rect.y + 2, 11, 11), 5, inside);
     if checked {
-        pen.rect(rect.x + 6, rect.y + 6, 3, 3, ink);
+        let dot = if enabled { 0xff21_a121 } else { GRAY };
+        pen.rounded(Rect::new(rect.x + 5, rect.y + 5, 5, 5), 2, dot);
     }
     let label = pen.fit(label, (rect.w - 22) as u32);
     pen.text(rect.x + 18, rect.y + 3, &label, ink);

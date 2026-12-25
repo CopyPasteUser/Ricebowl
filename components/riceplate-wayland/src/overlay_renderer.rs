@@ -735,11 +735,128 @@ pub(crate) fn paint_calendar(canvas: &mut [u8], style: &PanelStyle, state: &Cale
         1
     };
     let large_custom_font = glyph_scale > 1;
+    let language = crate::ui_language::session();
+    if style.has(crate::recipe::Feature::TrayStatusCards) {
+        // Authentic Windows XP Luna Date & Time popup preserving exact hit boxes.
+        fill_rounded_rect(canvas, width, height, 0, 0, width, height, 6, 0xff00_3c74);
+        fill_rounded_rect(
+            canvas,
+            width,
+            height,
+            2,
+            2,
+            width - 4,
+            height - 4,
+            4,
+            0xffec_e9d8,
+        );
+        for row in 0..54_u32 {
+            let tone = if row < 2 {
+                0xff6a_a8ff
+            } else if row < 18 {
+                crate::menu_chrome::blend(0xff3c_86f7, 0xff00_54e3, row * 255 / 18)
+            } else {
+                crate::menu_chrome::blend(0xff00_54e3, 0xff00_3bb8, (row - 18) * 255 / 36)
+            };
+            fill_rect(canvas, width, height, 2, 2 + row, width - 4, 1, tone);
+        }
+        let month_label = language.month_year(state.month, large_custom_font);
+        draw_auxiliary_text(
+            canvas,
+            width,
+            height,
+            13,
+            23,
+            &month_label,
+            0xff0a_2666,
+            style,
+        );
+        draw_auxiliary_text(
+            canvas,
+            width,
+            height,
+            12,
+            22,
+            &month_label,
+            0xffff_ffff,
+            style,
+        );
+        // Glossy XP prev/next month buttons aligned with hit boxes (262, 306).
+        for (bx, sym) in [(254_u32, "<"), (298_u32, ">")] {
+            fill_rounded_rect(canvas, width, height, bx, 15, 24, 24, 4, 0xff00_3c74);
+            fill_rounded_rect(canvas, width, height, bx + 1, 16, 22, 22, 3, 0xfff5_f4ee);
+            fill_rect(canvas, width, height, bx + 2, 17, 20, 1, 0xffff_ffff);
+            draw_auxiliary_text(
+                canvas,
+                width,
+                height,
+                bx + 8,
+                21,
+                sym,
+                0xff00_3c74,
+                style,
+            );
+        }
+        // Crisp white sunken calendar well.
+        fill_rect(canvas, width, height, 10, 66, width - 20, height - 96, 0xff7f_9db9);
+        fill_rect(canvas, width, height, 11, 67, width - 22, height - 98, 0xffff_ffff);
+        for (index, weekday) in language.weekday_heads().iter().enumerate() {
+            draw_auxiliary_text(
+                canvas,
+                width,
+                height,
+                calendar::GRID_X + index as u32 * calendar::CELL_WIDTH + 12,
+                80,
+                weekday,
+                0xff00_3c74,
+                style,
+            );
+        }
+        fill_rect(canvas, width, height, 16, 98, width - 32, 1, 0xffac_a899);
+        for (index, (day, this_month)) in state.cells().into_iter().enumerate() {
+            let x = calendar::GRID_X + (index % 7) as u32 * calendar::CELL_WIDTH;
+            let y = calendar::GRID_Y + (index / 7) as u32 * calendar::CELL_HEIGHT;
+            let is_today = day == state.today;
+            if is_today {
+                fill_rounded_rect(
+                    canvas,
+                    width,
+                    height,
+                    x + 4,
+                    y + 2,
+                    calendar::CELL_WIDTH - 8,
+                    calendar::CELL_HEIGHT - 4,
+                    6,
+                    0xffc8_3222,
+                );
+                fill_rounded_rect(
+                    canvas,
+                    width,
+                    height,
+                    x + 6,
+                    y + 4,
+                    calendar::CELL_WIDTH - 12,
+                    calendar::CELL_HEIGHT - 8,
+                    4,
+                    0xff31_6ac5,
+                );
+            }
+            let text = day.day().to_string();
+            let fg = if is_today {
+                0xffff_ffff
+            } else if this_month {
+                0xff00_0000
+            } else {
+                0xff8c_8c8c
+            };
+            draw_auxiliary_text(canvas, width, height, x + 12, y + 7, &text, fg, style);
+        }
+        return;
+    }
     for pixel in canvas.chunks_exact_mut(4) {
         pixel.copy_from_slice(&style.background.to_le_bytes());
     }
     fill_rect(canvas, width, height, 0, 0, width, 56, style.active);
-    let language = crate::ui_language::session();
     // Fixed German month table (P1-1), never the C library locale.
     let month_label = language.month_year(state.month, large_custom_font);
     draw_auxiliary_text(

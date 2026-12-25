@@ -126,6 +126,8 @@ def show(path: Path, seconds: int = SECONDS) -> int:
                 "color: #ffffff; padding: 4px 8px; border-radius: 3px 3px 0 0; font-weight: 700; font-size: 11px; }\n"
                 ".shot-card button { background-image: linear-gradient(to bottom, #4b94f7, #1c5bc4); "
                 "color: #ffffff; border: 1px solid #0e3d8c; }\n"
+                ".shot-card .shot-hdr button.shot-ghost { background-image: linear-gradient(to bottom, #ef8666, #c43717); "
+                "color: #ffffff; border: 1px solid #ffffff; border-radius: 2px; padding: 1px 6px; }\n"
             )
         elif base == "phantom":
             extra = (

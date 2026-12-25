@@ -19,17 +19,20 @@ frame > border { border: 1px solid #a9a89b; border-radius: 1px; }
 frame > label { color: #1e4b91; font-weight: bold; padding: 0 4px; }
 separator { background: #b4b8c0; min-height: 1px; min-width: 1px; }
 
-/* Buttons (XP-Luna bevel with golden hover and blue default/suggested action) */
-button { background-image: linear-gradient(#ffffff, #e4ecf9 65%, #c4d6ed); border: 1px solid #7f9db9; border-radius: 3px; box-shadow: inset 0 1px #ffffff; color: #171717; padding: 4px 9px; }
-button:hover { background-image: linear-gradient(#ffffff, #f5f8e5 60%, #f4d58d); border-color: #d59e37; }
-button:active, button:checked { background-image: linear-gradient(#b9d5f5, #dceafc); color: #15387d; border-color: #316ac5; }
+/* Buttons (XP-Luna bevel with golden hover inset rim and blue default/suggested action) */
+button { background-image: linear-gradient(#ffffff, #ecebe5 65%, #d6d0c5); border: 1px solid #003c74; border-radius: 3px; box-shadow: inset 0 1px #ffffff; color: #171717; padding: 4px 9px; }
+button:hover { background-image: linear-gradient(#fffdf5, #f2efe4); border-color: #003c74; box-shadow: inset 0 2px #fdd889, inset 0 -2px #f8b330, inset 2px 0 #fdd889, inset -2px 0 #f8b330; }
+button:active, button:checked { background-image: linear-gradient(#d6d0c5, #e8e4da); color: #151515; border-color: #003c74; box-shadow: inset 1px 1px 2px rgba(0, 0, 0, 0.22); }
 button:focus { outline: 1px dotted #2c4b7e; outline-offset: -5px; }
 button:disabled { background-image: linear-gradient(#f7f5ed, #deded4); color: #88877e; border-color: #b9b7ac; box-shadow: none; opacity: 1; }
 button.default, button.suggested-action { background-image: linear-gradient(#6aa4f2, #245edb); border-color: #1644a4; color: #ffffff; }
 button.default:hover, button.suggested-action:hover { background-image: linear-gradient(#7eb2f7, #346ee6); border-color: #d59e37; }
 
 /* Headerbar, toolbar, searchbar */
-headerbar, .titlebar { background-image: linear-gradient(#5798ed, #1453b6); color: #ffffff; border: 1px solid #2154a0; box-shadow: inset 0 1px #91c6ff; }
+headerbar, .titlebar { background-image: linear-gradient(#3d95ff, #0054e3 48%, #0039c7); color: #ffffff; border: 1px solid #0032a3; box-shadow: inset 0 1px #91c6ff; }
+headerbar:backdrop, .titlebar:backdrop { background-image: linear-gradient(#98b1e8, #7a96df 48%, #6a86d6); border-color: #6b84c7; }
+headerbar button.titlebutton.close { background-image: linear-gradient(#ef8666, #c43717); border: 1px solid #ffffff; color: #ffffff; }
+headerbar button.titlebutton.minimize, headerbar button.titlebutton.maximize { background-image: linear-gradient(#5c9cff, #245edb); border: 1px solid #ffffff; color: #ffffff; }
 headerbar button { background-image: linear-gradient(#ffffff, #e4ecf9 65%, #c4d6ed); border: 1px solid #1846b8; border-radius: 3px; color: #151515; padding: 3px 9px; }
 headerbar button:hover { background-image: linear-gradient(#ffffff, #f5f8e5 60%, #f4d58d); border-color: #d59e37; }
 headerbar button.suggested-action { background-image: linear-gradient(#6aa4f2, #245edb); border-color: #1644a4; color: #ffffff; }
@@ -54,15 +57,17 @@ checkbutton:hover check, radiobutton:hover radio, checkbutton:focus check, radio
 checkbutton:disabled, radiobutton:disabled { color: #888888; }
 notebook header { background: #ece9d8; border-bottom: 1px solid #a7bce1; }
 notebook tab { background-image: linear-gradient(#e9eef9, #d2e2f6); border: 1px solid #94afd6; border-radius: 4px 4px 0 0; padding: 4px 12px; }
-notebook tab:checked { background: #ffffff; color: #1b3c71; border-bottom: 1px solid #ffffff; }
+notebook tab:checked { background: #ffffff; color: #1b3c71; border-bottom: 1px solid #ffffff; box-shadow: inset 0 3px #e68b2c; }
 notebook > header > tabs > tab:focus { outline: 1px dotted #244f8b; outline-offset: -3px; }
 scrollbar trough { background: #e3edfa; }
 scrollbar slider { background-image: linear-gradient(#eaf5ff, #9dbfe5); border: 1px solid #6e98c6; border-radius: 1px; min-width: 11px; min-height: 11px; }
-scrollbar slider:hover { background-image: linear-gradient(#fff5d9, #e8bf72); border-color: #b78433; }
+scrollbar slider:hover { background-image: linear-gradient(#d6e8ff, #b4d2f8); border-color: #5b89c4; }
 scale trough { background: #f9fafb; border: 1px solid #8a9eb7; border-radius: 2px; min-height: 7px; }
 scale slider { background-image: linear-gradient(#ffffff, #c3d9f5); border: 1px solid #4979b6; border-radius: 3px; min-width: 13px; min-height: 16px; }
 scale slider:hover { border-color: #dd9e3f; background-image: linear-gradient(#fffef2, #ecd49d); }
-progressbar progress, scale highlight { background-image: linear-gradient(#a6df71, #4da735); border: 1px solid #478b25; border-radius: 1px; }
+progressbar trough { background: #ffffff; border: 1px solid #686868; border-radius: 2px; min-height: 12px; }
+progressbar progress { background-image: repeating-linear-gradient(to right, #39c839 0px, #39c839 8px, #ffffff 8px, #ffffff 10px); border: none; border-radius: 0px; }
+scale highlight { background-image: linear-gradient(#a6df71, #4da735); border: 1px solid #478b25; border-radius: 1px; }
 switch:checked { background: #316ac5; border-radius: 1px; }
 tooltip { background: #fffbd0; border: 1px solid #7e796d; border-radius: 0; color: #181818; box-shadow: 1px 2px 3px rgba(0, 0, 0, 0.18); }
 

@@ -14,7 +14,7 @@ use crate::{
 };
 
 /// Logical geometry of the Start capsule, exposed for tests and docs.
-pub const START_LEFT_RADIUS: f32 = 3.0;
+pub const START_LEFT_RADIUS: f32 = 0.0;
 pub const START_RIGHT_RADIUS: f32 = 13.0;
 pub const START_LABEL_PX: f32 = 15.0;
 /// Luna taskbar body, used by tests and the Start menu footer match.
@@ -812,7 +812,8 @@ pub fn start_button(
         if span >= 70 {
             let text_w = font.resized(START_LABEL_PX).measure_text(label) + 2;
             let tx = fx + 32.0 + ((fw - 32.0 - 16.0 - text_w as f32) / 2.0).max(0.0);
-            italic_label(canvas, width, height, tx, 5, label, font, pressed);
+            let top = height.saturating_sub(20) / 2;
+            italic_label(canvas, width, height, tx, top, label, font, pressed);
         }
     }
 }

@@ -407,6 +407,8 @@ GERMAN: dict[str, str] = {
     "Widget positions reset": "Widget-Positionen zurückgesetzt",
     "Used by the menus, the taskbar or Dock and app shortcuts of this rice.":
         "Gilt für Menüs, Taskleiste bzw. Dock und App-Verknüpfungen dieses Rice.",
+    "Used by the menus, the taskbar and app shortcuts of this rice.":
+        "Gilt für Menüs, Taskleiste und App-Verknüpfungen dieses Rice.",
     "Choose a picture": "Bild auswählen",
     "Pictures (PNG, SVG)": "Bilder (PNG, SVG)",
     "Choose Picture…": "Bild auswählen …",
@@ -1942,6 +1944,8 @@ GERMAN: dict[str, str] = {
     "System sounds unavailable: {}": "Systemklänge nicht verfügbar: {}",
     "System sounds saved": "Systemklänge gespeichert",
     "Login, logout, error, notification, emptying the Trash and plugging or removing a drive each have their own sound in this rice.":
+        "Anmeldung, Abmeldung, Fehler, Benachrichtigung, Leeren des Papierkorbs sowie das Einstecken oder Entfernen eines Laufwerks haben in diesem Rice jeweils einen eigenen Klang.",
+    "Login, logout, error, notification, emptying the Recycle Bin and plugging or removing a drive each have their own sound in this rice.":
         "Anmeldung, Abmeldung, Fehler, Benachrichtigung, Leeren des Papierkorbs sowie das Einstecken oder Entfernen eines Laufwerks haben in diesem Rice jeweils einen eigenen Klang.",
     "Play system sounds": "Systemklänge abspielen",
     "System sound volume": "Lautstärke der Systemklänge",

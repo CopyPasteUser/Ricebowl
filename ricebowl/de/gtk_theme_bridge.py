@@ -608,6 +608,7 @@ button.rice-choice-card-active {{
 }}
 .rice-header .rice-title {{
     color: #ffffff;
+    text-shadow: 1px 1px 1px #0a1883;
 }}
 .rice-header .rice-subtle {{
     color: #dceaff;
@@ -618,12 +619,51 @@ button.rice-choice-card-active {{
     border-color: rgba(255, 255, 255, 0.45);
 }}
 button {{
-    background-image: linear-gradient(to bottom, #ffffff, #ebe8dc);
-    border-color: #7f9db9;
+    background-image: linear-gradient(to bottom, #ffffff, #ecebe5 65%, #d6d0c5);
+    border-color: #003c74;
+    border-radius: 3px;
 }}
 button:hover {{
-    background-image: linear-gradient(to bottom, #fff7df, #f5e2b3);
-    border-color: #e68b2c;
+    background-image: linear-gradient(to bottom, #fffdf5, #f2efe4);
+    border-color: #003c74;
+    box-shadow: inset 0 2px #fdd889, inset 0 -2px #f8b330, inset 2px 0 #fdd889, inset -2px 0 #f8b330;
+}}
+button:active {{
+    background-image: linear-gradient(to bottom, #d6d0c5, #e8e4da);
+    border-color: #003c74;
+    box-shadow: inset 1px 1px 2px rgba(0, 0, 0, 0.22);
+}}
+entry {{
+    border: 1px solid #7f9db9;
+    border-radius: 1px;
+    background-color: #ffffff;
+}}
+progressbar trough {{
+    background-color: #ffffff;
+    border: 1px solid #686868;
+    border-radius: 2px;
+    min-height: 12px;
+}}
+progressbar progress {{
+    background-image: repeating-linear-gradient(to right, #39c839 0px, #39c839 8px, #ffffff 8px, #ffffff 10px);
+    border-radius: 0px;
+}}
+scale slider {{
+    min-width: 11px;
+    min-height: 19px;
+    border-radius: 2px;
+    border: 1px solid #003c74;
+    background-image: linear-gradient(to bottom, #ffffff, #e2dfd6);
+}}
+scrollbar slider {{
+    background-image: linear-gradient(to right, #d6e8ff, #b4d2f8);
+    border: 1px solid #7a96df;
+    border-radius: 2px;
+    min-width: 12px;
+    min-height: 12px;
+}}
+scrollbar slider:hover {{
+    background-image: linear-gradient(to right, #e5f1ff, #c6dffa);
 }}
 button.suggested-action {{
     background-image: linear-gradient(to bottom, #4b94f7, #1c5bc4);

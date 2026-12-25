@@ -554,7 +554,7 @@ mod tests {
         let canvas = paint(&status);
         assert_eq!(pixel(&canvas, 0, 0), 0, "rounded corner stays transparent");
         assert_eq!(pixel(&canvas, WIDTH / 2, 0), crate::BALLOON_BORDER);
-        assert_eq!(pixel(&canvas, WIDTH / 2, HEIGHT - 1), crate::BALLOON_BORDER);
+        assert_eq!(pixel(&canvas, WIDTH / 2, HEIGHT - 3), crate::BALLOON_BORDER);
         assert_eq!(pixel(&canvas, WIDTH - 8, HEIGHT / 2), crate::BALLOON_FILL);
         assert_eq!(
             pixel(&canvas, 26, HEIGHT / 2 - 12),

@@ -6,9 +6,9 @@ use chrono::{DateTime, Local};
 
 use crate::raster::fill_rect;
 use crate::recipe::PanelStyle;
+use crate::text_render::{draw_rice_text, draw_rice_text_sized, rice_text_width, rice_text_width_sized};
 use crate::ui_language::{self, t};
-use crate::win10_lock::{large_text, note, round, shape, small_disc, Page, LINE, WHITE};
-use crate::{draw_rice_text, rice_text_width};
+use crate::win10_lock::{note, round, shape, small_disc, Page, LINE, WHITE};
 
 const BAR: u32 = 0xff00_309c;
 const GAP: u32 = 36;
@@ -169,26 +169,21 @@ pub fn paint(buf: &mut [u8], page: &Page, reader: bool, now: DateTime<Local>, st
     let size = page.size;
     let (w, h) = size;
 
-    // Left: whose page this is.
+    // Left: whose page this is (crisp vector type with subtle dark-blue drop shadow).
     let right = (w / 2).saturating_sub(GAP);
-    let zoom = if w < 900 { 2 } else { 3 };
+    let title_px = if w < 900 { 24.0 } else { 34.0 };
     let mark = if h < 600 { 56 } else { 84 };
-    let total = mark + 12 + zoom * LINE + 10 + LINE;
+    let total = mark + 12 + (title_px as u32) + 10 + LINE;
     let top = (h / 2).saturating_sub(total / 2 + 6);
     bowl(buf, size, (right.saturating_sub(mark), top), mark);
-    let name_w = rice_text_width("RiceBowl", style) * zoom;
+    let name_w = rice_text_width_sized("RiceBowl", title_px, style);
+    let name_x = right.saturating_sub(name_w);
     let name_y = top + mark + 12;
-    large_text(
-        buf,
-        size,
-        (right.saturating_sub(name_w), name_y),
-        zoom,
-        "RiceBowl",
-        style,
-    );
+    draw_rice_text_sized(buf, w, h, name_x + 1, name_y + 2, title_px, "RiceBowl", 0x5500_1858, style);
+    draw_rice_text_sized(buf, w, h, name_x, name_y, title_px, "RiceBowl", WHITE, style);
     let call = t("To continue, type your password");
     let x = right.saturating_sub(rice_text_width(call, style));
-    draw_rice_text(buf, w, h, x, name_y + zoom * LINE + 10, call, PALE, style);
+    draw_rice_text(buf, w, h, x, name_y + (title_px as u32) + 10, call, PALE, style);
 
     // Right: the user on a band that fades into the page.
     let (ux, uy) = user(size);
@@ -213,8 +208,10 @@ pub fn paint(buf: &mut [u8], page: &Page, reader: bool, now: DateTime<Local>, st
             });
         }
     }
-    large_text(buf, size, (fx, uy), 2, page.username, style);
-    let label_y = uy + 2 * LINE + 4;
+    let user_px = 22.0_f32;
+    draw_rice_text_sized(buf, w, h, fx + 1, uy + 1, user_px, page.username, 0x5500_1858, style);
+    draw_rice_text_sized(buf, w, h, fx, uy, user_px, page.username, WHITE, style);
+    let label_y = uy + (user_px as u32) + 6;
     let label = t("Type your password");
     draw_rice_text(buf, w, h, fx, label_y, label, WHITE, style);
 
@@ -270,24 +267,20 @@ pub fn paint(buf: &mut [u8], page: &Page, reader: bool, now: DateTime<Local>, st
         draw_rice_text(buf, w, h, fx, note_y, note, ink, style);
     }
 
-    // Lower bar: the time.
+    // Lower bar: the time (crisp vector type).
     let bar = bar_height(h);
     let clock = now.format("%H:%M").to_string();
     let date = ui_language::session().long_date(now.date_naive());
     let edge = (w / 40).max(14);
-    let clock_w = rice_text_width(&clock, style) * 2;
+    let clock_px = 24.0_f32;
+    let clock_w = rice_text_width_sized(&clock, clock_px, style);
     let date_w = rice_text_width(&date, style);
-    let y = h.saturating_sub(bar) + (bar.saturating_sub(3 * LINE)) / 2;
-    large_text(
-        buf,
-        size,
-        (w.saturating_sub(clock_w + edge), y),
-        2,
-        &clock,
-        style,
-    );
+    let y = h.saturating_sub(bar) + (bar.saturating_sub((clock_px as u32) + LINE + 4)) / 2;
+    let clock_x = w.saturating_sub(clock_w + edge);
+    draw_rice_text_sized(buf, w, h, clock_x + 1, y + 1, clock_px, &clock, 0x5500_1858, style);
+    draw_rice_text_sized(buf, w, h, clock_x, y, clock_px, &clock, WHITE, style);
     let x = w.saturating_sub(date_w + edge);
-    draw_rice_text(buf, w, h, x, y + 2 * LINE, &date, PALE, style);
+    draw_rice_text(buf, w, h, x, y + (clock_px as u32) + 4, &date, PALE, style);
 }
 
 #[cfg(test)]

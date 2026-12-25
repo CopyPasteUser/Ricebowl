@@ -80,6 +80,8 @@ def _norm_look(look: str | None, env: Mapping[str, str]) -> str:
     token = (look or env.get("RICEBOWL_TERMINAL_LOOK") or "").strip().lower()
     if token == "cobalt":
         return "win10"
+    if token.startswith("xp-luna"):
+        return "luna"
     if token in _ACCENTS:
         return token
     if look is None:
