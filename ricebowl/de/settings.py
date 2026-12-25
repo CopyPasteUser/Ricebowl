@@ -7004,6 +7004,8 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             None if meridian_card is None else self._meridian_card("Icons"))
         self._terminal_style_section(
             None if meridian_card is None else self._meridian_card("Terminal"))
+        self._browser_style_section(
+            None if meridian_card is None else self._meridian_card("Browser"))
         widgets_btn = self.Gtk.Button(label=_("Desktop Widgets…"))
         widgets_btn.connect("clicked", lambda _b: self.show_page("widgets"))
         if meridian_card is not None:
@@ -7034,6 +7036,44 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             self._text(note, css="ricespice-note")
             row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
             label = self.Gtk.Label(label=_("Use rice terminal style"))
+            label.set_xalign(0)
+            row.pack_start(label, True, True, 0)
+            row.pack_start(switch, False, False, 0)
+            self.content.pack_start(row, False, False, 0)
+
+    def _browser_style_section(self, meridian_card=None) -> None:
+        """Switch for the per-rice Firefox/Waterfox skin (userChrome/userContent/user.js)."""
+        from . import browser_skins
+        switch = self.Gtk.Switch()
+        switch.set_valign(self.Gtk.Align.CENTER)
+        switch.set_active(browser_skins.enabled())
+        switch.get_accessible().set_name(_("Use rice browser style"))
+
+        def _toggle(want: bool) -> dict:
+            if want:
+                return browser_skins.apply()
+            return browser_skins.restore()
+
+        def _done(result: dict) -> None:
+            if result.get("enabled"):
+                if result.get("updated_profiles"):
+                    self._state("Browser style updated (restart browser to apply)")
+                else:
+                    self._state("No Firefox or Waterfox profile found")
+            else:
+                self._state("Browser style restored")
+
+        switch.connect("notify::active", lambda sw, _p: self._background(
+            lambda: _toggle(sw.get_active()),
+            _done))
+        note = "Styles Firefox and Waterfox to match this rice. Restart the browser after changing."
+        if meridian_card is not None:
+            self._meridian_row(meridian_card, "Use rice browser style", switch, subtitle=note)
+        else:
+            self._text("Browser", css="ricespice-section")
+            self._text(note, css="ricespice-note")
+            row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+            label = self.Gtk.Label(label=_("Use rice browser style"))
             label.set_xalign(0)
             row.pack_start(label, True, True, 0)
             row.pack_start(switch, False, False, 0)
@@ -7363,6 +7403,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             if self.phantom:
                 self._icon_theme_section(None)
                 self._terminal_style_section()
+                self._browser_style_section()
                 self._graphics_mode_section()
                 self._show_content()
                 return

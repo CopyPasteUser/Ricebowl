@@ -82,6 +82,7 @@ PROPERTY_SHEETS: dict[str, dict] = {
             "System desktop icons": "desktop",
             "App shortcuts on Desktop": "desktop",
             "Desktop background": "options",
+            "Browser": "options",
             "Graphics & Memory Mode": "options",
         },
     },

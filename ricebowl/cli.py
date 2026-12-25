@@ -35,7 +35,9 @@ def parser() -> argparse.ArgumentParser:
         "recipes", "recipe-init", "recipe-import", "recipe-export", "recipe-current",
         "recipe-select", "recipe-restore", "taskotto-export",
         "luna-sounds", "luna-sounds-on", "luna-sounds-off", "sound", "night-shift", "night-shift-toggle", "win10-chrome", "power",
-        "support-bundle", "energy", "battery-watch", "screenshot", "screenshot-preview", "screenshot-annotate", "drive-watch", "drive-eject", "desktop-icon", "app-uninstall", "weather-refresh", "terminal", "fetch", "ricecooker-check", "ricecooker-install", "ricecooker-login", "ricecooker-search", "ricecooker-install-pkg", "active-theme", "clock", "color-picker", "font-viewer", "computer", "keyboard", "helper", "supervisor-helper"))
+        "support-bundle", "energy", "battery-watch", "screenshot", "screenshot-preview", "screenshot-annotate", "drive-watch", "drive-eject", "desktop-icon", "app-uninstall", "weather-refresh", "terminal", "fetch", "ricecooker-check", "ricecooker-install", "ricecooker-login", "ricecooker-search", "ricecooker-install-pkg", "active-theme", "browser-theme", "clock", "color-picker", "font-viewer", "computer", "keyboard", "helper", "supervisor-helper"))
+    de.add_argument("--browser-op", choices=("status", "apply", "restore"), default="status",
+                    help="de browser-theme: inspect, apply or restore Firefox/Waterfox rice CSS")
     de.add_argument("--search", metavar="QUERY",
                     help="de ricecooker-search: search term for software packages")
     de.add_argument("--install-pkg", metavar="BACKEND:NAME",
@@ -1102,6 +1104,31 @@ def main(argv: list[str] | None = None) -> int:
                     print(json.dumps(data))
                 else:
                     print(out_path.read_text(encoding="utf-8"), end="")
+                return 0
+            if args.action == "browser-theme":
+                from .de import browser_skins
+                op = args.browser_op
+                if op == "apply":
+                    result = browser_skins.apply(recipe=args.recipe or None)
+                elif op == "restore":
+                    result = browser_skins.restore()
+                else:
+                    result = browser_skins.status()
+                if args.json:
+                    print(json.dumps(result))
+                elif op == "status":
+                    state = "enabled" if result["enabled"] else "disabled"
+                    print(f"Browser rice sync: {state}")
+                    for prof in result["profiles"]:
+                        mark = "managed" if prof["managed"] else "unmanaged"
+                        dflt = " [default]" if prof["is_default"] else ""
+                        print(f"  - {prof['browser']}{dflt}: {prof['path']} ({mark})")
+                elif op == "apply":
+                    print(f"Applied {result['look']} ({'dark' if result['dark'] else 'light'}) to {len(result['updated_profiles'])} profile(s)")
+                    if result["restart_required"]:
+                        print("Restart Firefox/Waterfox to apply changes.")
+                else:
+                    print(f"Restored {len(result['restored_profiles'])} profile(s)")
                 return 0
             if args.action == "ricecooker-search":
                 from .de import ricecooker

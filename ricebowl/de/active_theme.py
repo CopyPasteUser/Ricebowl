@@ -340,6 +340,11 @@ def sync(recipe: PanelRecipe | str, env: Mapping[str, str] | None = None) -> Pat
     finally:
         if os.path.lexists(tmp_name):
             os.unlink(tmp_name)
+    try:
+        from . import browser_skins
+        browser_skins.sync_if_enabled(loaded, env)
+    except Exception:  # noqa: BLE001 - browser sync is strictly best-effort
+        pass
     return target
 
 
