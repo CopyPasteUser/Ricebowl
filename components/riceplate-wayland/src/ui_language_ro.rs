@@ -278,6 +278,8 @@ pub(crate) const CATALOG_RO: &[(&str, &str)] = &[
     ("Request failed; nothing was confirmed", "Cererea a eșuat; nimic nu a fost confirmat"),
     ("Permission denied; nothing was changed", "Permisiune refuzată; nu s-a schimbat nimic"),
     ("The system did not answer in time", "Sistemul nu a răspuns la timp"),
+    ("Pinned", "Fixate"),
+    ("Close open programs first; nothing was changed", "Închideți mai întâi programele deschise; nu s-a schimbat nimic"),
     ("Request refused; nothing was changed", "Cerere respinsă; nu s-a schimbat nimic"),
     ("Command too long or contains control characters", "Comandă prea lungă sau cu caractere de control"),
     ("Shell operators are not supported", "Operatorii shell nu sunt acceptați"),

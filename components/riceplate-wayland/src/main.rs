@@ -4199,6 +4199,14 @@ fn register_file_watch(
     Ok(())
 }
 
+fn supports_window_close(recipe: &PanelStyle) -> bool {
+    recipe.has(Feature::DialogsXpSession)
+        || recipe.has(Feature::MeridianMenubar)
+        || recipe.has(Feature::MeridianDock)
+        || recipe.has(Feature::Win10Taskbar)
+        || recipe.has(Feature::PhantomTopbar)
+}
+
 impl RicePlate {
     // In compositor-only CI this previously exposed only "released", leaving
     // output reflow, keyboard-owner transition and pointer lifecycle failures
@@ -11568,10 +11576,7 @@ impl RicePlate {
                 eprintln!("RicePlate: close-windows reply failed: {error}");
             }
         };
-        if !(self.recipe.has(Feature::DialogsXpSession)
-            || self.recipe.has(Feature::MeridianMenubar))
-            || self.toplevel_manager.is_none()
-        {
+        if !supports_window_close(&self.recipe) || self.toplevel_manager.is_none() {
             answer(&reply, window_close::Reply::Unavailable);
             return;
         }
@@ -26815,6 +26820,8 @@ fn paint_luna_dialog(canvas: &mut [u8], style: &PanelStyle, state: &luna_dialog:
     if state.is_session() {
         if style.has(Feature::Win10Taskbar) && win10_power::handles(state.kind) {
             win10_power::paint(canvas, style, state);
+        } else if style.has(Feature::Win10Taskbar) && state.kind == luna_dialog::Kind::CloseApps {
+            win10_power::paint_close_apps(canvas, style, state);
         } else if style.has(Feature::MeridianMenubar) {
             meridian_cards::paint_session_dialog(canvas, style, state);
         } else {
@@ -40155,5 +40162,16 @@ mod tests {
         assert_eq!(state.current_action(menu), Some("applications"));
         state.group_by(menu, 1);
         assert_eq!(state.current_action(menu), Some("lock"));
+    }
+
+    #[test]
+    fn supports_window_close_covers_all_desktop_rices() {
+        for id in ["xp-luna-columns", "meridian", "win10", "phantom"] {
+            let style = recipe::load(id).expect("builtin recipe");
+            assert!(
+                supports_window_close(&style),
+                "recipe {id} must support close-windows IPC"
+            );
+        }
     }
 }

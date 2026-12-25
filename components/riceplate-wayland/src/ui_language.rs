@@ -1291,6 +1291,11 @@ pub const CATALOG: &[(&str, &str)] = &[
         "Zugriff verweigert; nichts wurde geändert",
     ),
     ("The system did not answer in time", "Das System hat nicht rechtzeitig geantwortet"),
+    ("Pinned", "Angeheftet"),
+    (
+        "Close open programs first; nothing was changed",
+        "Offene Programme zuerst schließen; nichts wurde geändert",
+    ),
     (
         "Request refused; nothing was changed",
         "Anfrage abgelehnt; nichts wurde geändert",
@@ -2383,6 +2388,11 @@ mod tests {
         const NOT_UI: &[&str] = &[
             "RiceBowl-Phantom-Icons",
             "RiceHub-Ten-Penguin",
+            "Mint-Y",
+            "Mint-L",
+            "Yaru",
+            "Humanity",
+            "WhiteSur",
             "Paired",
             "MemTotal:",
             "MemAvailable:",

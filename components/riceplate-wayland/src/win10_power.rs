@@ -164,7 +164,7 @@ fn status(state: &State) -> &'static str {
     let choice = hovered.and_then(|index| options(state).get(index).copied());
     match choice.map(|choice| state.availability(choice)) {
         Some(Avail::Disabled(reason)) if state.notice.is_none() => t(reason),
-        _ => state.session_status(),
+        _ => t(state.session_status()),
     }
 }
 
@@ -460,6 +460,119 @@ fn paint_with_palette(
     centred(canvas, h, cancel, t("Cancel"), pal.text, style);
 }
 
+pub fn paint_close_apps(canvas: &mut [u8], style: &PanelStyle, state: &State) {
+    let prefs = crate::win10_taskbar::Win10Prefs::load_default();
+    paint_close_apps_with_palette(canvas, style, state, prefs.dark_mode, prefs.accent_argb());
+}
+
+fn paint_close_apps_with_palette(
+    canvas: &mut [u8],
+    style: &PanelStyle,
+    state: &State,
+    dark: bool,
+    accent: u32,
+) {
+    let pal = palette(dark, accent);
+    let h = luna_dialog::HEIGHT;
+    canvas.fill(0);
+    fill_rect(canvas, W, h, 0, 0, W, h, pal.border);
+    fill_rect(canvas, W, h, 1, 1, W - 2, h - 2, pal.bg);
+    fill_rect(canvas, W, h, 1, 38, W - 2, 1, pal.card_border);
+
+    draw_rice_text(
+        canvas,
+        W,
+        h,
+        20,
+        11,
+        t("Waiting for programs"),
+        pal.text,
+        style,
+    );
+
+    // Close X matches luna_dialog::hit (414..438, 9..32).
+    let close_rect = (414u32, 9u32, 24u32, 23u32);
+    let over_close = state.hover == Some(Hit::Close);
+    if over_close {
+        let red = if state.pressed == Some(Hit::Close) {
+            0xfff1_707a
+        } else {
+            0xffe8_1123
+        };
+        fill_rect(
+            canvas,
+            W,
+            h,
+            close_rect.0,
+            close_rect.1,
+            close_rect.2,
+            close_rect.3,
+            red,
+        );
+    }
+    let close_ink = if over_close { 0xffff_ffff } else { pal.sub };
+    let (cx, cy) = (close_rect.0 + close_rect.2 / 2, close_rect.1 + close_rect.3 / 2);
+    for step in 0..10u32 {
+        fill_rect(canvas, W, h, cx - 5 + step, cy - 5 + step, 1, 1, close_ink);
+        fill_rect(canvas, W, h, cx + 4 - step, cy - 5 + step, 1, 1, close_ink);
+    }
+
+    draw_rice_text(canvas, W, h, 20, 48, t("Waiting for:"), pal.sub, style);
+    for (row, line) in crate::window_close::dialog_lines(&state.waiting)
+        .iter()
+        .enumerate()
+    {
+        let fitted = crate::text_render::fit_rice_text(line, W - 48, style);
+        draw_rice_text(canvas, W, h, 28, 68 + 20 * row as u32, &fitted, pal.text, style);
+    }
+
+    let note = t(state.session_status());
+    if !note.is_empty() {
+        let color = if state.notice.is_some() {
+            pal.err
+        } else {
+            pal.sub
+        };
+        let fitted = crate::text_render::fit_rice_text(note, W - 40, style);
+        draw_rice_text(canvas, W, h, 20, 156, &fitted, color, style);
+    }
+
+    // Buttons match luna_dialog::hit(..., Kind::CloseApps) coordinates identically.
+    for (rect, label, hit_id, focused) in [
+        (
+            (luna_dialog::END_NOW_X as u32, 188u32, 82u32, 30u32),
+            t("End Now"),
+            Hit::Choice(0),
+            state.focus == 0,
+        ),
+        (
+            (346u32, 188u32, 78u32, 30u32),
+            t("Cancel"),
+            Hit::Cancel,
+            state.focus == 1,
+        ),
+    ] {
+        let over = state.hover == Some(hit_id);
+        let down = over && state.pressed == Some(hit_id);
+        let bg = if down {
+            pal.btn_press
+        } else if over {
+            pal.btn_hover
+        } else {
+            pal.btn
+        };
+        let border = if focused || over {
+            pal.accent
+        } else {
+            pal.card_border
+        };
+        let (bx, by, bw, bh) = rect;
+        fill_rect(canvas, W, h, bx, by, bw, bh, border);
+        fill_rect(canvas, W, h, bx + 1, by + 1, bw - 2, bh - 2, bg);
+        centred(canvas, h, rect, label, pal.text, style);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -588,6 +701,22 @@ mod tests {
         assert!(
             canvas.chunks(4).any(|p| p == [0xd7, 0x78, 0x00, 0xff]),
             "accent color present"
+        );
+    }
+
+    #[test]
+    fn close_apps_paints_dark_and_light_without_panicking() {
+        let style = crate::recipe::load("win10").expect("builtin recipe");
+        let mut canvas = vec![0u8; (W * luna_dialog::HEIGHT * 4) as usize];
+        let mut state = State::new(Kind::CloseApps);
+        state.waiting = vec!["Text Editor".to_owned()];
+        paint_close_apps_with_palette(&mut canvas, &style, &state, true, 0xff00_78d7);
+        state.hover = Some(Hit::Choice(0));
+        state.focus = 0;
+        paint_close_apps_with_palette(&mut canvas, &style, &state, false, 0xff00_78d7);
+        assert!(
+            canvas.chunks(4).any(|p| p == [0xd7, 0x78, 0x00, 0xff]),
+            "accent color present on focused/hovered button"
         );
     }
 }

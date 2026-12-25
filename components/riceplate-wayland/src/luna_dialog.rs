@@ -1249,6 +1249,7 @@ pub fn parse_action_result(raw: &[u8], verb: &str) -> Result<(), &'static str> {
             Some("timeout") => "The system did not answer in time",
             Some("nested") => "Unavailable in preview sessions",
             Some("cancelled") => CANCELLED_NOTICE,
+            Some("apps-open") => "Close open programs first; nothing was changed",
             _ => "Request refused; nothing was changed",
         },
     )
@@ -2698,6 +2699,10 @@ mod file_dialog_tests {
         assert_eq!(
             parse_action_result(br#"{"ok":false,"error":{"code":"timeout"}}"#, "reboot"),
             Err("The system did not answer in time")
+        );
+        assert_eq!(
+            parse_action_result(br#"{"ok":false,"error":{"code":"apps-open"}}"#, "reboot"),
+            Err("Close open programs first; nothing was changed")
         );
         assert!(parse_action_result(b"", "reboot").is_err());
     }
