@@ -105,7 +105,14 @@ def apply_text(
     pad = 6
     pill = (max(0, bbox[0] - pad), max(0, bbox[1] - pad),
             min(out.width, bbox[2] + pad), min(out.height, bbox[3] + pad))
-    draw.rounded_rectangle(pill, radius=6, fill=(16, 20, 28, 190))
+    pill_radius = 6
+    try:
+        from . import active_theme
+        if active_theme.current_theme().get("base_theme") == "windows10":
+            pill_radius = 0
+    except Exception:  # noqa: BLE001
+        pass
+    draw.rounded_rectangle(pill, radius=pill_radius, fill=(16, 20, 28, 190))
     draw.text((x, y), cleaned, font=font, fill=color)
     return Image.alpha_composite(out, overlay)
 

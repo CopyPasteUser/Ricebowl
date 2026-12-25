@@ -194,6 +194,15 @@ fn centered(
 }
 
 pub fn paint(canvas: &mut [u8], state: &MissionControlState, style: &PanelStyle) {
+    paint_with_previews(canvas, state, style, &[]);
+}
+
+pub fn paint_with_previews(
+    canvas: &mut [u8],
+    state: &MissionControlState,
+    style: &PanelStyle,
+    previews: &[Option<std::rc::Rc<crate::window_preview::Preview>>],
+) {
     let (w, h) = (state.width, state.height);
     let prefs = crate::win10_taskbar::Win10Prefs::load_default();
     let accent = prefs.accent_argb();
@@ -302,23 +311,38 @@ pub fn paint(canvas: &mut [u8], state: &MissionControlState, style: &PanelStyle)
         };
         let title = fit(title, cw.saturating_sub(32), style);
         draw_rice_text(canvas, w, h, x + 28, y + 9, &title, INK, style);
-        // Picture: the window surface with a title bar and the app icon.
+        // Picture: live captured preview when available, else dark card + app icon.
         let pic = (x, y + TITLE_H, cw, ch.saturating_sub(TITLE_H));
         raster::fill_rect(canvas, w, h, pic.0, pic.1, pic.2, pic.3, surface);
-        raster::fill_rect(canvas, w, h, pic.0, pic.1, pic.2, 22, bar);
-        let icon = (pic.3 / 3).clamp(32, 72);
-        draw_app_icon_or_monogram(
-            canvas,
-            w,
-            h,
-            pic.0 + pic.2.saturating_sub(icon) / 2,
-            pic.1 + 22 + pic.3.saturating_sub(22 + icon) / 2,
-            icon,
-            &card.app_id,
-            &card.app_name,
-            accent,
-            style,
-        );
+        if let Some(preview) = previews.get(index).and_then(|p| p.as_deref()) {
+            let pw = preview.width.max(1);
+            let ph = preview.height.max(1);
+            let fit_scale = (pic.2 as f32 / pw as f32).min(pic.3 as f32 / ph as f32);
+            let dw = ((pw as f32 * fit_scale).round() as u32).max(1).min(pic.2);
+            let dh = ((ph as f32 * fit_scale).round() as u32).max(1).min(pic.3);
+            let dx = pic.0 + pic.2.saturating_sub(dw) / 2;
+            let dy = pic.1 + pic.3.saturating_sub(dh) / 2;
+            let target = raster::scaled_rect(dx, dy, dw, dh);
+            let (_, _, buf_w, buf_h) = raster::scaled_rect(0, 0, w, h);
+            raster::blit_rgba_px(canvas, (buf_w, buf_h), target, (pw, ph), |px, py| {
+                preview.pixel(px, py)
+            });
+        } else {
+            raster::fill_rect(canvas, w, h, pic.0, pic.1, pic.2, 22, bar);
+            let icon = (pic.3 / 3).clamp(32, 72);
+            draw_app_icon_or_monogram(
+                canvas,
+                w,
+                h,
+                pic.0 + pic.2.saturating_sub(icon) / 2,
+                pic.1 + 22 + pic.3.saturating_sub(22 + icon) / 2,
+                icon,
+                &card.app_id,
+                &card.app_name,
+                accent,
+                style,
+            );
+        }
         if card.minimized {
             raster::fill_rect(canvas, w, h, pic.0, pic.1, pic.2, pic.3, 0x60000000);
         }

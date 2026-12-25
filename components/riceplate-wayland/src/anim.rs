@@ -9,6 +9,10 @@ use std::time::{Duration, Instant};
 
 /// Fade-in of Spotlight and Launchpad.
 pub const FADE_IN: Duration = Duration::from_millis(140);
+/// Entrance duration for Windows 10 Fluent flyouts (Start, Search, Calendar, Tray).
+pub const WIN10_SLIDE: Duration = Duration::from_millis(160);
+/// Entrance duration for the Windows 10 Action Center drawer.
+pub const WIN10_DRAWER: Duration = Duration::from_millis(190);
 /// One animation frame at 60 Hz, the wake-up spacing while a tween runs.
 pub const FRAME: Duration = Duration::from_millis(16);
 
@@ -75,6 +79,72 @@ pub fn scale_alpha(canvas: &mut [u8], alpha: f32) {
     for byte in canvas.iter_mut() {
         *byte = ((u32::from(*byte) * a) >> 8) as u8;
     }
+}
+
+/// Windows 10 upward entrance (Start, Search, flyouts): shifts pixels downward
+/// by `(1 - eased) * max_px` rows (clearing the top edge) and fades in smoothly.
+pub fn slide_up_fade(canvas: &mut [u8], width: usize, height: usize, max_px: usize, p: f32) {
+    let eased = ease_out_cubic(p);
+    if eased >= 1.0 {
+        return;
+    }
+    let stride = width.saturating_mul(4);
+    let shift = (((1.0 - eased) * max_px as f32).round() as usize).min(height);
+    if shift > 0 && stride > 0 && canvas.len() >= stride.saturating_mul(height) {
+        for y in (shift..height).rev() {
+            let dst = y * stride;
+            let src = (y - shift) * stride;
+            canvas.copy_within(src..src + stride, dst);
+        }
+        canvas[..shift * stride].fill(0);
+    }
+    scale_alpha(canvas, eased);
+}
+
+/// Windows 10 right-edge drawer entrance (Action Center): shifts pixels right
+/// by `(1 - eased) * max_px` columns and gently fades in.
+pub fn slide_from_right_fade(
+    canvas: &mut [u8],
+    width: usize,
+    height: usize,
+    max_px: usize,
+    p: f32,
+) {
+    let eased = ease_out_cubic(p);
+    if eased >= 1.0 {
+        return;
+    }
+    let stride = width.saturating_mul(4);
+    let shift_px = (((1.0 - eased) * max_px as f32).round() as usize).min(width);
+    let shift = shift_px.saturating_mul(4);
+    if shift > 0 && stride > 0 && canvas.len() >= stride.saturating_mul(height) {
+        for y in 0..height {
+            let row = y * stride;
+            canvas.copy_within(row..row + stride - shift, row + shift);
+            canvas[row..row + shift].fill(0);
+        }
+    }
+    scale_alpha(canvas, 0.35 + 0.65 * eased);
+}
+
+/// Downward entrance for top-anchored popups: shifts pixels upward by
+/// `(1 - eased) * max_px` rows (clearing the bottom edge) and fades in.
+pub fn slide_down_fade(canvas: &mut [u8], width: usize, height: usize, max_px: usize, p: f32) {
+    let eased = ease_out_cubic(p);
+    if eased >= 1.0 {
+        return;
+    }
+    let stride = width.saturating_mul(4);
+    let shift = (((1.0 - eased) * max_px as f32).round() as usize).min(height);
+    if shift > 0 && stride > 0 && canvas.len() >= stride.saturating_mul(height) {
+        for y in 0..height - shift {
+            let dst = y * stride;
+            let src = (y + shift) * stride;
+            canvas.copy_within(src..src + stride, dst);
+        }
+        canvas[(height - shift) * stride..height * stride].fill(0);
+    }
+    scale_alpha(canvas, eased);
 }
 
 /// Slide-in/out progress of the auto-hiding Dock: 1.0 fully shown, 0.0 fully hidden.
@@ -324,5 +394,27 @@ mod tests {
         assert_eq!(&new[..16], &[2; 16]);
         slide_pages(&mut new, &old2, w, 2, (0, 2), 1, 1.0);
         assert_eq!(&new[..16], &[2; 16]);
+    }
+
+    #[test]
+    fn win10_slide_helpers_shift_and_finish_cleanly() {
+        let mut up = vec![255u8; 4 * 4 * 4];
+        slide_up_fade(&mut up, 4, 4, 2, 0.0);
+        assert!(up[..4 * 2 * 4].iter().all(|b| *b == 0));
+        let mut done = vec![123u8; 4 * 4 * 4];
+        slide_up_fade(&mut done, 4, 4, 2, 1.0);
+        assert!(done.iter().all(|b| *b == 123));
+
+        let mut right = vec![255u8; 4 * 2 * 4];
+        slide_from_right_fade(&mut right, 4, 2, 2, 0.0);
+        assert!(right[..8].iter().all(|b| *b == 0));
+        assert!(right[8] > 0);
+        let mut done_r = vec![88u8; 4 * 2 * 4];
+        slide_from_right_fade(&mut done_r, 4, 2, 2, 1.0);
+        assert!(done_r.iter().all(|b| *b == 88));
+
+        let mut down = vec![255u8; 4 * 4 * 4];
+        slide_down_fade(&mut down, 4, 4, 2, 0.0);
+        assert!(down[4 * 2 * 4..].iter().all(|b| *b == 0));
     }
 }

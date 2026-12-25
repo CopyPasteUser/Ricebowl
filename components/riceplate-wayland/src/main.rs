@@ -9188,9 +9188,19 @@ impl RicePlate {
         ) else {
             return;
         };
+        let previews: Vec<Option<std::rc::Rc<window_preview::Preview>>> = if layer.state.ten {
+            layer
+                .state
+                .cards
+                .iter()
+                .map(|c| self.tasks.get(c.window_index).and_then(|t| self.previews.get(&t.handle)))
+                .collect()
+        } else {
+            Vec::new()
+        };
         raster::with_paint_scale(plan.scale120, || {
             if layer.state.ten {
-                win10_task_view::paint(canvas, &layer.state, &self.recipe);
+                win10_task_view::paint_with_previews(canvas, &layer.state, &self.recipe, &previews);
             } else {
                 meridian_windows::paint_mission_control(canvas, &layer.state, &self.recipe);
             }
@@ -9986,7 +9996,18 @@ impl RicePlate {
             let prefs = win10_taskbar::Win10Prefs::load_default();
             win10_search::paint(canvas, height, &sp.state, view, &prefs, &self.recipe);
         });
-        anim::scale_alpha(canvas, sp.fade.fade(Instant::now()));
+        if sp.ten.is_some() {
+            let max_px = (18 * plan.scale120 / 120) as usize;
+            anim::slide_up_fade(
+                canvas,
+                plan.buffer.0 as usize,
+                plan.buffer.1 as usize,
+                max_px,
+                sp.fade.progress(Instant::now()),
+            );
+        } else {
+            anim::scale_alpha(canvas, sp.fade.fade(Instant::now()));
+        }
         self.surface_scales.apply(surface, (width, height), plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if buffer.attach_to(surface).is_ok() {
@@ -11046,7 +11067,18 @@ impl RicePlate {
                 );
             }
         });
-        anim::scale_alpha(canvas, drawer.fade.fade(Instant::now()));
+        if self.recipe.has(Feature::Win10Taskbar) {
+            let max_px = (96 * plan.scale120 / 120) as usize;
+            anim::slide_from_right_fade(
+                canvas,
+                plan.buffer.0 as usize,
+                plan.buffer.1 as usize,
+                max_px,
+                drawer.fade.progress(Instant::now()),
+            );
+        } else {
+            anim::scale_alpha(canvas, drawer.fade.fade(Instant::now()));
+        }
         self.surface_scales.apply(surface, (width, height), plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if buffer.attach_to(surface).is_ok() {
@@ -22626,17 +22658,17 @@ fn paint_panel_pointer(
             0xffee_eeee
         };
         let border_bar: u32 = if wprefs.dark_mode {
-            0xff2b_2b2b
+            0xff44_4444
         } else {
-            0xffcc_cccc
+            0xffbe_bebe
         };
         fill_rect(canvas, width, height, 0, 0, width, height, bg_bar);
         fill_rect(canvas, width, height, 0, 0, width, 1, border_bar);
         if width > 6 && height > 2 {
             let divider = if wprefs.dark_mode {
-                0xff4a_4a4a
+                0xff6a_6a6a
             } else {
-                0xffc0_c0c0
+                0xffa8_a8a8
             };
             fill_rect(canvas, width, height, width - 6, 1, 1, height - 1, divider);
         }
@@ -23962,6 +23994,54 @@ fn paint_tray_popup(
 ) {
     let width = tray::POPUP_WIDTH;
     let height = tray::POPUP_HEIGHT;
+    if style.has(Feature::Win10Taskbar) {
+        let wprefs = win10_taskbar::Win10Prefs::load_default();
+        let (bg, border, hover_bg, ink) = if wprefs.dark_mode {
+            (0xff1f_1f1f, 0xff4f_4f4f, 0xff33_3333, 0xffff_ffff)
+        } else {
+            (0xfff2_f2f2, 0xffb8_b8b8, 0xffda_dada, 0xff11_1111)
+        };
+        canvas.fill(0);
+        let cols: u32 = 4;
+        let cell: u32 = 40;
+        let pad: u32 = 4;
+        let total = tray_state.entries.len().min(16) as u32;
+        let rows = (total + cols - 1).max(1) / cols;
+        let gw = cols * cell + pad * 2;
+        let gh = rows * cell + pad * 2;
+        let gx = width.saturating_sub(gw);
+        let gy = height.saturating_sub(gh);
+        fill_rect(canvas, width, height, gx, gy, gw, gh, border);
+        fill_rect(canvas, width, height, gx + 1, gy + 1, gw - 2, gh - 2, bg);
+        for (idx, entry) in tray_state.entries.iter().take(16).enumerate() {
+            let cx = gx + pad + (idx as u32 % cols) * cell;
+            let cy = gy + pad + (idx as u32 / cols) * cell;
+            if idx == popup.selected {
+                fill_rect(canvas, width, height, cx, cy, cell, cell, hover_bg);
+            }
+            if let Some(icon) = &entry.icon {
+                tray::paint_icon(canvas, width, height, cx + 10, cy + 10, icon);
+            } else {
+                let sym = entry
+                    .title
+                    .chars()
+                    .find(|c| c.is_ascii_alphanumeric())
+                    .map(|c| c.to_ascii_uppercase())
+                    .unwrap_or('?');
+                draw_rice_text(
+                    canvas,
+                    width,
+                    height,
+                    cx + 16,
+                    cy + 14,
+                    &sym.to_string(),
+                    ink,
+                    style,
+                );
+            }
+        }
+        return;
+    }
     let luna = style.has(Feature::TrayStatusCards);
     let bg = if luna { 0xfff8_f6ee } else { style.background };
     let fg = if luna { 0xff21_293c } else { style.foreground };

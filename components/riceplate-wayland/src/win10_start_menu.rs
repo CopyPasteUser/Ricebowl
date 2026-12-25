@@ -802,15 +802,19 @@ pub fn paint(canvas: &mut [u8], size: (u32, u32), inputs: &Inputs<'_>) {
     let colors = Colors::new(inputs.prefs.dark_mode);
     let accent = inputs.prefs.accent_argb();
     let outer_border = if inputs.prefs.dark_mode {
-        0xff3a_3a3a
+        0xff4f_4f4f
     } else {
-        0xffc8_c8c8
+        0xffb8_b8b8
     };
     raster::fill_rect(canvas, w, h, 0, 0, w, h, colors.body);
     raster::fill_rect(canvas, w, h, 0, 0, RAIL_WIDTH, h, colors.rail);
     raster::fill_rect(canvas, w, h, 0, 0, w, 1, outer_border);
     raster::fill_rect(canvas, w, h, w.saturating_sub(1), 0, 1, h, outer_border);
     raster::fill_rect(canvas, w, h, 0, 0, 1, h, outer_border);
+    // Win10 top hamburger glyph on the left rail.
+    for dy in [17u32, 22, 27] {
+        raster::fill_rect(canvas, w, h, 16, dy, 16, 1, colors.muted);
+    }
     let line = crate::win10_taskbar::text_line(style);
 
     for index in 0..RAIL.len() {
@@ -902,6 +906,8 @@ pub fn paint(canvas: &mut [u8], size: (u32, u32), inputs: &Inputs<'_>) {
     if state.tiles.is_empty() {
         let text = t("No pinned items");
         draw_rice_text(canvas, w, h, TILES_X, TILES_TOP, text, colors.muted, style);
+    } else {
+        draw_rice_text(canvas, w, h, TILES_X, 18, t("Pinned"), colors.muted, style);
     }
     for rect in state.visible_tiles(size) {
         let tile = &state.tiles[rect.index];

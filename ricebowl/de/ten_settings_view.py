@@ -19,9 +19,18 @@ class Win10SettingsView:
 
     def _win10_build_nav_header(self, navigation: Any) -> None:
         Gtk = self.Gtk
+        self._win10_history: list[str] = []
+        top_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+        back = Gtk.Button()
+        back.add(Gtk.Image.new_from_icon_name("go-previous-symbolic", Gtk.IconSize.MENU))
+        back.set_tooltip_text(_("Back"))
+        back.get_accessible().set_name(_("Back"))
+        back.connect("clicked", lambda _b: self._win10_go_back())
+        top_row.pack_start(back, False, False, 0)
         home = self._win10_icon_button("go-home-symbolic", "Home")
         home.connect("clicked", lambda _b: self.show_home())
-        navigation.pack_start(home, False, False, 0)
+        top_row.pack_start(home, True, True, 0)
+        navigation.pack_start(top_row, False, False, 0)
         self._win10_nav_search = self._win10_search_entry()
         self._win10_nav_search.get_style_context().add_class("win10-nav-search")
         self._win10_nav_search.connect("changed", self._win10_nav_search_changed)
@@ -29,6 +38,17 @@ class Win10SettingsView:
         self._win10_nav_category = Gtk.Label(xalign=0)
         self._win10_nav_category.get_style_context().add_class("win10-nav-category")
         navigation.pack_start(self._win10_nav_category, False, False, 0)
+
+    def _win10_go_back(self) -> None:
+        history = getattr(self, "_win10_history", [])
+        if history:
+            prev = history.pop()
+            if prev == "home":
+                self.show_home()
+            else:
+                self.show_page(prev)
+        else:
+            self.show_home()
 
     def _win10_icon_button(self, icon: str, title: str, *, toggle: bool = False) -> Any:
         Gtk = self.Gtk
@@ -210,8 +230,38 @@ class Win10SettingsView:
         self._state("")
         if {"dark_mode", "accent", "titlebar_accent"} & set(patch):
             ten_appearance.refresh(prefs, os.environ)
+        if {"dark_mode", "accent"} & set(patch):
+            self._win10_refresh_mako(prefs)
         self._reload_win10_css()
         return True
+
+    def _win10_refresh_mako(self, prefs: dict[str, Any]) -> None:
+        """Best-effort live reload of the session Mako toast colours."""
+        import shutil
+        import subprocess
+        from pathlib import Path
+        session_cfg = os.environ.get("RICEBOWL_DE_SESSION_CONFIG", "")
+        if not session_cfg:
+            return
+        mako_conf = Path(session_cfg) / "mako" / "config"
+        if not mako_conf.is_file():
+            return
+        try:
+            from . import notification_prefs
+            rendered = notification_prefs.render_for_session(
+                None, win10_dark=bool(prefs.get("dark_mode", True))
+            )
+            if rendered is not None:
+                mako_conf.write_text(rendered, encoding="utf-8")
+                makoctl = shutil.which("makoctl")
+                if makoctl:
+                    subprocess.Popen(
+                        [makoctl, "reload"],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                    )
+        except Exception:  # noqa: BLE001 - visual refresh must never break saving
+            pass
 
     def _reload_win10_css(self) -> None:
         provider = getattr(self, "_win10_provider", None)

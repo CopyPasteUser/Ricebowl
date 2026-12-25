@@ -243,6 +243,15 @@ def render(
             lang = "en"
     resolved = _norm_look(look, env)
     accent = _ACCENTS[resolved]
+    if resolved == "win10":
+        try:
+            from . import ten_settings
+            saved = str(ten_settings.load_win10_prefs().get("accent", "")).strip()
+            if len(saved) == 7 and saved.startswith("#"):
+                r, g, b = int(saved[1:3], 16), int(saved[3:5], 16), int(saved[5:7], 16)
+                accent = f"\x1b[38;2;{r};{g};{b}m"
+        except Exception:  # noqa: BLE001 - fall back to default Cobalt accent
+            pass
     try:
         user = env.get("USER") or getpass.getuser()
     except Exception:  # noqa: BLE001

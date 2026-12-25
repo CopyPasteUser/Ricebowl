@@ -204,7 +204,7 @@ pub(crate) fn paint(
             (rect.x + rect.w).saturating_sub(text_x + INSET),
             style,
         );
-        let text_y = rect.y + INSET + (HEAD - text_h) / 2 - 7;
+        let text_y = rect.y + INSET + (HEAD.saturating_sub(text_h)) / 2;
         draw_rice_text(canvas, w, h, text_x, text_y, &title, look.ink, style);
     }
 }

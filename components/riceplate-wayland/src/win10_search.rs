@@ -329,9 +329,9 @@ pub fn paint(
     };
     let whole = Rect { x: 0, y: 0, w, h };
     let border = if prefs.dark_mode {
-        0xff3a_3a3a
+        0xff4f_4f4f
     } else {
-        0xffc8_c8c8
+        0xffb8_b8b8
     };
     let elevated = if prefs.dark_mode {
         0xff2a_2a2a

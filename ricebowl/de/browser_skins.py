@@ -311,6 +311,8 @@ def _custom_palette_override(custom_palette: Mapping[str, Any] | None) -> str:
 
 def _win10_tokens(dark: bool, accent: str) -> dict[str, str]:
     acc = _safe_hex(accent, "#0078d7")
+    acc_r, acc_g, acc_b = int(acc[1:3], 16), int(acc[3:5], 16), int(acc[5:7], 16)
+    acc_text = "#111111" if (acc_r * 299 + acc_g * 587 + acc_b * 114) / 1000 > 155 else "#ffffff"
     if dark:
         return {
             "--rb-canvas": "#000000",
@@ -321,7 +323,7 @@ def _win10_tokens(dark: bool, accent: str) -> dict[str, str]:
             "--rb-subtle": "#b8b8b8",
             "--rb-accent": acc,
             "--rb-accent-soft": _rgba(acc, 0.28),
-            "--rb-accent-text": "#ffffff",
+            "--rb-accent-text": acc_text,
             "--rb-border": "#3a3a3a",
             "--rb-win-hover": "#333333",
             "--rb-newtab-bg": "#0f0f0f",
@@ -338,7 +340,7 @@ def _win10_tokens(dark: bool, accent: str) -> dict[str, str]:
         "--rb-subtle": "#555555",
         "--rb-accent": acc,
         "--rb-accent-soft": _rgba(acc, 0.24),
-        "--rb-accent-text": "#ffffff",
+        "--rb-accent-text": acc_text,
         "--rb-border": "#c8c8c8",
         "--rb-win-hover": "#d6d6d6",
         "--rb-newtab-bg": "#f2f2f2",

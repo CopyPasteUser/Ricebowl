@@ -137,6 +137,29 @@ def swaylock_argv(locker: str, environment: Mapping[str, str] | None = None) -> 
                 argv.extend(("--indicator-x-position", str(scene.center[0]),
                              "--indicator-y-position", str(scene.center[1]),
                              "--font-size", str(max(8, scene.radius // 2))))
+        return argv
+    try:
+        win10 = window_chrome.session_shows_win10(env)
+    except Exception:  # noqa: BLE001 - styling must never block locking
+        win10 = False
+    if win10:
+        accent = "0078d7"
+        try:
+            from . import ten_settings
+            raw = str(ten_settings.load_win10_prefs(env).get("accent", "")).lstrip("#")
+            if len(raw) == 6:
+                accent = raw
+        except Exception:  # noqa: BLE001
+            pass
+        argv.extend([
+            "--color", "000000",
+            "--indicator-idle-visible",
+            "--ring-color", "3a3a3aff",
+            "--inside-color", "1f1f1fcc",
+            "--key-hl-color", f"{accent}ff",
+            "--bs-hl-color", "e81123ff",
+            "--text-color", "ffffffff",
+        ])
     return argv
 
 
