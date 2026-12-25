@@ -159,24 +159,39 @@ class RiceClipWindow:
         self.event_listener_active = False
         self.pending_event_refresh = False
 
-        self.window = Gtk.Window(title=_("RiceClip · Clipboard history"))
-        self.window.set_default_size(740, 500)
-        self.window.set_size_request(460, 320)
+        from . import active_theme, gtk_theme_bridge
+        is_win10 = (active_theme.load() or {}).get("base_theme") == "windows10"
+        self.window = Gtk.Window(
+            title=_("Clipboard") if is_win10 else _("RiceClip · Clipboard history")
+        )
+        if is_win10:
+            self.window.set_default_size(340, 440)
+            self.window.set_size_request(300, 320)
+        else:
+            self.window.set_default_size(740, 500)
+            self.window.set_size_request(460, 320)
         self.window.connect("destroy", self._close)
         self.window.connect("key-press-event", self._on_key_press)
         _apply_active_rice_css(Gtk, self.window, GLib)
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         self.window.add(outer)
 
-        from . import gtk_theme_bridge
-        header, _badge = gtk_theme_bridge.make_header(
-            Gtk=Gtk,
-            icon_name="ricebowl-clip",
-            title="RiceClip",
-            subtitle=_("Session-only text history · search visible previews"),
-            badge=_("LIVE"),
-        )
-        outer.pack_start(header, False, False, 0)
+        if is_win10:
+            win10_hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            win10_hdr.set_border_width(12)
+            hdr_lbl = Gtk.Label(label=_("Clipboard"), xalign=0)
+            hdr_lbl.get_style_context().add_class("rice-title")
+            win10_hdr.pack_start(hdr_lbl, True, True, 0)
+            outer.pack_start(win10_hdr, False, False, 0)
+        else:
+            header, _badge = gtk_theme_bridge.make_header(
+                Gtk=Gtk,
+                icon_name="ricebowl-clip",
+                title="RiceClip",
+                subtitle=_("Session-only text history · search visible previews"),
+                badge=_("LIVE"),
+            )
+            outer.pack_start(header, False, False, 0)
 
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         root.set_border_width(14)
@@ -193,7 +208,7 @@ class RiceClipWindow:
         scroller.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
         self.store = Gtk.ListStore(int, str, str)
         self.list = Gtk.TreeView(model=self.store)
-        self.list.set_headers_visible(True)
+        self.list.set_headers_visible(not is_win10)
         for number, title in enumerate((_("Index"), _("Text preview"), _("Length"))):
             renderer = Gtk.CellRendererText()
             if number == 1:

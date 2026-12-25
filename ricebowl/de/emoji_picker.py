@@ -26,6 +26,73 @@ TONES = ("", "\U0001F3FB", "\U0001F3FC", "\U0001F3FD", "\U0001F3FE", "\U0001F3FF
 TONE_LABELS = ("Default", "Light", "Medium-light", "Medium", "Medium-dark", "Dark")
 RECENT = -1  # pseudo category for the recent list
 TAB_ICONS = ("\U0001F600", "\U0001F43B", "\U0001F34E", "\u26bd", "\U0001F697", "\U0001F4A1", "\u2764")
+KAOMOJI_CAT = len(emoji_data.CATEGORIES)
+SYMBOLS_CAT = KAOMOJI_CAT + 1
+EXTRA_CATEGORIES: tuple[tuple[int, str, str], ...] = (
+    (KAOMOJI_CAT, ";-)", "Kaomoji"),
+    (SYMBOLS_CAT, "Ω", "Symbols"),
+)
+KAOMOJI_ROWS: tuple[tuple[str, str, int, bool], ...] = (
+    (r"¯\_(ツ)_/¯", "shrug dunno kaomoji", KAOMOJI_CAT, False),
+    ("(╯°□°）╯︵ ┻━┻", "table flip angry kaomoji", KAOMOJI_CAT, False),
+    ("┬─┬ノ( º _ ºノ)", "put table back calm kaomoji", KAOMOJI_CAT, False),
+    ("(づ｡◕‿‿◕｡)づ", "hug love kaomoji", KAOMOJI_CAT, False),
+    ("(•‿•)", "smile happy kaomoji", KAOMOJI_CAT, False),
+    ("(¬_¬)", "annoyed side eye kaomoji", KAOMOJI_CAT, False),
+    ("(☞ﾟヮﾟ)☞", "finger guns point kaomoji", KAOMOJI_CAT, False),
+    ("ಠ_ಠ", "disapproval stare kaomoji", KAOMOJI_CAT, False),
+    ("(T_T)", "crying sad kaomoji", KAOMOJI_CAT, False),
+    ("(^_-)", "wink kaomoji", KAOMOJI_CAT, False),
+    ("(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧", "sparkles excited kaomoji", KAOMOJI_CAT, False),
+    ("ʕ•ᴥ•ʔ", "bear cute kaomoji", KAOMOJI_CAT, False),
+    ("(ง •̀_•́)ง", "fight determined kaomoji", KAOMOJI_CAT, False),
+    ("(｡♥‿♥｡)", "heart eyes love kaomoji", KAOMOJI_CAT, False),
+    ("(>_<)", "oops stressed kaomoji", KAOMOJI_CAT, False),
+    ("(o_O)", "confused surprised kaomoji", KAOMOJI_CAT, False),
+)
+SYMBOL_ROWS: tuple[tuple[str, str, int, bool], ...] = (
+    ("€", "euro currency symbol", SYMBOLS_CAT, False),
+    ("£", "pound sterling currency symbol", SYMBOLS_CAT, False),
+    ("¥", "yen currency symbol", SYMBOLS_CAT, False),
+    ("©", "copyright symbol", SYMBOLS_CAT, False),
+    ("®", "registered trademark symbol", SYMBOLS_CAT, False),
+    ("™", "trademark symbol", SYMBOLS_CAT, False),
+    ("°", "degree symbol", SYMBOLS_CAT, False),
+    ("±", "plus minus math symbol", SYMBOLS_CAT, False),
+    ("×", "multiply times math symbol", SYMBOLS_CAT, False),
+    ("÷", "divide math symbol", SYMBOLS_CAT, False),
+    ("≠", "not equal math symbol", SYMBOLS_CAT, False),
+    ("≤", "less or equal math symbol", SYMBOLS_CAT, False),
+    ("≥", "greater or equal math symbol", SYMBOLS_CAT, False),
+    ("≈", "approximately equal math symbol", SYMBOLS_CAT, False),
+    ("∞", "infinity math symbol", SYMBOLS_CAT, False),
+    ("√", "square root math symbol", SYMBOLS_CAT, False),
+    ("π", "pi greek math symbol", SYMBOLS_CAT, False),
+    ("Ω", "omega ohm greek symbol", SYMBOLS_CAT, False),
+    ("µ", "micro mu greek symbol", SYMBOLS_CAT, False),
+    ("§", "section legal symbol", SYMBOLS_CAT, False),
+    ("¶", "pilcrow paragraph symbol", SYMBOLS_CAT, False),
+    ("•", "bullet dot symbol", SYMBOLS_CAT, False),
+    ("—", "em dash punctuation", SYMBOLS_CAT, False),
+    ("–", "en dash punctuation", SYMBOLS_CAT, False),
+    ("…", "ellipsis dots punctuation", SYMBOLS_CAT, False),
+    ("←", "left arrow symbol", SYMBOLS_CAT, False),
+    ("→", "right arrow symbol", SYMBOLS_CAT, False),
+    ("↑", "up arrow symbol", SYMBOLS_CAT, False),
+    ("↓", "down arrow symbol", SYMBOLS_CAT, False),
+    ("↔", "left right arrow symbol", SYMBOLS_CAT, False),
+    ("⇒", "double right arrow implies", SYMBOLS_CAT, False),
+    ("✓", "check mark tick symbol", SYMBOLS_CAT, False),
+    ("✗", "cross mark x symbol", SYMBOLS_CAT, False),
+    ("★", "solid star symbol", SYMBOLS_CAT, False),
+    ("☆", "hollow star symbol", SYMBOLS_CAT, False),
+    ("♥", "heart suit symbol", SYMBOLS_CAT, False),
+    ("♪", "music note symbol", SYMBOLS_CAT, False),
+    ("⌘", "command key symbol", SYMBOLS_CAT, False),
+    ("⌥", "option alt key symbol", SYMBOLS_CAT, False),
+    ("⇧", "shift key symbol", SYMBOLS_CAT, False),
+    ("⌃", "control key symbol", SYMBOLS_CAT, False),
+)
 _VS16 = "️"
 EXTRA_SEQUENCES: tuple[tuple[str, str, int, bool], ...] = (
     ("🇩🇪", "flag germany deutschland", 4, False),
@@ -46,7 +113,7 @@ EXTRA_SEQUENCES: tuple[tuple[str, str, int, bool], ...] = (
     ("👨\u200d💻", "man technologist developer", 0, True),
     ("👩\u200d💻", "woman technologist developer", 0, True),
 )
-_ALL_EMOJI = emoji_data.EMOJI + EXTRA_SEQUENCES
+_ALL_EMOJI = emoji_data.EMOJI + EXTRA_SEQUENCES + KAOMOJI_ROWS + SYMBOL_ROWS
 _BY_BASE = {text.replace(_VS16, ""): (text, name, cat, tone)
             for text, name, cat, tone in _ALL_EMOJI}
 
@@ -314,13 +381,19 @@ class EmojiWindow:
         self.tab_buttons: dict[int, object] = {}
         group = None
         for index, label in [(RECENT, "\U0001F552")] + [
-                (i, TAB_ICONS[i]) for i in range(len(emoji_data.CATEGORIES))]:
+                (i, TAB_ICONS[i]) for i in range(len(emoji_data.CATEGORIES))] + [
+                (cat, icon) for cat, icon, _name in EXTRA_CATEGORIES]:
             button = Gtk.RadioButton.new_from_widget(group) if group else Gtk.RadioButton()
             group = group or button
             button.set_mode(False)
             button.get_style_context().add_class("rice-tool-btn")
             button.set_label(label)
-            name = self._("Recent") if index == RECENT else self._(emoji_data.CATEGORIES[index])
+            if index == RECENT:
+                name = self._("Recent")
+            elif index < len(emoji_data.CATEGORIES):
+                name = self._(emoji_data.CATEGORIES[index])
+            else:
+                name = self._(next(n for c, _i, n in EXTRA_CATEGORIES if c == index))
             button.set_tooltip_text(name)
             button.get_accessible().set_name(name)
             button.connect("toggled", self._tab_toggled, index)

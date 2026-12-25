@@ -810,10 +810,9 @@ pub fn paint(canvas: &mut [u8], size: (u32, u32), inputs: &Inputs<'_>) {
     raster::fill_rect(canvas, w, h, 0, 0, RAIL_WIDTH, h, colors.rail);
     raster::fill_rect(canvas, w, h, 0, 0, w, 1, outer_border);
     raster::fill_rect(canvas, w, h, w.saturating_sub(1), 0, 1, h, outer_border);
-    raster::fill_rect(canvas, w, h, 0, 0, 1, h, outer_border);
-    // Win10 top hamburger glyph on the left rail.
+    // Win10 top hamburger glyph on the left rail (matches bottom rail icon ink).
     for dy in [17u32, 22, 27] {
-        raster::fill_rect(canvas, w, h, 16, dy, 16, 1, colors.muted);
+        raster::fill_rect(canvas, w, h, 16, dy, 16, 1, colors.ink);
     }
     let line = crate::win10_taskbar::text_line(style);
 
@@ -912,12 +911,18 @@ pub fn paint(canvas: &mut [u8], size: (u32, u32), inputs: &Inputs<'_>) {
     for rect in state.visible_tiles(size) {
         let tile = &state.tiles[rect.index];
         let mut fill = |x, y, rw, rh, color| raster::fill_rect(canvas, w, h, x, y, rw, rh, color);
+        let tile_border = if inputs.prefs.dark_mode {
+            0xff44_4444
+        } else {
+            0xffc6_c6c6
+        };
         let face = tile.accent.unwrap_or(if inputs.prefs.dark_mode {
             0xff2d_2d2d
         } else {
             0xffe5_e5e5
         });
-        fill(rect.x, rect.y, rect.width, rect.height, face);
+        fill(rect.x, rect.y, rect.width, rect.height, tile_border);
+        fill(rect.x + 1, rect.y + 1, rect.width - 2, rect.height - 2, face);
         if state.focus == Focus::Tile(rect.index) {
             let (right, bottom) = (rect.x + rect.width - 2, rect.y + rect.height - 2);
             fill(rect.x, rect.y, rect.width, 2, colors.ink);
@@ -1303,7 +1308,7 @@ mod tests {
             assert_eq!(pixel(RAIL_WIDTH + 2, 2), colors.body);
             let expected_tile = if dark { 0xff2d_2d2d } else { 0xffe5_e5e5 };
             assert_eq!(pixel(tiles[0].x, tiles[0].y), colors.ink, "focus frame");
-            assert_eq!(pixel(tiles[1].x, tiles[1].y), expected_tile);
+            assert_eq!(pixel(tiles[1].x + 2, tiles[1].y + 2), expected_tile);
             assert!(canvas.chunks_exact(4).all(|pixel| pixel[3] == 255));
         }
     }

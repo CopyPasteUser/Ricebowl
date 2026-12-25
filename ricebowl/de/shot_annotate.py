@@ -108,7 +108,7 @@ def apply_text(
     pill_radius = 6
     try:
         from . import active_theme
-        if active_theme.current_theme().get("base_theme") == "windows10":
+        if (active_theme.load() or {}).get("base_theme") == "windows10":
             pill_radius = 0
     except Exception:  # noqa: BLE001
         pass

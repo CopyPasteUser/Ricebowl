@@ -7482,6 +7482,14 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                 self._graphics_mode_section()
                 self._show_content()
                 return
+            if self.win10:
+                self._icon_theme_section(None)
+                self._terminal_style_section()
+                self._browser_style_section()
+                self._button("Open Wallpaper settings…", lambda: self.show_page("wallpaper"))
+                self._graphics_mode_section()
+                self._show_content()
+                return
             self._desktop_app_shortcuts_section()
             self._text("Desktop background", css="ricespice-section")
             self._text("Wallpapers belong to Rice recipes. The installed Rice Creator "

@@ -70,17 +70,28 @@ def draw_icon(cr: Any, kind: str, size: float, rgba: tuple[float, float, float, 
         cr.move_to(2.5, 9.0)
         cr.line_to(21.5, 9.0)
         cr.stroke()
-        cr.set_line_width(1.2)
-        cr.move_to(11.8, 6.8)
-        cr.line_to(14.0, 6.8)
-        cr.stroke()
-        cr.rectangle(15.2, 5.5, 2.2, 2.2)
-        cr.stroke()
-        cr.move_to(18.5, 5.5)
-        cr.line_to(20.6, 7.6)
-        cr.move_to(20.6, 5.5)
-        cr.line_to(18.5, 7.6)
-        cr.stroke()
+        is_mac = False
+        try:
+            from . import active_theme
+            is_mac = (active_theme.load() or {}).get("base_theme") == "macos"
+        except Exception:  # noqa: BLE001
+            pass
+        if is_mac:
+            for cx in (5.8, 8.6, 11.4):
+                cr.arc(cx, 6.5, 0.9, 0, 6.2831853)
+                cr.fill()
+        else:
+            cr.set_line_width(1.2)
+            cr.move_to(11.8, 6.8)
+            cr.line_to(14.0, 6.8)
+            cr.stroke()
+            cr.rectangle(15.2, 5.5, 2.2, 2.2)
+            cr.stroke()
+            cr.move_to(18.5, 5.5)
+            cr.line_to(20.6, 7.6)
+            cr.move_to(20.6, 5.5)
+            cr.line_to(18.5, 7.6)
+            cr.stroke()
     elif kind == "camera":
         cr.move_to(3.0, 8.0)
         cr.line_to(7.5, 8.0)
