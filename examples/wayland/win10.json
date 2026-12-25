@@ -284,7 +284,12 @@
       {"id": "date-tile", "kind": "calendar", "x": 1696, "y": 128},
       {"id": "vitals-tile", "kind": "vitals", "x": 1696, "y": 320},
       {"id": "media-tile", "kind": "media", "x": 1696, "y": 424},
-      {"id": "weather-tile", "kind": "weather", "x": 1696, "y": 528}
+      {"id": "weather-tile", "kind": "weather", "x": 1696, "y": 528},
+      {"id": "storage-tile", "kind": "storage", "x": 1480, "y": 24},
+      {"id": "net-tile", "kind": "net-speed", "x": 1480, "y": 128},
+      {"id": "notes-tile", "kind": "notes", "x": 1480, "y": 232},
+      {"id": "timer-tile", "kind": "timer", "x": 1480, "y": 368},
+      {"id": "updates-tile", "kind": "updates", "x": 1480, "y": 484}
     ],
     "window_region": {
       "x": 6,
@@ -292,8 +297,8 @@
       "width": 74,
       "height": 84
     },
-    "compact_hide_widgets": ["vitals-tile", "media-tile", "weather-tile"],
-    "default_off_widgets": ["weather-tile"]
+    "compact_hide_widgets": ["vitals-tile", "media-tile", "weather-tile", "storage-tile", "net-tile", "notes-tile", "timer-tile", "updates-tile"],
+    "default_off_widgets": ["weather-tile", "storage-tile", "net-tile", "notes-tile", "timer-tile", "updates-tile"]
   },
   "artwork": {
     "font": "builtin-meridian-ui",

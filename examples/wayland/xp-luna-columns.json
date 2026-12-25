@@ -285,7 +285,12 @@
       {"id": "gadget-calendar", "kind": "calendar", "x": 1696, "y": 192},
       {"id": "gadget-vitals", "kind": "vitals", "x": 1696, "y": 384},
       {"id": "gadget-weather", "kind": "weather", "x": 1696, "y": 488},
-      {"id": "gadget-music", "kind": "media", "x": 1696, "y": 592}
+      {"id": "gadget-music", "kind": "media", "x": 1696, "y": 592},
+      {"id": "gadget-storage", "kind": "storage", "x": 1480, "y": 24},
+      {"id": "gadget-net", "kind": "net-speed", "x": 1480, "y": 128},
+      {"id": "gadget-notes", "kind": "notes", "x": 1480, "y": 232},
+      {"id": "gadget-timer", "kind": "timer", "x": 1480, "y": 368},
+      {"id": "gadget-updates", "kind": "updates", "x": 1480, "y": 484}
     ],
     "window_region": {
       "x": 12,
@@ -293,8 +298,8 @@
       "width": 68,
       "height": 84
     },
-    "compact_hide_widgets": ["gadget-vitals", "gadget-weather", "gadget-music"],
-    "default_off_widgets": ["gadget-weather", "gadget-music"]
+    "compact_hide_widgets": ["gadget-vitals", "gadget-weather", "gadget-music", "gadget-storage", "gadget-net", "gadget-notes", "gadget-timer", "gadget-updates"],
+    "default_off_widgets": ["gadget-weather", "gadget-music", "gadget-storage", "gadget-net", "gadget-notes", "gadget-timer", "gadget-updates"]
   },
   "artwork": {
     "font": "builtin-luna-ui",

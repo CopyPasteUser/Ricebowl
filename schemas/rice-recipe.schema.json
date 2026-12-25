@@ -3853,7 +3853,12 @@
                 "date",
                 "digital-clock",
                 "media",
+                "net-speed",
+                "notes",
+                "storage",
                 "system",
+                "timer",
+                "updates",
                 "vitals",
                 "weather"
               ]
@@ -3952,7 +3957,7 @@
       "properties": {
         "widgets": {
           "type": "array",
-          "maxItems": 6,
+          "maxItems": 12,
           "items": {
             "$ref": "#/$defs/desktopWidget"
           }
@@ -3991,7 +3996,7 @@
         },
         "compact_hide_widgets": {
           "type": "array",
-          "maxItems": 6,
+          "maxItems": 12,
           "uniqueItems": true,
           "items": {
             "type": "string",
@@ -4008,7 +4013,7 @@
         },
         "default_off_widgets": {
           "type": "array",
-          "maxItems": 6,
+          "maxItems": 12,
           "uniqueItems": true,
           "items": {
             "type": "string",

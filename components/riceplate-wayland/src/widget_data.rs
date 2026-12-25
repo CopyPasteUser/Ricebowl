@@ -15,7 +15,14 @@ use std::time::{Duration, Instant};
 pub const WEATHER_REFRESH: Duration = Duration::from_secs(30 * 60);
 /// Older than this the shown value is marked offline with its age.
 pub const WEATHER_STALE_SECS: u64 = 2 * 3600;
+pub const STORAGE_REFRESH: Duration = Duration::from_secs(30);
+pub const NET_SPEED_INTERVAL: Duration = Duration::from_secs(2);
+pub const UPDATES_REFRESH: Duration = Duration::from_secs(5 * 60);
+pub const NET_HISTORY_LEN: usize = 16;
+pub const FOCUS_SECS: u32 = 25 * 60;
+pub const BREAK_SECS: u32 = 5 * 60;
 const MAX_FILE: usize = 16 * 1024;
+const MAX_NOTE_FILE: usize = 4 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MediaState {
@@ -241,6 +248,368 @@ pub fn load_weather(fetch_failed: bool) -> WeatherView {
     weather_view(configured, cache, now_unix(), fetch_failed)
 }
 
+// ---------------------------------------------------------------------------
+// Storage (`statvfs`)
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct StorageInfo {
+    pub used_gb: f32,
+    pub total_gb: f32,
+    pub free_gb: f32,
+    pub percent: u8,
+    pub home_free_gb: Option<f32>,
+}
+
+pub fn compute_storage(blocks: u64, bfree: u64, bavail: u64, frsize: u64) -> Option<(f32, f32, f32, u8)> {
+    if blocks == 0 || frsize == 0 {
+        return None;
+    }
+    let gib = (1024.0_f64 * 1024.0 * 1024.0) as f64;
+    let total_bytes = (blocks as f64) * (frsize as f64);
+    let free_bytes = (bavail as f64) * (frsize as f64);
+    let used_blocks = blocks.saturating_sub(bfree);
+    let denom = used_blocks.saturating_add(bavail).max(1);
+    let percent = ((used_blocks as f64 * 100.0) / denom as f64).round().clamp(0.0, 100.0) as u8;
+    let used_gb = ((used_blocks as f64) * (frsize as f64) / gib) as f32;
+    Some((used_gb, (total_bytes / gib) as f32, (free_bytes / gib) as f32, percent))
+}
+
+fn statvfs_path(path: &std::ffi::CStr) -> Option<libc::statvfs> {
+    let mut fs = unsafe { std::mem::zeroed::<libc::statvfs>() };
+    if unsafe { libc::statvfs(path.as_ptr(), &mut fs) } != 0 || fs.f_blocks == 0 {
+        return None;
+    }
+    Some(fs)
+}
+
+pub fn read_storage() -> Option<StorageInfo> {
+    let root = statvfs_path(c"/")?;
+    let (used_gb, total_gb, free_gb, percent) =
+        compute_storage(root.f_blocks, root.f_bfree, root.f_bavail, root.f_frsize)?;
+    let home_free_gb = statvfs_path(c"/home").and_then(|home| {
+        if home.f_fsid == root.f_fsid {
+            return None;
+        }
+        compute_storage(home.f_blocks, home.f_bfree, home.f_bavail, home.f_frsize)
+            .map(|(_, _, free, _)| free)
+    });
+    Some(StorageInfo {
+        used_gb,
+        total_gb,
+        free_gb,
+        percent,
+        home_free_gb,
+    })
+}
+
+// ---------------------------------------------------------------------------
+// Live network speed (`/proc/net/dev`)
+// ---------------------------------------------------------------------------
+
+pub fn parse_proc_net_dev(text: &str) -> Option<(u64, u64, Option<String>)> {
+    let mut total_rx = 0u64;
+    let mut total_tx = 0u64;
+    let mut primary: Option<(u64, String)> = None;
+    let mut saw_iface = false;
+    for line in text.lines().skip(2) {
+        let Some((name_raw, rest)) = line.split_once(':') else {
+            continue;
+        };
+        let name = name_raw.trim();
+        if name.is_empty() || name == "lo" {
+            continue;
+        }
+        let mut fields = rest.split_whitespace();
+        let rx: u64 = fields.next()?.parse().ok()?;
+        let tx: u64 = fields.nth(7)?.parse().ok()?;
+        saw_iface = true;
+        total_rx = total_rx.saturating_add(rx);
+        total_tx = total_tx.saturating_add(tx);
+        let traffic = rx.saturating_add(tx);
+        if primary.as_ref().is_none_or(|(best, _)| traffic > *best) {
+            primary = Some((traffic, name.to_owned()));
+        }
+    }
+    saw_iface.then(|| (total_rx, total_tx, primary.map(|(_, n)| n)))
+}
+
+pub fn format_rate(bps: u64) -> String {
+    if bps >= 1024 * 1024 {
+        format!("{:.1} MB/s", bps as f64 / (1024.0 * 1024.0))
+    } else if bps >= 1024 {
+        format!("{:.0} KB/s", bps as f64 / 1024.0)
+    } else {
+        format!("{bps} B/s")
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct NetSpeedState {
+    pub iface: Option<String>,
+    pub rx_bps: u64,
+    pub tx_bps: u64,
+    pub history: [u64; NET_HISTORY_LEN],
+    pub hist_len: usize,
+    pub available: bool,
+    prev: Option<(u64, u64, Instant)>,
+    next_poll: Option<Instant>,
+}
+
+impl NetSpeedState {
+    pub fn sample_text(&mut self, text: &str, now: Instant) {
+        self.next_poll = Some(now + NET_SPEED_INTERVAL);
+        let Some((rx, tx, iface)) = parse_proc_net_dev(text) else {
+            self.available = false;
+            self.rx_bps = 0;
+            self.tx_bps = 0;
+            self.iface = None;
+            return;
+        };
+        self.available = true;
+        self.iface = iface;
+        if let Some((prev_rx, prev_tx, prev_at)) = self.prev {
+            let dt = now.saturating_duration_since(prev_at).as_secs_f64();
+            if dt >= 0.2 {
+                self.rx_bps = (rx.saturating_sub(prev_rx) as f64 / dt).round() as u64;
+                self.tx_bps = (tx.saturating_sub(prev_tx) as f64 / dt).round() as u64;
+                let total = self.rx_bps.saturating_add(self.tx_bps);
+                if self.hist_len < NET_HISTORY_LEN {
+                    self.history[self.hist_len] = total;
+                    self.hist_len += 1;
+                } else {
+                    self.history.rotate_left(1);
+                    self.history[NET_HISTORY_LEN - 1] = total;
+                }
+            }
+        }
+        self.prev = Some((rx, tx, now));
+    }
+
+    pub fn sample_system(&mut self, now: Instant) {
+        match std::fs::read_to_string("/proc/net/dev") {
+            Ok(text) => self.sample_text(&text, now),
+            Err(_) => {
+                self.available = false;
+                self.next_poll = Some(now + Duration::from_secs(10));
+            }
+        }
+    }
+
+    pub fn due(&self, visible: bool, now: Instant) -> bool {
+        visible && self.next_poll.is_none_or(|at| now >= at)
+    }
+
+    pub fn deadline(&self, visible: bool) -> Option<Instant> {
+        visible.then_some(self.next_poll).flatten()
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Sticky Note (`$XDG_CONFIG_HOME/ricebowl/sticky-note.json`)
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct StickyNote {
+    pub title: String,
+    pub body: String,
+}
+
+pub fn parse_sticky_note(text: &str) -> Option<StickyNote> {
+    let value: serde_json::Value = serde_json::from_str(text).ok()?;
+    if value.get("version")?.as_u64()? != 1 {
+        return None;
+    }
+    let clean = |s: &str, max: usize, allow_nl: bool| -> String {
+        s.chars()
+            .filter(|c| !c.is_control() || (allow_nl && *c == '\n'))
+            .take(max)
+            .collect()
+    };
+    let title = value
+        .get("title")
+        .and_then(serde_json::Value::as_str)
+        .map(|s| clean(s, 40, false))
+        .unwrap_or_default();
+    let body = value
+        .get("body")
+        .and_then(serde_json::Value::as_str)
+        .map(|s| clean(s, 320, true))
+        .unwrap_or_default();
+    Some(StickyNote { title, body })
+}
+
+pub fn load_sticky_note() -> StickyNote {
+    dir("XDG_CONFIG_HOME", ".config")
+        .and_then(|d| {
+            let p = d.join("ricebowl").join("sticky-note.json");
+            let meta = std::fs::symlink_metadata(&p).ok()?;
+            if !meta.is_file() || meta.len() as usize > MAX_NOTE_FILE {
+                return None;
+            }
+            std::fs::read_to_string(&p).ok()
+        })
+        .and_then(|text| parse_sticky_note(&text))
+        .unwrap_or_default()
+}
+
+// ---------------------------------------------------------------------------
+// Focus Timer (25 min Focus / 5 min Break, zero wakeups when paused/hidden)
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TimerMode {
+    Focus,
+    Break,
+}
+
+impl TimerMode {
+    pub fn duration_secs(self) -> u32 {
+        match self {
+            Self::Focus => FOCUS_SECS,
+            Self::Break => BREAK_SECS,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Focus => "Focus",
+            Self::Break => "Break",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FocusTimer {
+    pub mode: TimerMode,
+    pub remaining_secs: u32,
+    pub running: bool,
+    pub finished: bool,
+    last_tick: Option<Instant>,
+}
+
+impl Default for FocusTimer {
+    fn default() -> Self {
+        Self {
+            mode: TimerMode::Focus,
+            remaining_secs: FOCUS_SECS,
+            running: false,
+            finished: false,
+            last_tick: None,
+        }
+    }
+}
+
+impl FocusTimer {
+    pub fn toggle_start_pause(&mut self, now: Instant) {
+        if self.finished || self.remaining_secs == 0 {
+            self.remaining_secs = self.mode.duration_secs();
+            self.finished = false;
+            self.running = true;
+            self.last_tick = Some(now);
+            return;
+        }
+        self.running = !self.running;
+        self.last_tick = self.running.then_some(now);
+    }
+
+    pub fn reset(&mut self) {
+        self.running = false;
+        self.finished = false;
+        self.remaining_secs = self.mode.duration_secs();
+        self.last_tick = None;
+    }
+
+    pub fn toggle_mode(&mut self) {
+        self.mode = match self.mode {
+            TimerMode::Focus => TimerMode::Break,
+            TimerMode::Break => TimerMode::Focus,
+        };
+        self.reset();
+    }
+
+    /// Advance timer; returns `(changed, just_finished)`.
+    pub fn tick(&mut self, now: Instant) -> (bool, bool) {
+        if !self.running {
+            return (false, false);
+        }
+        let Some(last) = self.last_tick else {
+            self.last_tick = Some(now);
+            return (false, false);
+        };
+        let elapsed = now.saturating_duration_since(last).as_secs() as u32;
+        if elapsed == 0 {
+            return (false, false);
+        }
+        self.last_tick = Some(last + Duration::from_secs(u64::from(elapsed)));
+        if elapsed >= self.remaining_secs {
+            self.remaining_secs = 0;
+            self.running = false;
+            self.finished = true;
+            self.last_tick = None;
+            return (true, true);
+        }
+        self.remaining_secs -= elapsed;
+        (true, false)
+    }
+
+    pub fn deadline(&self, visible: bool) -> Option<Instant> {
+        if !visible || !self.running {
+            return None;
+        }
+        self.last_tick.map(|t| t + Duration::from_secs(1))
+    }
+
+    pub fn remaining_text(&self) -> String {
+        format!("{:02}:{:02}", self.remaining_secs / 60, self.remaining_secs % 60)
+    }
+
+    pub fn progress_fraction(&self) -> f32 {
+        let total = self.mode.duration_secs().max(1) as f32;
+        (1.0 - (self.remaining_secs as f32 / total)).clamp(0.0, 1.0)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Updates badge (reads RiceCooker cache, zero network requests)
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct UpdatesBadge {
+    pub count: Option<u32>,
+    pub security: u32,
+    pub checked: Option<u64>,
+}
+
+pub fn parse_updates_cache(text: &str) -> Option<UpdatesBadge> {
+    let value: serde_json::Value = serde_json::from_str(text).ok()?;
+    if value.get("version")?.as_u64()? != 1 {
+        return None;
+    }
+    let count = value
+        .get("count")
+        .and_then(serde_json::Value::as_u64)
+        .and_then(|v| u32::try_from(v).ok());
+    let security = value
+        .get("security")
+        .and_then(serde_json::Value::as_u64)
+        .and_then(|v| u32::try_from(v).ok())
+        .unwrap_or(0);
+    let checked = value.get("checked").and_then(serde_json::Value::as_u64);
+    Some(UpdatesBadge {
+        count,
+        security,
+        checked,
+    })
+}
+
+pub fn load_updates_badge() -> UpdatesBadge {
+    dir("XDG_STATE_HOME", ".local/state")
+        .and_then(|d| read_small(&d.join("ricebowl").join("ricecooker.json")))
+        .and_then(|text| parse_updates_cache(&text))
+        .unwrap_or_default()
+}
+
 /// What the shell remembers between repaints.
 #[derive(Debug)]
 pub struct Live {
@@ -253,6 +622,14 @@ pub struct Live {
     pub weather_busy: bool,
     /// The cache was read since a weather widget last became visible.
     pub weather_loaded: bool,
+    pub storage: Option<StorageInfo>,
+    pub storage_next: Option<Instant>,
+    pub net_speed: NetSpeedState,
+    pub note: StickyNote,
+    pub note_loaded: bool,
+    pub timer: FocusTimer,
+    pub updates: UpdatesBadge,
+    pub updates_next: Option<Instant>,
 }
 
 impl Default for Live {
@@ -266,6 +643,14 @@ impl Default for Live {
             weather_spawned: None,
             weather_busy: false,
             weather_loaded: false,
+            storage: None,
+            storage_next: None,
+            net_speed: NetSpeedState::default(),
+            note: StickyNote::default(),
+            note_loaded: false,
+            timer: FocusTimer::default(),
+            updates: UpdatesBadge::default(),
+            updates_next: None,
         }
     }
 }
@@ -295,6 +680,22 @@ impl Live {
             && self
                 .weather_spawned
                 .is_none_or(|at| now.duration_since(at) >= WEATHER_REFRESH)
+    }
+
+    pub fn storage_due(&self, visible: bool, now: Instant) -> bool {
+        visible && self.storage_next.is_none_or(|at| now >= at)
+    }
+
+    pub fn updates_due(&self, visible: bool, now: Instant) -> bool {
+        visible && self.updates_next.is_none_or(|at| now >= at)
+    }
+
+    pub fn net_speed_deadline(&self, visible: bool) -> Option<Instant> {
+        self.net_speed.deadline(visible)
+    }
+
+    pub fn timer_deadline(&self, visible: bool) -> Option<Instant> {
+        self.timer.deadline(visible)
     }
 }
 
@@ -450,5 +851,57 @@ mod tests {
             Some(now + Duration::from_secs(15))
         );
         assert!(!MediaState::Idle.actionable() && !MediaState::Missing.actionable());
+    }
+
+    #[test]
+    fn storage_net_note_timer_and_updates_helpers_work() {
+        let (used, total, free, pct) = compute_storage(1000, 400, 350, 1024 * 1024 * 1024).unwrap();
+        assert!((used - 600.0).abs() < 0.01);
+        assert!((total - 1000.0).abs() < 0.01);
+        assert!((free - 350.0).abs() < 0.01);
+        assert_eq!(pct, 63);
+        assert!(compute_storage(0, 0, 0, 4096).is_none());
+
+        let proc_net = "Inter-|\n face |\n  lo: 100 1 0 0 0 0 0 0 100 1 0 0 0 0 0 0\nwlp2s0: 1024 1 0 0 0 0 0 0 2048 1 0 0 0 0 0 0\n";
+        assert_eq!(parse_proc_net_dev(proc_net), Some((1024, 2048, Some("wlp2s0".into()))));
+        assert_eq!(format_rate(512), "512 B/s");
+        assert_eq!(format_rate(42 * 1024), "42 KB/s");
+        assert_eq!(format_rate(3 * 1024 * 1024 + 512 * 1024), "3.5 MB/s");
+
+        let mut net = NetSpeedState::default();
+        let t0 = Instant::now();
+        net.sample_text(proc_net, t0);
+        let proc_net2 = "Inter-|\n face |\n  lo: 200 1 0 0 0 0 0 0 200 1 0 0 0 0 0 0\nwlp2s0: 5120 1 0 0 0 0 0 0 4096 1 0 0 0 0 0 0\n";
+        net.sample_text(proc_net2, t0 + Duration::from_secs(2));
+        assert_eq!(net.rx_bps, 2048);
+        assert_eq!(net.tx_bps, 1024);
+        assert_eq!(net.deadline(false), None);
+        assert!(net.deadline(true).is_some());
+
+        let note = parse_sticky_note(r#"{"version":1,"title":"Todo","body":"Line 1\nLine 2"}"#).unwrap();
+        assert_eq!(note.title, "Todo");
+        assert_eq!(note.body, "Line 1\nLine 2");
+        assert!(parse_sticky_note(r#"{"version":2,"title":"No"}"#).is_none());
+
+        let mut timer = FocusTimer::default();
+        assert_eq!(timer.remaining_text(), "25:00");
+        assert_eq!(timer.deadline(true), None);
+        timer.toggle_start_pause(t0);
+        assert!(timer.deadline(true).is_some());
+        assert_eq!(timer.deadline(false), None);
+        assert_eq!(timer.tick(t0 + Duration::from_secs(5)), (true, false));
+        assert_eq!(timer.remaining_text(), "24:55");
+        assert_eq!(timer.tick(t0 + Duration::from_secs(FOCUS_SECS as u64)), (true, true));
+        assert!(timer.finished && !timer.running);
+        assert_eq!(timer.remaining_text(), "00:00");
+        timer.toggle_mode();
+        assert_eq!(timer.mode, TimerMode::Break);
+        assert_eq!(timer.remaining_text(), "05:00");
+
+        let upd = parse_updates_cache(r#"{"version":1,"count":23,"security":2,"checked":1700000000}"#).unwrap();
+        assert_eq!(upd.count, Some(23));
+        assert_eq!(upd.security, 2);
+        assert_eq!(upd.checked, Some(1700000000));
+        assert!(parse_updates_cache("nope").is_none());
     }
 }

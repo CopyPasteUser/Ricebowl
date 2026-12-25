@@ -287,7 +287,12 @@
       {"id": "calendar", "kind": "calendar", "x": 200, "y": 44},
       {"id": "vitals", "kind": "vitals", "x": 24, "y": 244},
       {"id": "music", "kind": "media", "x": 24, "y": 352},
-      {"id": "weather", "kind": "weather", "x": 24, "y": 460}
+      {"id": "weather", "kind": "weather", "x": 24, "y": 460},
+      {"id": "storage", "kind": "storage", "x": 24, "y": 568},
+      {"id": "net-speed", "kind": "net-speed", "x": 236, "y": 244},
+      {"id": "notes", "kind": "notes", "x": 296, "y": 352},
+      {"id": "timer", "kind": "timer", "x": 236, "y": 492},
+      {"id": "updates", "kind": "updates", "x": 236, "y": 612}
     ],
     "window_region": {
       "x": 34,
@@ -296,7 +301,7 @@
       "height": 84
     },
     "compact_hide_widgets": [],
-    "default_off_widgets": ["weather"]
+    "default_off_widgets": ["weather", "storage", "net-speed", "notes", "timer", "updates"]
   },
   "artwork": {
     "font": "builtin-meridian-ui",

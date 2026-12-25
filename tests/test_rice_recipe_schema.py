@@ -121,7 +121,7 @@ def _unknown_kind(d):
 
 def _too_many_widgets(d):
     d["composition"]["widgets"] = [{"id": f"clock-{i}", "kind": "clock", "x": 10 * i, "y": 5}
-                                   for i in range(7)]
+                                   for i in range(recipes.MAX_DESKTOP_WIDGETS + 1)]
     d["composition"]["compact_hide_widgets"] = []
 
 

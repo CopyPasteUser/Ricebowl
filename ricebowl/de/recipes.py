@@ -37,14 +37,16 @@ MAX_LAYOUT_DEPTH = 3
 MAX_LAYOUT_ROOTS = 8
 MAX_LAYOUT_CHILDREN = 6
 MAX_DESKTOP_ICONS = 8
-MAX_DESKTOP_WIDGETS = 6
-# Look of the rich desktop widgets (clock, calendar, vitals, media, weather).
+MAX_DESKTOP_WIDGETS = 12
+# Look of the rich desktop widgets (clock, calendar, vitals, media, weather,
+# storage, net-speed, notes, timer, updates).
 DESKTOP_WIDGET_STYLES = ("meridian", "luna", "cobalt", "comic")
 MAX_COMPONENT_DEFINITIONS = 8
 COMPONENT_STATUS_BINDINGS = frozenset(("clock", "network", "audio", "battery", "bluetooth"))
 DESKTOP_WIDGET_KINDS = frozenset(("clock", "date", "system", "text",
                                   "analog-clock", "digital-clock", "calendar", "vitals",
-                                  "media", "weather"))
+                                  "media", "weather",
+                                  "storage", "net-speed", "notes", "timer", "updates"))
 DESKTOP_WIDGET_WIDTH = 200
 DESKTOP_WIDGET_HEIGHT = 96
 ICON_WIDTH = 104
@@ -674,7 +676,7 @@ def _parse_composition(raw: Any, *, components: dict[str, ComponentDefinition] |
                         "Desktop composition")
     raw_widgets = data["widgets"]
     if not isinstance(raw_widgets, list) or len(raw_widgets) > MAX_DESKTOP_WIDGETS:
-        raise RecipeError("Desktop composition supports at most six widgets")
+        raise RecipeError(f"Desktop composition supports at most {MAX_DESKTOP_WIDGETS} widgets")
     widgets: list[DesktopWidget] = []
     for item in raw_widgets:
         component = type(item) is dict and item.get("kind") == "component"

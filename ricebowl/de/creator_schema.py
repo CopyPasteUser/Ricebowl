@@ -166,7 +166,8 @@ def _properties(schema_version: int) -> dict[str, dict[str, Any]]:
             nodes.extend((
                 _object({**fields, "kind": {"enum": ["analog-clock", "digital-clock",
                                                      "calendar", "vitals", "media",
-                                                     "weather"]}}),
+                                                     "weather", "storage", "net-speed",
+                                                     "notes", "timer", "updates"]}}),
                 _object({**fields, "kind": {"const": "text"}, "text": _label(22)}),
                 _object({**fields, "kind": {"const": "component"},
                          "ref": _identifier()}),

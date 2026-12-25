@@ -115,3 +115,23 @@ def test_set_choices_stores_enabled_and_disabled_with_one_notify(tmp_path, no_no
     assert prefs.load_enabled(e, "win10") == [] == prefs.load_disabled(e, "win10")
     with pytest.raises(ValueError):
         prefs.set_choices(e, "bogus", [], [])
+
+
+def test_sticky_note_round_trip_sanitizes_and_rejects_symlink(tmp_path):
+    from ricebowl.de import sticky_note
+    e = env(tmp_path)
+    assert sticky_note.load(e) == {"title": "", "body": ""}
+    with mock.patch.object(sticky_note, "notify_shell") as mocked_notify:
+        saved = sticky_note.save(e, "  Todo\nNow  ", "Buy milk\r\nPush code\x07")
+        assert mocked_notify.call_count == 1
+    assert saved == {"title": "Todo Now", "body": "Buy milk\nPush code"}
+    assert sticky_note.load(e) == saved
+    p = sticky_note.config_path(e)
+    assert (p.stat().st_mode & 0o777) == 0o600
+    target = tmp_path / "target.json"
+    target.write_text("{}", encoding="utf-8")
+    p.unlink()
+    p.symlink_to(target)
+    assert sticky_note.load(e) == {"title": "", "body": ""}
+    with pytest.raises(ValueError):
+        sticky_note.save(e, "x", "y")

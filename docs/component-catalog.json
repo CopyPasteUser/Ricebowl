@@ -18,7 +18,7 @@
   },
   "limits": {
     "max_recipe_bytes": 65536,
-    "max_desktop_widgets": 6,
+    "max_desktop_widgets": 12,
     "max_desktop_icons": 8,
     "max_component_definitions": 8,
     "max_bars": 4,
@@ -1062,6 +1062,173 @@
         "offline": "stale cached reading",
         "unavailable": "no value and last fetch failed"
       }
+    },
+    {
+      "id": "storage",
+      "kind": "desktop-widget",
+      "since_schema": 9,
+      "size": {
+        "width": 200,
+        "height": 96,
+        "unit": "logical-px"
+      },
+      "looks": [
+        "meridian",
+        "luna",
+        "cobalt",
+        "comic"
+      ],
+      "states": [
+        "ok",
+        "unavailable"
+      ],
+      "capabilities": [
+        "statvfs-storage"
+      ],
+      "limits": [
+        "off by default in shipped rices (listed in default_off_widgets); Settings enables it",
+        "refreshes at most every 30 seconds while visible",
+        "reports root (/) and separate /home capacity when mounted separately"
+      ],
+      "source": [
+        "components/riceplate-wayland/src/widget_data.rs",
+        "components/riceplate-wayland/src/desktop_widgets.rs"
+      ]
+    },
+    {
+      "id": "net-speed",
+      "kind": "desktop-widget",
+      "since_schema": 9,
+      "size": {
+        "width": 200,
+        "height": 96,
+        "unit": "logical-px"
+      },
+      "looks": [
+        "meridian",
+        "luna",
+        "cobalt",
+        "comic"
+      ],
+      "states": [
+        "ok",
+        "idle",
+        "unavailable"
+      ],
+      "capabilities": [
+        "proc-net-dev"
+      ],
+      "limits": [
+        "off by default in shipped rices; Settings enables it",
+        "polls /proc/net/dev every 2 seconds only while visible (no wakeup when hidden)",
+        "sums non-loopback interfaces and renders a 16-sample sparkline"
+      ],
+      "source": [
+        "components/riceplate-wayland/src/widget_data.rs",
+        "components/riceplate-wayland/src/desktop_widgets.rs"
+      ]
+    },
+    {
+      "id": "notes",
+      "kind": "desktop-widget",
+      "since_schema": 9,
+      "size": {
+        "width": 200,
+        "height": 128,
+        "unit": "logical-px"
+      },
+      "looks": [
+        "meridian",
+        "luna",
+        "cobalt",
+        "comic"
+      ],
+      "states": [
+        "empty",
+        "ok"
+      ],
+      "capabilities": [
+        "sticky-note"
+      ],
+      "limits": [
+        "off by default in shipped rices; Settings enables and edits it",
+        "owner-private JSON file under $XDG_CONFIG_HOME/ricebowl/sticky-note.json (max 4 KB)",
+        "clicking the card opens RiceSpice Desktop Widgets settings"
+      ],
+      "source": [
+        "ricebowl/de/sticky_note.py",
+        "components/riceplate-wayland/src/widget_data.rs",
+        "components/riceplate-wayland/src/desktop_widgets.rs"
+      ]
+    },
+    {
+      "id": "timer",
+      "kind": "desktop-widget",
+      "since_schema": 9,
+      "size": {
+        "width": 200,
+        "height": 108,
+        "unit": "logical-px"
+      },
+      "looks": [
+        "meridian",
+        "luna",
+        "cobalt",
+        "comic"
+      ],
+      "states": [
+        "idle",
+        "running",
+        "paused",
+        "finished"
+      ],
+      "capabilities": [
+        "focus-timer"
+      ],
+      "limits": [
+        "off by default in shipped rices; Settings enables it",
+        "in-session Focus (25 min) and Break (5 min) countdown with Start/Pause, Reset and Mode controls",
+        "zero wakeups while paused or hidden"
+      ],
+      "source": [
+        "components/riceplate-wayland/src/widget_data.rs",
+        "components/riceplate-wayland/src/desktop_widgets.rs"
+      ]
+    },
+    {
+      "id": "updates",
+      "kind": "desktop-widget",
+      "since_schema": 9,
+      "size": {
+        "width": 200,
+        "height": 96,
+        "unit": "logical-px"
+      },
+      "looks": [
+        "meridian",
+        "luna",
+        "cobalt",
+        "comic"
+      ],
+      "states": [
+        "unknown",
+        "up_to_date",
+        "available",
+        "security"
+      ],
+      "capabilities": [
+        "ricecooker-cache"
+      ],
+      "limits": [
+        "off by default in shipped rices; Settings enables it",
+        "reads the cached state written by RiceCooker without triggering network requests",
+        "clicking opens RiceSpice Updates"
+      ],
+      "source": [
+        "ricebowl/de/ricecooker.py",
+        "components/riceplate-wayland/src/widget_data.rs",
+        "components/riceplate-wayland/src/desktop_widgets.rs"
+      ]
     },
     {
       "id": "component",

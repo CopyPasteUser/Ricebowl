@@ -27,7 +27,7 @@ pub const ICON_HEIGHT: u32 = 88;
 const MAX_DESKTOP_ICONS: usize = 8;
 pub const DESKTOP_WIDGET_WIDTH: u32 = 200;
 pub const DESKTOP_WIDGET_HEIGHT: u32 = 96;
-const MAX_DESKTOP_WIDGETS: usize = 6;
+const MAX_DESKTOP_WIDGETS: usize = 12;
 const MAX_COMPONENT_DEFINITIONS: usize = 8;
 
 /// Fixed menu action identifiers through schema v12. `ricebowl/de/recipes.py`
@@ -505,6 +505,16 @@ pub enum DesktopWidgetKind {
     Media,
     /// Open-Meteo current conditions, fetched by `ricebowl de weather-refresh`.
     Weather,
+    /// Root (and separate `/home`) disk usage via `statvfs`.
+    Storage,
+    /// Live network download/upload rate from `/proc/net/dev`.
+    NetSpeed,
+    /// Owner-private desktop sticky note from `sticky-note.json`.
+    Notes,
+    /// In-session Focus (25 min) / Break (5 min) countdown timer.
+    Timer,
+    /// Cached RiceCooker update status (no network requests).
+    Updates,
 }
 
 impl DesktopWidgetKind {
@@ -515,6 +525,9 @@ impl DesktopWidgetKind {
             Self::Calendar => (200, 184),
             Self::Media => (260, 96),
             Self::Weather => (200, 96),
+            Self::Notes => (200, 128),
+            Self::Timer => (200, 108),
+            Self::Storage | Self::NetSpeed | Self::Updates => (200, 96),
             _ => (DESKTOP_WIDGET_WIDTH, DESKTOP_WIDGET_HEIGHT),
         }
     }
@@ -1329,7 +1342,7 @@ fn validate_composition(
     version: u32,
 ) -> Result<DesktopComposition, Box<dyn Error>> {
     if input.widgets.len() > MAX_DESKTOP_WIDGETS {
-        return Err("Desktop composition exceeds six widgets".into());
+        return Err("Desktop composition exceeds twelve widgets".into());
     }
     let widget_style = match input.widget_style.as_deref() {
         None => WidgetStyle::Meridian,
@@ -1368,6 +1381,11 @@ fn validate_composition(
             ("vitals", None, None) if version >= 9 => DesktopWidgetKind::Vitals,
             ("media", None, None) if version >= 9 => DesktopWidgetKind::Media,
             ("weather", None, None) if version >= 9 => DesktopWidgetKind::Weather,
+            ("storage", None, None) if version >= 9 => DesktopWidgetKind::Storage,
+            ("net-speed", None, None) if version >= 9 => DesktopWidgetKind::NetSpeed,
+            ("notes", None, None) if version >= 9 => DesktopWidgetKind::Notes,
+            ("timer", None, None) if version >= 9 => DesktopWidgetKind::Timer,
+            ("updates", None, None) if version >= 9 => DesktopWidgetKind::Updates,
             ("text", None, Some(value)) if version >= 9 && safe_label(&value, 22) => {
                 DesktopWidgetKind::Text(value)
             }
@@ -3280,12 +3298,17 @@ mod tests {
                 DesktopWidgetKind::Calendar,
                 DesktopWidgetKind::Vitals,
                 DesktopWidgetKind::Media,
-                DesktopWidgetKind::Weather
+                DesktopWidgetKind::Weather,
+                DesktopWidgetKind::Storage,
+                DesktopWidgetKind::NetSpeed,
+                DesktopWidgetKind::Notes,
+                DesktopWidgetKind::Timer,
+                DesktopWidgetKind::Updates,
             ]
         );
         let luna = composition("xp-luna-columns");
         assert_eq!(luna.widget_style, WidgetStyle::Luna);
-        assert_eq!(luna.widgets.len(), 5);
+        assert_eq!(luna.widgets.len(), 10);
         // Absent means Meridian; unknown names and old schemas are rejected.
         let mut data: serde_json::Value =
             serde_json::from_str(include_str!("../../../examples/wayland/win10.json")).unwrap();

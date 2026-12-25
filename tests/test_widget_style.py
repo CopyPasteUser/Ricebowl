@@ -28,9 +28,13 @@ class WidgetStyleTests(unittest.TestCase):
         self.assertEqual(meridian.composition.widget_style, "meridian")
         cobalt = _recipe("win10").composition
         self.assertEqual([w.kind for w in cobalt.widgets],
-                         ["digital-clock", "calendar", "vitals", "media", "weather"])
-        self.assertEqual(cobalt.default_off_widgets, ("weather-tile",))
-        self.assertEqual(meridian.composition.default_off_widgets, ("weather",))
+                         ["digital-clock", "calendar", "vitals", "media", "weather",
+                          "storage", "net-speed", "notes", "timer", "updates"])
+        self.assertEqual(cobalt.default_off_widgets,
+                         ("weather-tile", "storage-tile", "net-tile",
+                          "notes-tile", "timer-tile", "updates-tile"))
+        self.assertEqual(meridian.composition.default_off_widgets,
+                         ("weather", "storage", "net-speed", "notes", "timer", "updates"))
 
     def test_unknown_style_and_old_schema_are_rejected(self):
         for bad in ("neon", "Luna", "", None, 3, ["luna"]):

@@ -942,6 +942,229 @@ pub fn paint_weather(canvas: &mut [u8], size: (u32, u32), view: &WeatherView, st
     );
 }
 
+// ---------------------------------------------------------------------------
+// Shared interactive hit-testing for the Focus Timer widget
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TimerButton {
+    StartPause,
+    Reset,
+    ToggleMode,
+}
+
+pub fn timer_button_rect(width: u32, height: u32, button: TimerButton) -> (f32, f32, f32, f32) {
+    let w = width as f32;
+    let h = height as f32;
+    match button {
+        TimerButton::ToggleMode => (w - 60.0, 10.0, 48.0, 20.0),
+        TimerButton::StartPause => (14.0, h - 32.0, 92.0, 22.0),
+        TimerButton::Reset => (w - 82.0, h - 32.0, 68.0, 22.0),
+    }
+}
+
+pub fn timer_button_at(width: u32, height: u32, x: f64, y: f64) -> Option<TimerButton> {
+    let (px, py) = (x as f32, y as f32);
+    for btn in [TimerButton::ToggleMode, TimerButton::StartPause, TimerButton::Reset] {
+        let (rx, ry, rw, rh) = timer_button_rect(width, height, btn);
+        if px >= rx && px <= rx + rw && py >= ry && py <= ry + rh {
+            return Some(btn);
+        }
+    }
+    None
+}
+
+fn draw_sparkline(
+    canvas: &mut [u8],
+    size: (u32, u32),
+    (x, y, w, h): (f32, f32, f32, f32),
+    history: &[u64],
+    hist_len: usize,
+    color: u32,
+) {
+    if hist_len < 2 || w < 8.0 || h < 8.0 {
+        return;
+    }
+    let slice = &history[..hist_len.min(history.len())];
+    let peak = slice.iter().copied().max().unwrap_or(1).max(1024) as f32;
+    let step = w / (slice.len().saturating_sub(1).max(1) as f32);
+    let mut p = pix(canvas, size);
+    for idx in 0..slice.len() - 1 {
+        let x0 = x + idx as f32 * step;
+        let x1 = x + (idx + 1) as f32 * step;
+        let y0 = y + h - (slice[idx] as f32 / peak).clamp(0.0, 1.0) * (h - 2.0) - 1.0;
+        let y1 = y + h - (slice[idx + 1] as f32 / peak).clamp(0.0, 1.0) * (h - 2.0) - 1.0;
+        p.stroke((x0, y0), (x1, y1), 1.6, color);
+    }
+}
+
+pub fn paint_storage(
+    canvas: &mut [u8],
+    size: (u32, u32),
+    info: Option<&widget_data::StorageInfo>,
+    style: &PanelStyle,
+) {
+    match widget_style(style) {
+        WidgetStyle::Cobalt => return cobalt::storage(canvas, size, info, style),
+        WidgetStyle::Luna => return luna::storage(canvas, size, info, style),
+        WidgetStyle::Comic => return comic::storage(canvas, size, info, style),
+        WidgetStyle::Meridian => {}
+    }
+    let colors = palette(style);
+    card(canvas, size, &colors);
+    text(canvas, size, 16, 12, t("Storage"), colors.dim, style);
+    let Some(info) = info else {
+        text(canvas, size, 16, 42, t("Unavailable"), colors.dim, style);
+        return;
+    };
+    let pct_text = format!("{}%", info.percent);
+    text(canvas, size, size.0.saturating_sub(56), 12, &pct_text, colors.text, style);
+    let headline = format!("{:.0} / {:.0} GB", info.used_gb, info.total_gb);
+    text(canvas, size, 16, 32, &headline, colors.text, style);
+    let bw = size.0.saturating_sub(32) as f32;
+    pix(canvas, size).round_rect((16.0, 56.0, bw, 8.0), 4.0, colors.track);
+    let fill_w = (bw * f32::from(info.percent) / 100.0).max(6.0);
+    let bar_col = if info.percent >= 90 { 0xffd7_0015 } else { colors.accent };
+    pix(canvas, size).round_rect((16.0, 56.0, fill_w, 8.0), 4.0, bar_col);
+    let sub = if let Some(hf) = info.home_free_gb {
+        format!("{:.0} GB free · /home {:.0} GB", info.free_gb, hf)
+    } else {
+        format!("{:.0} GB free", info.free_gb)
+    };
+    text(canvas, size, 16, 70, &fit(&sub, size.0.saturating_sub(28), style), colors.dim, style);
+}
+
+pub fn paint_net_speed(
+    canvas: &mut [u8],
+    size: (u32, u32),
+    net: &widget_data::NetSpeedState,
+    style: &PanelStyle,
+) {
+    match widget_style(style) {
+        WidgetStyle::Cobalt => return cobalt::net_speed(canvas, size, net, style),
+        WidgetStyle::Luna => return luna::net_speed(canvas, size, net, style),
+        WidgetStyle::Comic => return comic::net_speed(canvas, size, net, style),
+        WidgetStyle::Meridian => {}
+    }
+    let colors = palette(style);
+    card(canvas, size, &colors);
+    let iface = net.iface.as_deref().unwrap_or(t("Network"));
+    text(canvas, size, 16, 12, &fit(iface, size.0.saturating_sub(32), style), colors.dim, style);
+    if !net.available {
+        text(canvas, size, 16, 42, t("Offline"), colors.dim, style);
+        return;
+    }
+    let down = format!("D {}", widget_data::format_rate(net.rx_bps));
+    let up = format!("U {}", widget_data::format_rate(net.tx_bps));
+    text(canvas, size, 16, 32, &down, colors.text, style);
+    text(canvas, size, 108, 32, &up, colors.dim, style);
+    let sw = size.0.saturating_sub(32) as f32;
+    pix(canvas, size).round_rect((16.0, 56.0, sw, 26.0), 6.0, colors.track);
+    draw_sparkline(canvas, size, (18.0, 58.0, sw - 4.0, 22.0), &net.history, net.hist_len, colors.accent);
+}
+
+pub fn paint_notes(
+    canvas: &mut [u8],
+    size: (u32, u32),
+    note: &widget_data::StickyNote,
+    style: &PanelStyle,
+) {
+    match widget_style(style) {
+        WidgetStyle::Cobalt => return cobalt::notes(canvas, size, note, style),
+        WidgetStyle::Luna => return luna::notes(canvas, size, note, style),
+        WidgetStyle::Comic => return comic::notes(canvas, size, note, style),
+        WidgetStyle::Meridian => {}
+    }
+    // Warm macOS Notes paper card
+    canvas.fill(0);
+    let r = 16.0;
+    let w = size.0 as f32;
+    let h = size.1 as f32;
+    pix(canvas, size).round_rect((0.0, 0.0, w, h), r, 0xf6fc_f5ce);
+    pix(canvas, size).round_rect((0.0, 0.0, w, 28.0), r, 0xf5f5_d666);
+    pix(canvas, size).round_rect((0.0, 14.0, w, 14.0), 0.0, 0xf5f5_d666);
+    let title = if note.title.is_empty() { t("Sticky note") } else { note.title.as_str() };
+    text(canvas, size, 14, 7, &fit(title, size.0.saturating_sub(28), style), 0xff38_2c0c, style);
+    let body = if note.body.is_empty() {
+        t("Click to edit note")
+    } else {
+        note.body.as_str()
+    };
+    let ink = if note.body.is_empty() { 0xff7e_6c3e } else { 0xff32_2c1c };
+    for (idx, line) in wrap(body, size.0.saturating_sub(28), 4, style).iter().enumerate() {
+        text(canvas, size, 14, 38 + idx as u32 * 19, line, ink, style);
+    }
+}
+
+pub fn paint_timer(
+    canvas: &mut [u8],
+    size: (u32, u32),
+    timer: &widget_data::FocusTimer,
+    style: &PanelStyle,
+) {
+    match widget_style(style) {
+        WidgetStyle::Cobalt => return cobalt::timer(canvas, size, timer, style),
+        WidgetStyle::Luna => return luna::timer(canvas, size, timer, style),
+        WidgetStyle::Comic => return comic::timer(canvas, size, timer, style),
+        WidgetStyle::Meridian => {}
+    }
+    let colors = palette(style);
+    card(canvas, size, &colors);
+    let heading = if timer.finished { t("Done!") } else { t(timer.mode.label()) };
+    text(canvas, size, 16, 13, heading, if timer.finished { 0xff2f_a44f } else { colors.dim }, style);
+    let mode_rect = timer_button_rect(size.0, size.1, TimerButton::ToggleMode);
+    pix(canvas, size).round_rect(mode_rect, 8.0, colors.track);
+    let next_mode = if timer.mode == widget_data::TimerMode::Focus { t("Break") } else { t("Focus") };
+    centred(canvas, size, (mode_rect.0 + mode_rect.2 * 0.5) as u32, mode_rect.1 as u32 + 3, &fit(next_mode, 44, style), colors.text, style);
+
+    zoomed(canvas, size, 16, 34, &timer.remaining_text(), colors.text, style, 2);
+    let bw = size.0.saturating_sub(32) as f32;
+    pix(canvas, size).round_rect((16.0, 66.0, bw, 4.0), 2.0, colors.track);
+    let fw = (bw * timer.progress_fraction()).max(2.0);
+    pix(canvas, size).round_rect((16.0, 66.0, fw, 4.0), 2.0, colors.accent);
+
+    let sp_rect = timer_button_rect(size.0, size.1, TimerButton::StartPause);
+    pix(canvas, size).round_rect(sp_rect, 8.0, colors.accent);
+    let sp_lbl = if timer.running { t("Pause") } else { t("Start") };
+    centred(canvas, size, (sp_rect.0 + sp_rect.2 * 0.5) as u32, sp_rect.1 as u32 + 4, sp_lbl, 0xffff_ffff, style);
+
+    let rs_rect = timer_button_rect(size.0, size.1, TimerButton::Reset);
+    pix(canvas, size).round_rect(rs_rect, 8.0, colors.track);
+    centred(canvas, size, (rs_rect.0 + rs_rect.2 * 0.5) as u32, rs_rect.1 as u32 + 4, t("Reset"), colors.text, style);
+}
+
+pub fn paint_updates(
+    canvas: &mut [u8],
+    size: (u32, u32),
+    updates: &widget_data::UpdatesBadge,
+    style: &PanelStyle,
+) {
+    match widget_style(style) {
+        WidgetStyle::Cobalt => return cobalt::updates(canvas, size, updates, style),
+        WidgetStyle::Luna => return luna::updates(canvas, size, updates, style),
+        WidgetStyle::Comic => return comic::updates(canvas, size, updates, style),
+        WidgetStyle::Meridian => {}
+    }
+    let colors = palette(style);
+    card(canvas, size, &colors);
+    let (badge_col, headline, detail) = match updates.count {
+        None => (0xff82_8a96, t("Not checked"), t("Click to check")),
+        Some(0) => (0xff2f_a44f, t("Up to date"), t("No updates")),
+        Some(_n) if updates.security > 0 => (0xffd7_0015, t("Security"), t("Click to review")),
+        Some(_n) => (colors.accent, t("Updates"), t("Click to install")),
+    };
+    pix(canvas, size).disc(30.0, 48.0, 18.0, badge_col);
+    let badge_txt = match updates.count {
+        None => "?".to_owned(),
+        Some(0) => "OK".to_owned(),
+        Some(n) => n.min(99).to_string(),
+    };
+    centred(canvas, size, 30, 41, &badge_txt, 0xffff_ffff, style);
+    text(canvas, size, 56, 24, t("Updates"), colors.dim, style);
+    text(canvas, size, 56, 44, &fit(headline, size.0.saturating_sub(64), style), colors.text, style);
+    text(canvas, size, 56, 64, &fit(detail, size.0.saturating_sub(64), style), colors.dim, style);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1177,8 +1400,117 @@ mod tests {
             let mut c = make(size);
             paint_weather(&mut c, size, &weather, style);
             out.push((size, c));
+            let storage = widget_data::StorageInfo {
+                used_gb: 142.0,
+                total_gb: 512.0,
+                free_gb: 344.0,
+                percent: 29,
+                home_free_gb: None,
+            };
+            let size = dims(K::Storage);
+            let mut c = make(size);
+            paint_storage(&mut c, size, Some(&storage), style);
+            out.push((size, c));
+            let mut net = widget_data::NetSpeedState::default();
+            net.iface = Some("wlp2s0".into());
+            net.rx_bps = 3_565_158;
+            net.tx_bps = 420_000;
+            net.available = true;
+            net.history[..8].copy_from_slice(&[200_000, 600_000, 1_400_000, 900_000, 2_800_000, 3_600_000, 2_200_000, 3_985_158]);
+            net.hist_len = 8;
+            let size = dims(K::NetSpeed);
+            let mut c = make(size);
+            paint_net_speed(&mut c, size, &net, style);
+            out.push((size, c));
+            let note = widget_data::StickyNote {
+                title: "Today".into(),
+                body: "Finish widgets\nTest Waterfox\nDrink coffee".into(),
+            };
+            let size = dims(K::Notes);
+            let mut c = make(size);
+            paint_notes(&mut c, size, &note, style);
+            out.push((size, c));
+            let mut timer = widget_data::FocusTimer::default();
+            timer.remaining_secs = 18 * 60 + 42;
+            timer.running = true;
+            let size = dims(K::Timer);
+            let mut c = make(size);
+            paint_timer(&mut c, size, &timer, style);
+            out.push((size, c));
+            let updates = widget_data::UpdatesBadge {
+                count: Some(23),
+                security: 2,
+                checked: Some(1_700_000_000),
+            };
+            let size = dims(K::Updates);
+            let mut c = make(size);
+            paint_updates(&mut c, size, &updates, style);
+            out.push((size, c));
         });
         out
+    }
+
+    #[test]
+    fn timer_buttons_hit_test_inside_their_rects() {
+        let (w, h) = (200, 108);
+        assert_eq!(timer_button_at(w, h, 40.0, 86.0), Some(TimerButton::StartPause));
+        assert_eq!(timer_button_at(w, h, 150.0, 86.0), Some(TimerButton::Reset));
+        assert_eq!(timer_button_at(w, h, 160.0, 20.0), Some(TimerButton::ToggleMode));
+        assert_eq!(timer_button_at(w, h, 100.0, 50.0), None);
+    }
+
+    #[test]
+    #[ignore]
+    fn write_new_widgets_sheet() {
+        let out_path = std::env::var("RICEBOWL_WIDGET_CONTACT_SHEET").expect("env path");
+        let styles = [
+            WidgetStyle::Meridian,
+            WidgetStyle::Cobalt,
+            WidgetStyle::Luna,
+            WidgetStyle::Comic,
+        ];
+        let cols = 5usize; // storage, net-speed, notes, timer, updates
+        let pad = 20usize;
+        let cell_w = 216usize;
+        let cell_h = 148usize;
+        let sheet_w = pad + cols * (cell_w + pad);
+        let sheet_h = pad + styles.len() * (cell_h + pad) + 28;
+        let mut sheet = vec![0u8; sheet_w * sheet_h * 4];
+        // Clean dark slate backdrop so both translucent light and shadow cards read clearly.
+        for px in sheet.chunks_exact_mut(4) {
+            px.copy_from_slice(&[30, 34, 44, 255]);
+        }
+        for (row_idx, look) in styles.iter().enumerate() {
+            let rendered = paint_all(&styled(*look), 120);
+            let new_five = &rendered[rendered.len() - 5..];
+            for (col_idx, ((w, h), canvas)) in new_five.iter().enumerate() {
+                let ox = pad + col_idx * (cell_w + pad);
+                let oy = pad + 24 + row_idx * (cell_h + pad);
+                let (w, h) = (*w as usize, *h as usize);
+                for sy in 0..h.min(cell_h) {
+                    for sx in 0..w.min(cell_w) {
+                        let sidx = (sy * w + sx) * 4;
+                        let didx = ((oy + sy) * sheet_w + (ox + sx)) * 4;
+                        // Premultiplied BGRA -> straight RGBA over backdrop
+                        let sa = canvas[sidx + 3] as f32 / 255.0;
+                        let sr = canvas[sidx + 2] as f32;
+                        let sg = canvas[sidx + 1] as f32;
+                        let sb = canvas[sidx] as f32;
+                        sheet[didx] = (sr + sheet[didx] as f32 * (1.0 - sa)).clamp(0.0, 255.0) as u8;
+                        sheet[didx + 1] = (sg + sheet[didx + 1] as f32 * (1.0 - sa)).clamp(0.0, 255.0) as u8;
+                        sheet[didx + 2] = (sb + sheet[didx + 2] as f32 * (1.0 - sa)).clamp(0.0, 255.0) as u8;
+                        sheet[didx + 3] = 255;
+                    }
+                }
+            }
+        }
+        let file = std::fs::File::create(&out_path).expect("create png");
+        let mut enc = png::Encoder::new(std::io::BufWriter::new(file), sheet_w as u32, sheet_h as u32);
+        enc.set_color(png::ColorType::Rgba);
+        enc.set_depth(png::BitDepth::Eight);
+        let mut writer = enc.write_header().expect("png header");
+        writer.write_image_data(&sheet).expect("png data");
+        println!("Wrote {out_path} ({sheet_w}x{sheet_h})");
     }
 
     #[test]

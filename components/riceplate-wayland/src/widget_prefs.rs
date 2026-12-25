@@ -221,7 +221,14 @@ mod tests {
         apply(&mut style, &Prefs::default());
         assert_eq!(
             style.composition.as_ref().unwrap().disabled_widgets,
-            vec!["weather-tile".to_owned()]
+            vec![
+                "weather-tile".to_owned(),
+                "storage-tile".to_owned(),
+                "net-tile".to_owned(),
+                "notes-tile".to_owned(),
+                "timer-tile".to_owned(),
+                "updates-tile".to_owned(),
+            ]
         );
         let mut style = composition_with(&["weather-tile"]);
         let on = Prefs {

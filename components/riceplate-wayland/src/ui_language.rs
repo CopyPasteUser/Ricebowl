@@ -889,6 +889,7 @@ fn polish_table() -> &'static HashMap<&'static str, &'static str> {
 /// Words that are the same in German; a catalog entry may repeat them.
 pub const SAME_IN_GERMAN: &[&str] = &[
     "Bluetooth",
+    "Offline",
     "Night Shift",
     "Trackpad",
     "Name",
@@ -1975,6 +1976,20 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("Location", "Ort"),
     ("Size", "Größe"),
     ("Items", "Objekte"),
+    ("Storage", "Speicher"),
+    ("Offline", "Offline"),
+    ("Sticky note", "Notizzettel"),
+    ("Click to edit note", "Klicken zum Bearbeiten"),
+    ("Break", "Pause"),
+    ("Done!", "Fertig!"),
+    ("Reset", "Zurücksetzen"),
+    ("Not checked", "Nicht geprüft"),
+    ("Up to date", "Aktuell"),
+    ("No updates", "Keine Updates"),
+    ("Security", "Sicherheit"),
+    ("Click to check", "Klicken zum Prüfen"),
+    ("Click to review", "Klicken zum Prüfen"),
+    ("Click to install", "Klicken zum Installieren"),
 ];
 
 #[cfg(test)]

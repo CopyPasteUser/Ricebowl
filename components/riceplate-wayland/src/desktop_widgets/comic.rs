@@ -429,3 +429,107 @@ pub(super) fn weather(canvas: &mut [u8], size: (u32, u32), view: &WeatherView, s
         style,
     );
 }
+
+pub(super) fn storage(
+    canvas: &mut [u8],
+    size: (u32, u32),
+    info: Option<&widget_data::StorageInfo>,
+    style: &PanelStyle,
+) {
+    comic_card(canvas, size, 8.0);
+    fill_slant_rect(canvas, size, (14.0, 12.0, 86.0, 18.0), 3.0, WHITE);
+    text(canvas, size, 20, 13, "STORAGE", INK, style);
+    let Some(info) = info else {
+        text(canvas, size, 16, 44, t("Unavailable"), MUTED, style);
+        return;
+    };
+    text(canvas, size, size.0.saturating_sub(54), 14, &format!("{}%", info.percent), WHITE, style);
+    let line = format!("{:.0}/{:.0} GB", info.used_gb, info.total_gb);
+    text(canvas, size, 16, 38, &line, WHITE, style);
+    let lit = ((u32::from(info.percent) * 10 + 50) / 100).min(10);
+    for b in 0..10u32 {
+        let bx = 16.0 + b as f32 * 16.0;
+        let col = if b < lit { CRIMSON } else { 0xff2e_2e38 };
+        fill_slant_rect(canvas, size, (bx, 58.0, 12.0, 11.0), 2.0, col);
+    }
+    text(canvas, size, 16, 74, &format!("{:.0} GB FREE", info.free_gb), MUTED, style);
+}
+
+pub(super) fn net_speed(
+    canvas: &mut [u8],
+    size: (u32, u32),
+    net: &widget_data::NetSpeedState,
+    style: &PanelStyle,
+) {
+    comic_card(canvas, size, 8.0);
+    fill_slant_rect(canvas, size, (14.0, 10.0, 88.0, 17.0), 3.0, WHITE);
+    text(canvas, size, 20, 11, "NET LINK", INK, style);
+    if !net.available {
+        text(canvas, size, 16, 44, t("Offline"), MUTED, style);
+        return;
+    }
+    text(canvas, size, 16, 33, &format!("D {}", widget_data::format_rate(net.rx_bps)), WHITE, style);
+    text(canvas, size, 106, 33, &format!("U {}", widget_data::format_rate(net.tx_bps)), MUTED, style);
+    let sw = size.0.saturating_sub(36) as f32;
+    fill_slant_rect(canvas, size, (16.0, 54.0, sw, 26.0), 3.0, 0xff18_0e12);
+    draw_sparkline(canvas, size, (18.0, 56.0, sw - 4.0, 22.0), &net.history, net.hist_len, CRIMSON);
+}
+
+pub(super) fn notes(
+    canvas: &mut [u8],
+    size: (u32, u32),
+    note: &widget_data::StickyNote,
+    style: &PanelStyle,
+) {
+    comic_card(canvas, size, 8.0);
+    fill_slant_rect(canvas, size, (14.0, 12.0, 112.0, 20.0), 4.0, CRIMSON);
+    let title = if note.title.is_empty() { "MEMO" } else { note.title.as_str() };
+    text(canvas, size, 22, 14, &fit(&title.to_uppercase(), 98, style), WHITE, style);
+    let body = if note.body.is_empty() { t("Click to edit note") } else { note.body.as_str() };
+    let ink = if note.body.is_empty() { MUTED } else { WHITE };
+    for (idx, line) in wrap(body, size.0.saturating_sub(36), 4, style).iter().enumerate() {
+        text(canvas, size, 18, 42 + idx as u32 * 19, line, ink, style);
+    }
+}
+
+pub(super) fn timer(
+    canvas: &mut [u8],
+    size: (u32, u32),
+    timer: &widget_data::FocusTimer,
+    style: &PanelStyle,
+) {
+    comic_card(canvas, size, 8.0);
+    let heading = if timer.finished { "CLEAR!" } else if timer.mode == widget_data::TimerMode::Focus { "FOCUS" } else { "BREAK" };
+    fill_slant_rect(canvas, size, (14.0, 10.0, 68.0, 18.0), 3.0, WHITE);
+    text(canvas, size, 20, 11, heading, INK, style);
+    let mode_rect = timer_button_rect(size.0, size.1, TimerButton::ToggleMode);
+    fill_slant_rect(canvas, size, mode_rect, 3.0, 0xff28_2832);
+    let next_mode = if timer.mode == widget_data::TimerMode::Focus { "BRK" } else { "FOC" };
+    centred(canvas, size, (mode_rect.0 + mode_rect.2 * 0.5) as u32, mode_rect.1 as u32 + 3, next_mode, WHITE, style);
+    zoomed(canvas, size, 18, 34, &timer.remaining_text(), WHITE, style, 2);
+    let sp_rect = timer_button_rect(size.0, size.1, TimerButton::StartPause);
+    fill_slant_rect(canvas, size, sp_rect, 3.0, CRIMSON);
+    let sp_lbl = if timer.running { t("Pause") } else { t("Start") };
+    centred(canvas, size, (sp_rect.0 + sp_rect.2 * 0.5) as u32, sp_rect.1 as u32 + 4, &sp_lbl.to_uppercase(), WHITE, style);
+    let rs_rect = timer_button_rect(size.0, size.1, TimerButton::Reset);
+    fill_slant_rect(canvas, size, rs_rect, 3.0, WHITE);
+    centred(canvas, size, (rs_rect.0 + rs_rect.2 * 0.5) as u32, rs_rect.1 as u32 + 4, &t("Reset").to_uppercase(), INK, style);
+}
+
+pub(super) fn updates(
+    canvas: &mut [u8],
+    size: (u32, u32),
+    updates: &widget_data::UpdatesBadge,
+    style: &PanelStyle,
+) {
+    comic_card(canvas, size, 8.0);
+    fill_slant_rect(canvas, size, (14.0, 10.0, 112.0, 18.0), 3.0, CRIMSON);
+    text(canvas, size, 20, 11, "PATCH RADAR", WHITE, style);
+    let (big, sub) = match updates.count {
+        None => ("--".to_owned(), "STANDBY"),
+        Some(0) => ("CLEAR".to_owned(), "NO PATCHES"),
+        Some(n) => (format!("{n}"), "TARGETS"),
+    };
+    zoomed(canvas, size, 18, 36, &big, WHITE, style, 2);
+    text(canvas, size, 18, 70, sub, MUTED, style);
+}

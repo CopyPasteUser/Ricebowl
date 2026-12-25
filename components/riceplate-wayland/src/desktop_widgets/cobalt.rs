@@ -326,3 +326,111 @@ pub(super) fn weather(canvas: &mut [u8], size: (u32, u32), view: &WeatherView, s
         style,
     );
 }
+
+pub(super) fn storage(
+    canvas: &mut [u8],
+    size: (u32, u32),
+    info: Option<&widget_data::StorageInfo>,
+    style: &PanelStyle,
+) {
+    let tile = tile(canvas, size, style, 0.0);
+    text(canvas, size, 12, 10, t("Storage"), tile.dim, style);
+    let Some(info) = info else {
+        text(canvas, size, 12, 40, t("Unavailable"), tile.dim, style);
+        return;
+    };
+    let pct = format!("{}%", info.percent);
+    text(canvas, size, size.0.saturating_sub(48), 10, &pct, WHITE, style);
+    let headline = format!("{:.0}/{:.0} GB", info.used_gb, info.total_gb);
+    text(canvas, size, 12, 30, &headline, WHITE, style);
+    let bw = size.0.saturating_sub(24) as f32;
+    pix(canvas, size).round_rect((12.0, 54.0, bw, 8.0), 0.0, tile.track);
+    let fill_w = (bw * f32::from(info.percent) / 100.0).max(4.0);
+    let fill_col = if info.percent >= 90 { 0xffe8_1123 } else { WHITE };
+    pix(canvas, size).round_rect((12.0, 54.0, fill_w, 8.0), 0.0, fill_col);
+    text(canvas, size, 12, 68, &format!("{:.0} GB free", info.free_gb), tile.dim, style);
+}
+
+pub(super) fn net_speed(
+    canvas: &mut [u8],
+    size: (u32, u32),
+    net: &widget_data::NetSpeedState,
+    style: &PanelStyle,
+) {
+    let tile = tile(canvas, size, style, 0.08);
+    let iface = net.iface.as_deref().unwrap_or(t("Network"));
+    text(canvas, size, 12, 10, &fit(iface, size.0.saturating_sub(24), style), tile.dim, style);
+    if !net.available {
+        text(canvas, size, 12, 40, t("Offline"), tile.dim, style);
+        return;
+    }
+    text(canvas, size, 12, 30, &format!("D {}", widget_data::format_rate(net.rx_bps)), WHITE, style);
+    text(canvas, size, 106, 30, &format!("U {}", widget_data::format_rate(net.tx_bps)), tile.dim, style);
+    let sw = size.0.saturating_sub(24) as f32;
+    pix(canvas, size).round_rect((12.0, 54.0, sw, 28.0), 0.0, tile.track);
+    draw_sparkline(canvas, size, (14.0, 56.0, sw - 4.0, 24.0), &net.history, net.hist_len, WHITE);
+}
+
+pub(super) fn notes(
+    canvas: &mut [u8],
+    size: (u32, u32),
+    note: &widget_data::StickyNote,
+    style: &PanelStyle,
+) {
+    // Win10 Sticky Notes style square yellow live tile (opaque corners!).
+    canvas.fill(0);
+    let w = size.0 as f32;
+    let h = size.1 as f32;
+    pix(canvas, size).round_rect((0.0, 0.0, w, h), 0.0, 0xffff_f2ab);
+    pix(canvas, size).round_rect((0.0, 0.0, w, 24.0), 0.0, 0xfff0_ce42);
+    let title = if note.title.is_empty() { t("Sticky note") } else { note.title.as_str() };
+    text(canvas, size, 12, 5, &fit(title, size.0.saturating_sub(24), style), 0xff20_1c0c, style);
+    let body = if note.body.is_empty() { t("Click to edit note") } else { note.body.as_str() };
+    let ink = if note.body.is_empty() { 0xff70_6230 } else { 0xff20_1c0c };
+    for (idx, line) in wrap(body, size.0.saturating_sub(24), 4, style).iter().enumerate() {
+        text(canvas, size, 12, 34 + idx as u32 * 19, line, ink, style);
+    }
+}
+
+pub(super) fn timer(
+    canvas: &mut [u8],
+    size: (u32, u32),
+    timer: &widget_data::FocusTimer,
+    style: &PanelStyle,
+) {
+    let tile = tile(canvas, size, style, 0.0);
+    let heading = if timer.finished { t("Done!") } else { t(timer.mode.label()) };
+    text(canvas, size, 12, 12, heading, WHITE, style);
+    let mode_rect = timer_button_rect(size.0, size.1, TimerButton::ToggleMode);
+    pix(canvas, size).round_rect(mode_rect, 0.0, tile.track);
+    let next_mode = if timer.mode == widget_data::TimerMode::Focus { t("Break") } else { t("Focus") };
+    centred(canvas, size, (mode_rect.0 + mode_rect.2 * 0.5) as u32, mode_rect.1 as u32 + 3, &fit(next_mode, 44, style), WHITE, style);
+    zoomed(canvas, size, 12, 32, &timer.remaining_text(), WHITE, style, 2);
+    let bw = size.0.saturating_sub(24) as f32;
+    pix(canvas, size).round_rect((12.0, 64.0, bw, 4.0), 0.0, tile.track);
+    pix(canvas, size).round_rect((12.0, 64.0, (bw * timer.progress_fraction()).max(2.0), 4.0), 0.0, WHITE);
+    let sp_rect = timer_button_rect(size.0, size.1, TimerButton::StartPause);
+    pix(canvas, size).round_rect(sp_rect, 0.0, WHITE);
+    let sp_lbl = if timer.running { t("Pause") } else { t("Start") };
+    centred(canvas, size, (sp_rect.0 + sp_rect.2 * 0.5) as u32, sp_rect.1 as u32 + 4, sp_lbl, 0xff10_141c, style);
+    let rs_rect = timer_button_rect(size.0, size.1, TimerButton::Reset);
+    pix(canvas, size).round_rect(rs_rect, 0.0, tile.track);
+    centred(canvas, size, (rs_rect.0 + rs_rect.2 * 0.5) as u32, rs_rect.1 as u32 + 4, t("Reset"), WHITE, style);
+}
+
+pub(super) fn updates(
+    canvas: &mut [u8],
+    size: (u32, u32),
+    updates: &widget_data::UpdatesBadge,
+    style: &PanelStyle,
+) {
+    let tile = tile(canvas, size, style, 0.12);
+    text(canvas, size, 12, 10, t("Updates"), tile.dim, style);
+    let (count_txt, line) = match updates.count {
+        None => ("--".to_owned(), t("Click to check")),
+        Some(0) => ("OK".to_owned(), t("Up to date")),
+        Some(n) => (n.min(999).to_string(), t("Click to install")),
+    };
+    zoomed(canvas, size, 12, 30, &count_txt, WHITE, style, 2);
+    text(canvas, size, 12, 68, &fit(line, size.0.saturating_sub(24), style), tile.dim, style);
+}

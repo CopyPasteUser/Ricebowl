@@ -471,3 +471,131 @@ pub(super) fn weather(canvas: &mut [u8], size: (u32, u32), view: &WeatherView, s
         style,
     );
 }
+
+pub(super) fn storage(
+    canvas: &mut [u8],
+    size: (u32, u32),
+    info: Option<&widget_data::StorageInfo>,
+    style: &PanelStyle,
+) {
+    panel(canvas, size);
+    let r = body(size);
+    text(canvas, size, r.0 as u32 + 12, r.1 as u32 + 10, t("Storage"), DIM, style);
+    let Some(info) = info else {
+        text(canvas, size, r.0 as u32 + 12, r.1 as u32 + 38, t("Unavailable"), DIM, style);
+        return;
+    };
+    let headline = format!("{:.0}/{:.0} GB ({}%)", info.used_gb, info.total_gb, info.percent);
+    text(canvas, size, r.0 as u32 + 12, r.1 as u32 + 28, &fit(&headline, r.2 as u32 - 24, style), INK, style);
+    let bx = r.0 + 12.0;
+    let bw = r.2 - 24.0;
+    let by = r.1 + 52.0;
+    pix(canvas, size).round_rect((bx, by, bw, 10.0), 2.0, 0xffe0_e0d4);
+    let col = if info.percent >= 90 { 0xffc9_241b } else { 0xff24_68d2 };
+    pix(canvas, size).round_rect((bx + 1.0, by + 1.0, ((bw - 2.0) * f32::from(info.percent) / 100.0).max(4.0), 8.0), 1.0, col);
+    text(canvas, size, r.0 as u32 + 12, r.1 as u32 + 68, &format!("{:.0} GB free", info.free_gb), DIM, style);
+}
+
+pub(super) fn net_speed(
+    canvas: &mut [u8],
+    size: (u32, u32),
+    net: &widget_data::NetSpeedState,
+    style: &PanelStyle,
+) {
+    panel(canvas, size);
+    let r = body(size);
+    let iface = net.iface.as_deref().unwrap_or(t("Network"));
+    text(canvas, size, r.0 as u32 + 12, r.1 as u32 + 8, &fit(iface, r.2 as u32 - 24, style), DIM, style);
+    if !net.available {
+        text(canvas, size, r.0 as u32 + 12, r.1 as u32 + 38, t("Offline"), DIM, style);
+        return;
+    }
+    text(canvas, size, r.0 as u32 + 12, r.1 as u32 + 26, &format!("D {}", widget_data::format_rate(net.rx_bps)), INK, style);
+    text(canvas, size, r.0 as u32 + 100, r.1 as u32 + 26, &format!("U {}", widget_data::format_rate(net.tx_bps)), DIM, style);
+    // Classic retro green oscilloscope screen
+    let (sx, sy, sw, sh) = (r.0 + 12.0, r.1 + 48.0, r.2 - 24.0, 28.0);
+    pix(canvas, size).round_rect((sx, sy, sw, sh), 2.0, 0xff0c_2212);
+    draw_sparkline(canvas, size, (sx + 2.0, sy + 2.0, sw - 4.0, sh - 4.0), &net.history, net.hist_len, 0xff5c_e876);
+}
+
+pub(super) fn notes(
+    canvas: &mut [u8],
+    size: (u32, u32),
+    note: &widget_data::StickyNote,
+    style: &PanelStyle,
+) {
+    panel(canvas, size);
+    let r = body(size);
+    // Glossy XP yellow Post-It interior inside panel shadow frame
+    pix(canvas, size).round_rect((r.0 + 2.0, r.1 + 2.0, r.2 - 4.0, r.3 - 4.0), 6.0, 0xffff_f9b2);
+    pix(canvas, size).round_rect((r.0 + 2.0, r.1 + 2.0, r.2 - 4.0, 20.0), 6.0, 0xfff5_e060);
+    pix(canvas, size).round_rect((r.0 + 2.0, r.1 + 12.0, r.2 - 4.0, 10.0), 0.0, 0xfff5_e060);
+    let title = if note.title.is_empty() { t("Sticky note") } else { note.title.as_str() };
+    text(canvas, size, r.0 as u32 + 10, r.1 as u32 + 4, &fit(title, r.2 as u32 - 20, style), 0xff30_260a, style);
+    let body_txt = if note.body.is_empty() { t("Click to edit note") } else { note.body.as_str() };
+    let ink = if note.body.is_empty() { 0xff74_6434 } else { 0xff2a_240e };
+    for (idx, line) in wrap(body_txt, r.2 as u32 - 20, 4, style).iter().enumerate() {
+        text(canvas, size, r.0 as u32 + 10, r.1 as u32 + 28 + idx as u32 * 18, line, ink, style);
+    }
+}
+
+pub(super) fn timer(
+    canvas: &mut [u8],
+    size: (u32, u32),
+    timer: &widget_data::FocusTimer,
+    style: &PanelStyle,
+) {
+    panel(canvas, size);
+    let r = body(size);
+    let heading = if timer.finished { t("Done!") } else { t(timer.mode.label()) };
+    text(canvas, size, r.0 as u32 + 12, r.1 as u32 + 10, heading, INK, style);
+    let mode_rect = timer_button_rect(size.0, size.1, TimerButton::ToggleMode);
+    pix(canvas, size).round_rect(mode_rect, 3.0, 0xffda_e2f0);
+    let next_mode = if timer.mode == widget_data::TimerMode::Focus { t("Break") } else { t("Focus") };
+    centred(canvas, size, (mode_rect.0 + mode_rect.2 * 0.5) as u32, mode_rect.1 as u32 + 3, &fit(next_mode, 44, style), 0xff1a_3e86, style);
+    zoomed(canvas, size, r.0 as u32 + 12, r.1 as u32 + 28, &timer.remaining_text(), 0xff18_3476, style, 2);
+    let sp_rect = timer_button_rect(size.0, size.1, TimerButton::StartPause);
+    pix(canvas, size).round_rect(sp_rect, 3.0, 0xff30_76de);
+    let sp_lbl = if timer.running { t("Pause") } else { t("Start") };
+    centred(canvas, size, (sp_rect.0 + sp_rect.2 * 0.5) as u32, sp_rect.1 as u32 + 4, sp_lbl, 0xffff_ffff, style);
+    let rs_rect = timer_button_rect(size.0, size.1, TimerButton::Reset);
+    pix(canvas, size).round_rect(rs_rect, 3.0, 0xffe0_ded4);
+    centred(canvas, size, (rs_rect.0 + rs_rect.2 * 0.5) as u32, rs_rect.1 as u32 + 4, t("Reset"), INK, style);
+}
+
+pub(super) fn updates(
+    canvas: &mut [u8],
+    size: (u32, u32),
+    updates: &widget_data::UpdatesBadge,
+    style: &PanelStyle,
+) {
+    panel(canvas, size);
+    let r = body(size);
+    let (scol, title, sub) = match updates.count {
+        None => (0xff2d_6cdf, t("Not checked"), t("Click to check")),
+        Some(0) => (0xff32_9e40, t("Up to date"), t("No updates")),
+        Some(_n) if updates.security > 0 => (0xffc9_241b, t("Security"), t("Click to review")),
+        Some(_n) => (0xffd9_8a12, t("Updates"), t("Click to install")),
+    };
+    let (sx, sy) = (r.0 + 31.0, r.1 + 16.0);
+    pix(canvas, size).polygon(
+        &[
+            (sx, sy),
+            (sx + 19.0, sy + 7.0),
+            (sx + 16.0, sy + 30.0),
+            (sx, sy + 46.0),
+            (sx - 16.0, sy + 30.0),
+            (sx - 19.0, sy + 7.0),
+        ],
+        scol,
+    );
+    let badge_txt = match updates.count {
+        None => "?".to_owned(),
+        Some(0) => "OK".to_owned(),
+        Some(n) => n.min(99).to_string(),
+    };
+    centred(canvas, size, sx as u32, r.1 as u32 + 30, &badge_txt, 0xffff_ffff, style);
+    text(canvas, size, r.0 as u32 + 60, r.1 as u32 + 16, t("Updates"), DIM, style);
+    text(canvas, size, r.0 as u32 + 60, r.1 as u32 + 36, &fit(title, r.2 as u32 - 70, style), INK, style);
+    text(canvas, size, r.0 as u32 + 60, r.1 as u32 + 54, &fit(sub, r.2 as u32 - 70, style), DIM, style);
+}

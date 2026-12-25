@@ -7161,6 +7161,9 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         if any(kind == "weather" for _id, kind in declared):
             weather_card = self._meridian_card("Weather location") if self.cards else None
             self._weather_place_section(weather_card)
+        if any(kind == "notes" for _id, kind in declared):
+            notes_card = self._meridian_card("Sticky note") if self.cards else None
+            self._sticky_note_section(notes_card)
 
     def _desktop_widget_switches(self, prefs, look, declared):
         """One clean Gtk.Switch per widget of this look's recipe (no duplicate CheckButton label)."""
@@ -7197,10 +7200,60 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
     WIDGET_KIND_NAMES = {
         "analog-clock": "Analog clock", "digital-clock": "Digital clock",
         "calendar": "Calendar", "vitals": "System vitals", "media": "Music",
-        "weather": "Weather", "clock": "Clock", "date": "Date", "system": "System",
+        "weather": "Weather", "storage": "Storage", "net-speed": "Network speed",
+        "notes": "Sticky note", "timer": "Focus timer", "updates": "System updates",
+        "clock": "Clock", "date": "Date", "system": "System",
         "text": "Text", "network": "Network", "audio": "Audio", "battery": "Battery",
         "bluetooth": "Bluetooth",
     }
+
+    def _sticky_note_section(self, meridian_card=None) -> None:
+        """Edit the desktop Sticky Note widget (owner-private JSON, max 320 chars)."""
+        from . import sticky_note
+        current = sticky_note.load()
+        title_entry = self.Gtk.Entry()
+        title_entry.set_max_length(sticky_note.MAX_TITLE)
+        title_entry.set_placeholder_text(_("Note title"))
+        title_entry.set_text(current["title"])
+        title_entry.get_accessible().set_name(_("Note title"))
+
+        body_view = self.Gtk.TextView()
+        body_view.set_wrap_mode(self.Gtk.WrapMode.WORD_CHAR)
+        body_view.get_buffer().set_text(current["body"])
+        body_view.get_accessible().set_name(_("Sticky note"))
+        body_scroll = self.Gtk.ScrolledWindow()
+        body_scroll.set_policy(self.Gtk.PolicyType.NEVER, self.Gtk.PolicyType.AUTOMATIC)
+        body_scroll.set_min_content_height(78)
+        body_scroll.set_max_content_height(120)
+        body_scroll.set_shadow_type(self.Gtk.ShadowType.IN)
+        body_scroll.add(body_view)
+
+        save_btn = self.Gtk.Button(label=_("Save note"))
+        save_btn.get_style_context().add_class("suggested-action")
+
+        def save_it(_widget):
+            buf = body_view.get_buffer()
+            text = buf.get_text(buf.get_start_iter(), buf.get_end_iter(), True)
+            title = title_entry.get_text()
+            self._background(
+                lambda: sticky_note.save(None, title, text),
+                lambda _r: self._state("Sticky note saved"),
+            )
+
+        save_btn.connect("clicked", save_it)
+        if meridian_card is not None:
+            self._meridian_row(meridian_card, "Note title", title_entry)
+            meridian_card.pack_start(body_scroll, False, False, 6)
+            btn_row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+            btn_row.pack_end(save_btn, False, False, 0)
+            meridian_card.pack_start(btn_row, False, False, 4)
+        else:
+            self._text("Sticky note", css="ricespice-section")
+            self.content.pack_start(title_entry, False, False, 2)
+            self.content.pack_start(body_scroll, False, False, 4)
+            btn_row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+            btn_row.pack_end(save_btn, False, False, 0)
+            self.content.pack_start(btn_row, False, False, 2)
 
     def _desktop_widget_choices(self, prefs, look, declared):
         """One checkbox per widget of this look's recipe; unticked = switched off."""

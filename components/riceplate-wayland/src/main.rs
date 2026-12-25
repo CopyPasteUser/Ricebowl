@@ -1673,6 +1673,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         widgets_hidden,
         widget_drag: None,
         pressed_media: None,
+        pressed_timer: None,
+        pressed_widget_open: None,
         live: widget_data::Live::default(),
         widget_origins,
         hovered_widget: None,
@@ -2453,6 +2455,16 @@ fn main() -> Result<(), Box<dyn Error>> {
             app.live
                 .media_deadline(
                     app.widget_visible(|k| matches!(k, recipe::DesktopWidgetKind::Media)),
+                )
+                .map(|at| at.saturating_duration_since(Instant::now())),
+            app.live
+                .net_speed_deadline(
+                    app.widget_visible(|k| matches!(k, recipe::DesktopWidgetKind::NetSpeed)),
+                )
+                .map(|at| at.saturating_duration_since(Instant::now())),
+            app.live
+                .timer_deadline(
+                    app.widget_visible(|k| matches!(k, recipe::DesktopWidgetKind::Timer)),
                 )
                 .map(|at| at.saturating_duration_since(Instant::now())),
         ]
@@ -3650,6 +3662,8 @@ struct RicePlate {
     widget_drag: Option<WidgetDrag>,
     /// Media widget button held since the press (cleared when it becomes a drag).
     pressed_media: Option<(usize, desktop_widgets::MediaButton)>,
+    pressed_timer: Option<(usize, desktop_widgets::TimerButton)>,
+    pressed_widget_open: Option<usize>,
     live: widget_data::Live,
     widget_origins: Vec<(u32, u32)>,
     hovered_widget: Option<usize>,
@@ -14462,6 +14476,38 @@ impl RicePlate {
                             }
                             _ => ui_language::t("Weather unavailable \u{2014} offline").to_owned(),
                         },
+                        recipe::DesktopWidgetKind::Storage => match &self.live.storage {
+                            Some(s) => format!("{:.0}/{:.0} GB ({}%)", s.used_gb, s.total_gb, s.percent),
+                            None => ui_language::t("Unavailable").to_owned(),
+                        },
+                        recipe::DesktopWidgetKind::NetSpeed => {
+                            if self.live.net_speed.available {
+                                format!(
+                                    "D {} U {}",
+                                    widget_data::format_rate(self.live.net_speed.rx_bps),
+                                    widget_data::format_rate(self.live.net_speed.tx_bps)
+                                )
+                            } else {
+                                ui_language::t("Offline").to_owned()
+                            }
+                        }
+                        recipe::DesktopWidgetKind::Notes => {
+                            if !self.live.note.title.is_empty() {
+                                self.live.note.title.clone()
+                            } else {
+                                ui_language::t("Sticky note").to_owned()
+                            }
+                        }
+                        recipe::DesktopWidgetKind::Timer => format!(
+                            "{} {}",
+                            ui_language::t(self.live.timer.mode.label()),
+                            self.live.timer.remaining_text()
+                        ),
+                        recipe::DesktopWidgetKind::Updates => match self.live.updates.count {
+                            None => ui_language::t("Not checked").to_owned(),
+                            Some(0) => ui_language::t("Up to date").to_owned(),
+                            Some(n) => format!("{n}"),
+                        },
                         recipe::DesktopWidgetKind::Action(action) => {
                             format!(
                                 "{}, {}",
@@ -18693,6 +18739,31 @@ impl RicePlate {
             .is_some_and(|widget| matches!(widget.kind, recipe::DesktopWidgetKind::Media))
     }
 
+    fn widget_is_timer(&self, index: usize) -> bool {
+        self.widget_layers
+            .get(index)
+            .filter(|layer| layer.placed.is_some())
+            .and_then(|layer| {
+                self.recipe
+                    .composition
+                    .as_ref()?
+                    .widgets
+                    .get(layer.recipe_index)
+            })
+            .is_some_and(|widget| matches!(widget.kind, recipe::DesktopWidgetKind::Timer))
+    }
+
+    fn widget_open_page(&self, index: usize) -> Option<&'static str> {
+        let layer = self.widget_layers.get(index)?;
+        layer.placed?;
+        let widget = self.recipe.composition.as_ref()?.widgets.get(layer.recipe_index)?;
+        match widget.kind {
+            recipe::DesktopWidgetKind::Notes => Some("widgets"),
+            recipe::DesktopWidgetKind::Updates => Some("updates"),
+            _ => None,
+        }
+    }
+
     fn widget_action(&self, index: usize) -> Option<&str> {
         let layer = self.widget_layers.get(index)?;
         layer.placed?;
@@ -18794,7 +18865,12 @@ impl RicePlate {
             | recipe::DesktopWidgetKind::Calendar
             | recipe::DesktopWidgetKind::Vitals
             | recipe::DesktopWidgetKind::Media
-            | recipe::DesktopWidgetKind::Weather => ("", Vec::new()),
+            | recipe::DesktopWidgetKind::Weather
+            | recipe::DesktopWidgetKind::Storage
+            | recipe::DesktopWidgetKind::NetSpeed
+            | recipe::DesktopWidgetKind::Notes
+            | recipe::DesktopWidgetKind::Timer
+            | recipe::DesktopWidgetKind::Updates => ("", Vec::new()),
         };
         let kind = widget.kind.clone();
         let sample = matches!(
@@ -18876,6 +18952,36 @@ impl RicePlate {
                 canvas,
                 (width, height),
                 &self.live.weather,
+                &self.recipe,
+            ),
+            (recipe::DesktopWidgetKind::Storage, _) => desktop_widgets::paint_storage(
+                canvas,
+                (width, height),
+                self.live.storage.as_ref(),
+                &self.recipe,
+            ),
+            (recipe::DesktopWidgetKind::NetSpeed, _) => desktop_widgets::paint_net_speed(
+                canvas,
+                (width, height),
+                &self.live.net_speed,
+                &self.recipe,
+            ),
+            (recipe::DesktopWidgetKind::Notes, _) => desktop_widgets::paint_notes(
+                canvas,
+                (width, height),
+                &self.live.note,
+                &self.recipe,
+            ),
+            (recipe::DesktopWidgetKind::Timer, _) => desktop_widgets::paint_timer(
+                canvas,
+                (width, height),
+                &self.live.timer,
+                &self.recipe,
+            ),
+            (recipe::DesktopWidgetKind::Updates, _) => desktop_widgets::paint_updates(
+                canvas,
+                (width, height),
+                &self.live.updates,
                 &self.recipe,
             ),
             _ => paint_desktop_widget(
@@ -18994,6 +19100,14 @@ impl RicePlate {
             self.live.weather = widget_data::load_weather(self.live.weather_failed);
             self.spawn_weather_fetch_if_due();
         }
+        if self.widget_visible(|k| matches!(k, recipe::DesktopWidgetKind::Notes)) {
+            self.live.note = widget_data::load_sticky_note();
+            self.live.note_loaded = true;
+        }
+        if self.widget_visible(|k| matches!(k, recipe::DesktopWidgetKind::Updates)) {
+            self.live.updates = widget_data::load_updates_badge();
+            self.live.updates_next = Some(Instant::now() + widget_data::UPDATES_REFRESH);
+        }
         self.redraw_widgets();
     }
 
@@ -19048,6 +19162,65 @@ impl RicePlate {
         } else if !weather {
             self.live.weather_loaded = false;
         }
+        let now = Instant::now();
+        let mut dirty = false;
+        let storage_vis = self.widget_visible(|k| matches!(k, recipe::DesktopWidgetKind::Storage));
+        if self.live.storage_due(storage_vis, now) {
+            self.live.storage = widget_data::read_storage();
+            self.live.storage_next = Some(now + widget_data::STORAGE_REFRESH);
+            dirty = true;
+        }
+        let net_vis = self.widget_visible(|k| matches!(k, recipe::DesktopWidgetKind::NetSpeed));
+        if self.live.net_speed.due(net_vis, now) {
+            self.live.net_speed.sample_system(now);
+            dirty = true;
+        }
+        let notes_vis = self.widget_visible(|k| matches!(k, recipe::DesktopWidgetKind::Notes));
+        if notes_vis && !self.live.note_loaded {
+            self.live.note = widget_data::load_sticky_note();
+            self.live.note_loaded = true;
+            dirty = true;
+        } else if !notes_vis {
+            self.live.note_loaded = false;
+        }
+        let updates_vis = self.widget_visible(|k| matches!(k, recipe::DesktopWidgetKind::Updates));
+        if self.live.updates_due(updates_vis, now) {
+            self.live.updates = widget_data::load_updates_badge();
+            self.live.updates_next = Some(now + widget_data::UPDATES_REFRESH);
+            dirty = true;
+        }
+        let timer_vis = self.widget_visible(|k| matches!(k, recipe::DesktopWidgetKind::Timer));
+        if timer_vis {
+            let (changed, finished) = self.live.timer.tick(now);
+            if changed {
+                dirty = true;
+            }
+            if finished {
+                play_system_sound("bell");
+            }
+        }
+        if dirty {
+            self.redraw_widgets();
+        }
+    }
+
+    fn open_settings_page(&mut self, page: &str) {
+        let mut cmd = Command::new(ricebowl_cli_program());
+        cmd.args(["de", "settings"]);
+        if self.recipe.has(Feature::MeridianDesktop) {
+            cmd.arg("--meridian");
+        } else if self.recipe.has(Feature::Win10Taskbar) {
+            cmd.arg("--win10");
+        } else if self.recipe.has(Feature::PhantomTopbar) {
+            cmd.arg("--phantom");
+        } else if self.recipe.has(Feature::TaskbarXpChrome) {
+            cmd.arg("--luna");
+        }
+        cmd.args(["--page", page])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null());
+        let _ = cmd.spawn();
     }
 
     /// A transport button of the media widget was clicked: run it, then read back.
@@ -33848,6 +34021,20 @@ impl RicePlate {
                             })
                             .flatten()
                             .map(|button| (index, button));
+                        self.pressed_timer = self
+                            .widget_is_timer(index)
+                            .then(|| {
+                                desktop_widgets::timer_button_at(
+                                    size.0,
+                                    size.1,
+                                    event.position.0,
+                                    event.position.1,
+                                )
+                            })
+                            .flatten()
+                            .map(|button| (index, button));
+                        self.pressed_widget_open =
+                            (inside && self.widget_open_page(index).is_some()).then_some(index);
                     }
                     PointerEventKind::Release {
                         button: BTN_LEFT, ..
@@ -33856,9 +34043,44 @@ impl RicePlate {
                             if drag.moved {
                                 self.pressed_widget = None;
                                 self.pressed_media = None;
+                                self.pressed_timer = None;
+                                self.pressed_widget_open = None;
                                 self.drop_widget(drag.index);
                                 continue;
                             }
+                        }
+                        if let Some((pressed, button)) = self.pressed_timer.take() {
+                            if pressed == index
+                                && inside
+                                && desktop_widgets::timer_button_at(
+                                    size.0,
+                                    size.1,
+                                    event.position.0,
+                                    event.position.1,
+                                ) == Some(button)
+                            {
+                                match button {
+                                    desktop_widgets::TimerButton::StartPause => {
+                                        self.live.timer.toggle_start_pause(Instant::now());
+                                    }
+                                    desktop_widgets::TimerButton::Reset => {
+                                        self.live.timer.reset();
+                                    }
+                                    desktop_widgets::TimerButton::ToggleMode => {
+                                        self.live.timer.toggle_mode();
+                                    }
+                                }
+                                self.redraw_widgets();
+                            }
+                            continue;
+                        }
+                        if let Some(open_idx) = self.pressed_widget_open.take() {
+                            if open_idx == index && inside {
+                                if let Some(page) = self.widget_open_page(index) {
+                                    self.open_settings_page(page);
+                                }
+                            }
+                            continue;
                         }
                         // A click, not a drag: the same button must be under the
                         // pointer as at the press.

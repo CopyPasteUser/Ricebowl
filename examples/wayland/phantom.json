@@ -278,7 +278,12 @@
       {"id": "date-card", "kind": "calendar", "x": 1680, "y": 192},
       {"id": "vitals-card", "kind": "vitals", "x": 1680, "y": 384},
       {"id": "media-card", "kind": "media", "x": 1680, "y": 492},
-      {"id": "weather-card", "kind": "weather", "x": 1680, "y": 600}
+      {"id": "weather-card", "kind": "weather", "x": 1680, "y": 600},
+      {"id": "storage-card", "kind": "storage", "x": 1464, "y": 84},
+      {"id": "net-card", "kind": "net-speed", "x": 1464, "y": 192},
+      {"id": "notes-card", "kind": "notes", "x": 1464, "y": 300},
+      {"id": "timer-card", "kind": "timer", "x": 1464, "y": 436},
+      {"id": "updates-card", "kind": "updates", "x": 1464, "y": 552}
     ],
     "window_region": {
       "x": 6,
@@ -286,8 +291,8 @@
       "width": 74,
       "height": 84
     },
-    "compact_hide_widgets": ["vitals-card", "media-card", "weather-card"],
-    "default_off_widgets": ["weather-card"]
+    "compact_hide_widgets": ["vitals-card", "media-card", "weather-card", "storage-card", "net-card", "notes-card", "timer-card", "updates-card"],
+    "default_off_widgets": ["weather-card", "storage-card", "net-card", "notes-card", "timer-card", "updates-card"]
   },
   "artwork": {
     "font": "builtin-meridian-ui",
