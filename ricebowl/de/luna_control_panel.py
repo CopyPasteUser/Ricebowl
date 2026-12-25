@@ -356,7 +356,26 @@ def msgids() -> Iterable[str]:
 # window), so nothing leaks to other rices or other applications.
 LUNA_P26_CSS = b"""
 .ricespice-luna .luna-update-banner {
-  background: #ffffff; border: 1px solid #aca899; padding: 8px 10px; margin-bottom: 4px;
+  background: #ffffff; border: 1px solid #aca899; padding: 8px 12px; margin-bottom: 4px;
+}
+.ricespice-luna .luna-update-status-bold { font-weight: bold; color: #003399; font-size: 13px; }
+.ricespice-luna .luna-update-listbox {
+  background: #ffffff;
+  border-top: 1px solid #7f9db9; border-left: 1px solid #7f9db9;
+  border-right: 1px solid #d4d0c8; border-bottom: 1px solid #d4d0c8;
+  margin-bottom: 6px;
+}
+.ricespice-luna .luna-update-row { padding: 4px 8px; background: #ffffff; color: #1b222c; }
+.ricespice-luna .luna-update-row-alt { background: #f3f6fc; }
+.ricespice-luna .luna-update-pkg-name { font-weight: bold; color: #1b222c; }
+.ricespice-luna .luna-update-pkg-ver { color: #5c6675; font-size: 11px; }
+.ricespice-luna .luna-update-source {
+  background: #e9effa; border: 1px solid #8ea8d9; color: #1c3f87;
+  font-size: 10px; font-weight: bold; padding: 1px 5px; border-radius: 2px;
+}
+.ricespice-luna .luna-update-sec {
+  background: #c9241b; color: #ffffff; font-size: 10px; font-weight: bold;
+  padding: 1px 5px; border-radius: 2px;
 }
 .ricespice-luna .luna-side-scroll {
   background-image: linear-gradient(to bottom, #7ba2e7, #6375d6);
@@ -432,7 +451,7 @@ LUNA_P26_CSS = b"""
   background-image: linear-gradient(to bottom, #fff0cf, #fdd889 50%, #f8b330);
 }
 .ricespice-luna .luna-sheet-button:disabled {
-  color: #a1a192; border-color: #c9c7ba;
+  color: #7a7669; border-color: #c9c7ba; text-shadow: 1px 1px 0 #ffffff;
   background-image: none; background-color: #f4f3ee;
 }
 .ricespice-luna frame.luna-groupbox { padding: 0; margin-top: 4px; }

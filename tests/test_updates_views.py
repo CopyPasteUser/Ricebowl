@@ -131,6 +131,37 @@ def test_updates_view_model_helpers():
     assert banner["accent"] is True
     assert "ARCH LINUX" in banner["stamp"]
 
+    # Source badge mapping (never expose raw 'packagekit')
+    assert updates_views.source_badge_label("packagekit", {"distro": {"id": "linuxmint"}, "summary": "APT"}) == "APT"
+    assert updates_views.source_badge_label("packagekit", {"distro": {"id": "fedora"}}) == "DNF"
+    assert updates_views.source_badge_label("packagekit", {"distro": {"id": "opensuse-tumbleweed"}}) == "Zypper"
+    assert updates_views.source_badge_label("flatpak") == "Flatpak"
+    assert updates_views.source_badge_label("pacman") == "Pacman"
+    assert updates_views.source_badge_label("aur") == "AUR"
+
+    # Multi-arch disambiguation
+    u64 = ricecooker.Update("libcaca0;1;amd64;main", "libcaca0", "1", "amd64", "main", "normal", "")
+    u32 = ricecooker.Update("libcaca0;1;i386;main", "libcaca0", "1", "i386", "main", "normal", "")
+    uniq = ricecooker.Update("htop;3;amd64;main", "htop", "3", "amd64", "main", "normal", "")
+    all_u = [u64, u32, uniq]
+    assert updates_views.display_package_name(u64, all_u) == "libcaca0 (amd64)"
+    assert updates_views.display_package_name(u32, all_u) == "libcaca0 (i386)"
+    assert updates_views.display_package_name(uniq, all_u) == "htop"
+
+    # Semantic XP shield colours
+    assert updates_views.xp_shield_color("up_to_date") == "green"
+    assert updates_views.xp_shield_color("available") == "amber"
+    assert updates_views.xp_shield_color("reboot") == "amber"
+    assert updates_views.xp_shield_color("security") == "red"
+    assert updates_views.xp_shield_color("error") == "red"
+    assert updates_views.xp_shield_color("checking") == "blue"
+
+    # Natural singular/plural headlines
+    assert updates_views._headline_for_state(updates_views.status_state([normal])) == "1 update available"
+    assert updates_views._headline_for_state(updates_views.status_state([u64, u32])) == "2 updates available"
+    assert updates_views._headline_for_state(updates_views.status_state([sec])) == "1 security update available"
+    assert updates_views._headline_for_state(updates_views.status_state([normal, sec])) == "2 updates available (1 security)"
+
 
 def test_luna_updates_sheet_mnemonics_and_german():
     sheet = cpl.PROPERTY_SHEETS["updates"]

@@ -146,7 +146,16 @@ window.ricespice-meridian .meridian-pane-desc { font-size: 12.5px; opacity: 0.68
 window.ricespice-meridian .meridian-badge-large {
   border-radius: 11px; min-width: 52px; min-height: 52px; padding: 0;
 }
-window.ricespice-meridian .meridian-update-hero { padding: 4px 0; }
+window.ricespice-meridian .meridian-update-hero { padding: 2px 0; }
+window.ricespice-meridian .meridian-update-scroll { background: transparent; }
+window.ricespice-meridian .meridian-update-item {
+  padding: 6px 10px; border-bottom: 1px solid rgba(128,128,140,0.18);
+}
+window.ricespice-meridian .meridian-update-ver { font-size: 11.5px; opacity: 0.62; }
+window.ricespice-meridian .meridian-source-pill {
+  background-color: rgba(128,128,140,0.18); font-size: 10.5px; font-weight: 600;
+  padding: 2px 8px; border-radius: 999px;
+}
 window.ricespice-meridian .meridian-update-pill {
   background-color: #d70015; color: #ffffff; font-size: 10.5px; font-weight: 600;
   padding: 2px 8px; border-radius: 999px;

@@ -389,11 +389,32 @@ messagedialog button:hover, messagedialog button:focus,
 .phantom-dialog radio:checked, .phantom-dialog check:checked, .ricespice-phantom check:checked {
   background: #d90416; color: #ffffff; border-color: #ffffff;
 }
+.ricespice-phantom .phantom-update-actions {
+  background: #141418; border: 2px solid #ffffff; border-left: 6px solid #d90416;
+  padding: 8px 14px; margin: 2px 0 4px 0;
+}
+.ricespice-phantom .phantom-update-status {
+  font-family: "Anton", "Inter Display", "Inter", sans-serif;
+  font-size: 15px; letter-spacing: 0.04em; color: #ffffff;
+}
+.ricespice-phantom .phantom-update-scroll {
+  background: transparent;
+}
 .ricespice-phantom .phantom-update-pkg {
   background: #141418; border-left: 3px solid #d90416; padding: 6px 10px;
 }
+.ricespice-phantom .phantom-update-name {
+  font-weight: bold; color: #ffffff;
+}
+.ricespice-phantom .phantom-update-ver {
+  color: #b4b4c0; font-size: 11px;
+}
+.ricespice-phantom .phantom-update-source {
+  background: #ffffff; color: #0a0a0c; font-weight: bold; font-size: 10px;
+  padding: 2px 6px; border: 1px solid #0a0a0c;
+}
 .ricespice-phantom .phantom-update-sec {
-  background: #d90416; color: #ffffff; font-weight: bold; font-size: 10.5px;
+  background: #d90416; color: #ffffff; font-weight: bold; font-size: 10px;
   padding: 2px 7px; border: 1px solid #ffffff;
 }
 .ricespice-phantom .phantom-update-bar trough {
@@ -461,8 +482,8 @@ messagedialog button:hover, messagedialog button:focus,
   background: transparent; color: #ffffff;
   border: none; border-radius: 0; box-shadow: none;
   font-family: "Anton", "Inter Display", "Inter", sans-serif;
-  font-size: 15px; letter-spacing: 0.06em;
-  min-height: 48px; padding: 10px 18px 10px 44px; margin: 6px 4px;
+  font-size: 14px; letter-spacing: 0.06em;
+  min-height: 40px; padding: 6px 16px 6px 44px; margin: 3px 4px;
 }
 .ricespice-phantom .ricespice-nav button:hover {
   background: transparent; color: #ff2838;

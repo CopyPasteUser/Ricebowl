@@ -122,11 +122,21 @@ window.ricespice-win10 .ricespice-content button.win10-home-tile:focus { border-
 window.ricespice-win10 .win10-home-tile image { color: LINK; }
 window.ricespice-win10 .win10-tile-title { font-size: 15px; }
 window.ricespice-win10 flowboxchild { background-color: transparent; padding: 0; }
-window.ricespice-win10 .win10-update-hero { padding: 10px 0 14px 0; }
+window.ricespice-win10 .win10-update-hero { padding: 8px 0 10px 0; }
 window.ricespice-win10 .win10-update-headline { font-size: 22px; font-weight: 300; color: INK; }
-window.ricespice-win10 .win10-update-row { padding: 5px 0; border-bottom: 1px solid LINE; }
+window.ricespice-win10 .win10-update-list-wrap {
+  border: 1px solid LINE; background-color: NAV; padding: 2px 10px;
+}
+window.ricespice-win10 .win10-update-row { padding: 6px 4px; border-bottom: 1px solid LINE; }
+window.ricespice-win10 .win10-update-pkg-name { font-weight: 600; color: INK; }
+window.ricespice-win10 .win10-update-pkg-ver { color: MUTED; font-size: 11.5px; }
+window.ricespice-win10 .win10-update-pkg-sub { color: MUTED; font-size: 11px; }
+window.ricespice-win10 .win10-update-source {
+  border: 1px solid EDGE; color: MUTED; font-size: 10px; font-weight: 600;
+  padding: 1px 6px; border-radius: 0;
+}
 window.ricespice-win10 .win10-update-badge-sec {
-  background-color: ACCENT; color: ONACCENT; font-size: 10.5px; font-weight: 600;
+  background-color: ACCENT; color: ONACCENT; font-size: 10px; font-weight: 600;
   padding: 2px 6px; border-radius: 0;
 }
 """

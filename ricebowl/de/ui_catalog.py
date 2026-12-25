@@ -32,6 +32,7 @@ _SAME = frozenset({
     "Launchpad", "Mission Control", "Windows 10",
     # Product and rice names, and a widget kind spelled the same in German.
     "Luna", "Cobalt", "Phantom", "Anton", "RiceCooker", "Text",
+    "Flatpak", "Pacman", "Zypper", "PackageKit",
     "Meridian (macOS)", "Cobalt (Windows 10)", "Luna (Windows XP)", "Phantom (Noir-Comic)",
     # Cities, units & identical labels used by Clock / Screenshot / Color Picker / Font Viewer.
     "Timer", "Local", "London", "New York", "Tokyo", "Start", "Stop",
@@ -210,6 +211,10 @@ GERMAN: dict[str, str] = {
     "Working… {}%": "In Arbeit … {} %",
     "Check failed: {}": "Prüfung fehlgeschlagen: {}",
     "{} update(s) ready to install": "{} Update(s) bereit zur Installation",
+    "1 update available": "1 Update verfügbar",
+    "{} updates available": "{} Updates verfügbar",
+    "1 security update available": "1 Sicherheitsupdate verfügbar",
+    "{} updates available ({} security)": "{} Updates verfügbar ({} Sicherheit)",
     "Your software is up to date": "Ihre Software ist auf dem neuesten Stand",
     "Security": "Sicherheit",
     "Check for updates": "Nach Updates suchen",
