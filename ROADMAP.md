@@ -75,9 +75,8 @@ Nothing below is inferred from CI when it needs a real device.
 
 ## 5. RiceClip and RiceShot
 
-- [ ] Clipboard history UI (off until enabled, session-only by default),
-  keyboard navigation, limits for large/image/URI payloads.
-- [x] Screenshot annotation: crop, arrow, text, blur (RiceShot).
+- [x] Clipboard history UI (`Super+V`, active-rice themed, keyboard nav `Down`/`Return`/`Esc`, session-only by default, limits for large payloads).
+- [x] Screenshot annotation: crop, arrow, rect, highlight, text, blur, redo (RiceShot).
 - [ ] Test matrix: denial/cancel, missing portal, multi-monitor.
 
 ## 6. Authoring: mockup → rice
@@ -87,8 +86,9 @@ Nothing below is inferred from CI when it needs a real device.
   `docs/component-catalog.json`, drift tests in `tests/test_rice_recipe_schema.py`.
 - [x] Documented mockup-to-rice workflow with preview and restore:
   [`docs/mockup-to-rice.md`](docs/mockup-to-rice.md).
-- [ ] Isolated visual QA loop in nested labwc with overlays/heatmaps at
-  1024×768, 1366×768 and 1920×1080.
+- [x] One-command multi-resolution visual QA runner (`ricebowl de qa-rice`:
+  `1024×768`, `1366×768`, `1920×1080`, WCAG contrast audit, region bounds,
+  optional diff heatmaps, JSON/Markdown report).
 - Dropped by the owner on 22 December 2026: two extra demonstrator rices built
   only from the catalog. They are not part of 1.0.
 - [ ] Malformed/oversized recipes, missing assets, unsupported components:
@@ -97,8 +97,9 @@ Nothing below is inferred from CI when it needs a real device.
 ## 7. 1.0 hardening
 
 - [x] Reproducible packages, uninstall/rollback docs.
-- [ ] Arch Linux: DRAFT PKGBUILD and archiso profile in `packaging/arch/`
-  (untested, never built on Arch).
+- [x] Arch Linux packaging hardened (`PKGBUILD`, `PKGBUILD.riceware` with `ricefield-picker` + `libarchive`, `packages.x86_64`, `build-iso-docker.sh` + static validation tests). Real Arch ISO boot test stays open until run on Docker/Arch host.
+- [x] First-run Welcome wizard (`ricebowl de welcome` / `ricebowl-welcome.desktop`).
+- [x] Toolkit bridges from `active-theme.toml`: GTK3, GTK4/Libadwaita, Qt5/Qt6 (`qt5ct`/`qt6ct`), Waterfox/Firefox (Light/Dark + live accent + Meridian left traffic lights), and Chromium/Brave theme export.
 - [ ] Failure modes: fresh login, corrupted config, missing backend, locked
   screen, killed helper.
 - [x] Gate 1.0 authoring claims on the existing Heritage Composer and Orbit
@@ -118,14 +119,14 @@ Companion apps, each riced per look:
 
 | App | Repo | Open |
 |-----|------|------|
-| RiceField (files) | `CopyPasteUser/Ricefield` | default-file-manager integration after its 1.0; rebuild for the "Luna" rename |
-| Taskotto (task manager) | `CopyPasteUser/Taskotto` | Win10/Luna/Meridian done; Startup impact, Services start/stop, header sorting |
-| Ricepaper (text editor) | `CopyPasteUser/Ricepaper` | v1 done (syntax highlighting, dark mode, printing, encodings, EN/DE) |
-| RiceView (image viewer) | `CopyPasteUser/Riceview` | v1 done (PNG/JPEG/WebP/GIF/BMP/SVG, EXIF, zoom/rotate/slideshow, EN/DE; wallpaper CLI pending) |
-| RiceCalc (calculator) | `CopyPasteUser/Ricecalc` | v1 done (exact decimal standard + scientific mode, history, memory, EN/DE) |
-| RiceBale (archive manager) | `CopyPasteUser/Ricebale` | v1 done (zip/tar/tar.gz/7z open/browse/extract/create, zip-slip protection, EN/DE) |
-| RiceSack (disk usage) | `CopyPasteUser/Ricesack` | v1 done (squarified treemap + sunburst, cancellable background scanner, EN/DE) |
-| RiceCooker (updates) | in RiceBowl | multi-distro backends done (apt via PackageKit, pacman, dnf, Flatpak) with protected system packages and update history; live checks open (§1) |
+| RiceField (files) | `CopyPasteUser/Ricefield` | v1.1 done (unified 10-language i18n, 100% EN/DE/RO, `riceware-core`); default-file-manager integration after 1.0 |
+| Taskotto (task manager) | `CopyPasteUser/Taskotto` | v1.1 done (unified 10-language i18n, Services Start/Stop/Restart, column sorting, `riceware-core`) |
+| Ricepaper (text editor) | `CopyPasteUser/Ricepaper` | v1 done (syntax highlighting, dark mode, printing, encodings, unified 10-language i18n) |
+| RiceView (image viewer) | `CopyPasteUser/Riceview` | v1 done (PNG/JPEG/WebP/GIF/BMP/SVG, EXIF, zoom/rotate/slideshow, unified 10-language i18n) |
+| RiceCalc (calculator) | `CopyPasteUser/Ricecalc` | v1 done (exact decimal standard + scientific mode, history, memory, unified 10-language i18n) |
+| RiceBale (archive manager) | `CopyPasteUser/Ricebale` | v1 done (zip/tar/tar.gz/7z open/browse/extract/create, zip-slip protection, unified 10-language i18n) |
+| RiceSack (disk usage) | `CopyPasteUser/Ricesack` | v1 done (squarified treemap + sunburst, cancellable background scanner, unified 10-language i18n) |
+| RiceCooker (updates) | in RiceBowl | 6 distro backends (apt/PackageKit, pacman, dnf, zypper, apk, xbps) + Flatpak + 4 rice-native UIs; live checks open (§1) |
 
 Arch packaging: `packaging/arch/PKGBUILD` (RiceBowl) and
 `packaging/arch/PKGBUILD.riceware` (the seven Riceware apps above: RiceField,
@@ -140,9 +141,8 @@ skins (19 Dec); other names are proposals:
   or mpv, MPRIS so the panels' media controls work.
 - **Document viewer**: PDF viewing and printing.
 - **Paint** (RiceSketch): a simple bitmap editor for the Paint/Preview niche.
-- **Terminal skins (chosen):** riced `foot` (planned: `kitty`, `alacritty`) + lightweight rice-fetch.
-- **Calendar/clock app**: alarms and timers behind the widgets and the panel
-  clock.
+- **Terminal skins (done):** riced `foot`, `kitty`, and `alacritty` + rice-fetch banners in all 9 languages.
+- **Calendar/clock, Color Picker, Font Viewer (done):** `de clock`, `de color-picker`, `de font-viewer` on-demand GTK3 utilities.
 
 ## 9. Hidden rices
 

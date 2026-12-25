@@ -35,6 +35,7 @@ CONTROL_PANEL_SOURCES = (
     "ricebowl/de/updates_views.py",
     "ricebowl/de/phantom_settings_view.py",
     "ricebowl/de/rice_switcher.py",
+    "ricebowl/de/welcome.py",
     # The service layers whose messages and state words the pages show (6 Dec 2026).
     "ricebowl/de/settings_backend.py",
     "ricebowl/de/energy_policy.py",

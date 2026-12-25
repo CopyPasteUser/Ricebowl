@@ -32,6 +32,7 @@ _SAME = frozenset({
     "Launchpad", "Mission Control", "Windows 10",
     # Product and rice names, and a widget kind spelled the same in German.
     "Luna", "Cobalt", "Phantom", "Anton", "RiceCooker", "Text",
+    "Meridian (macOS)", "Cobalt (Windows 10)", "Luna (Windows XP)", "Phantom (Noir-Comic)",
     # Cities, units & identical labels used by Clock / Screenshot / Color Picker / Font Viewer.
     "Timer", "Local", "London", "New York", "Tokyo", "Start", "Stop",
 })
@@ -316,6 +317,44 @@ GERMAN: dict[str, str] = {
     "Text annotation cannot be empty": "Textanmerkung darf nicht leer sein",
     "White": "Weiß",
     "Width:": "Breite:",
+    # RiceClip UI.
+    "RiceClip · Clipboard history": "RiceClip · Zwischenablageverlauf",
+    "Session-only text history · search visible previews": "Sitzungsweiser Textverlauf · sichtbare Vorschauen durchsuchen",
+    "Filter clipboard previews": "Zwischenablage-Vorschauen filtern",
+    "Search RiceClip history previews": "RiceClip-Verlaufsvorschauen durchsuchen",
+    "Index": "Nr.",
+    "Text preview": "Textvorschau",
+    "Length": "Länge",
+    "Copy selected": "Auswahl kopieren",
+    "Restore selected history item to clipboard": "Ausgewählten Verlaufseintrag in die Zwischenablage kopieren",
+    "Pin selected": "Auswahl anheften",
+    "Unpin selected": "Anheften lösen",
+    "Pin selected clipboard item": "Ausgewählten Eintrag anheften",
+    "Pause recording": "Aufzeichnung pausieren",
+    "Clear history": "Verlauf leeren",
+    "Connecting to existing RiceClip watcher…": "Verbinde mit laufendem RiceClip-Dienst…",
+    "RiceClip status": "RiceClip-Status",
+    "RiceClip request failed; use Refresh to retry": "RiceClip-Anfrage fehlgeschlagen; mit Aktualisieren erneut versuchen",
+    "Paused · Clipboard previews hidden until recording resumes": "Pausiert · Vorschauen ausgeblendet, bis die Aufzeichnung fortgesetzt wird",
+    "{} · No clipboard text saved in this session": "{} · Kein Text in dieser Sitzung gespeichert",
+    "No previews match your search · {} stored in session memory": "Keine Treffer für die Suche · {} im Sitzungsspeicher",
+    "{} · {} {} in volatile session memory · {} pinned": "{} · {} {} im flüchtigen Sitzungsspeicher · {} angeheftet",
+    "Paused": "Pausiert",
+    "Recording": "Aktiv",
+    "item": "Eintrag",
+    "items": "Einträge",
+    # Welcome wizard.
+    "Welcome to RiceBowl": "Willkommen bei RiceBowl",
+    "Choose your language, desktop rice, and default app skins.": "Wählen Sie Sprache, Desktop-Rice und Standard-App-Designs.",
+    "Skip": "Überspringen",
+    "Apply and finish": "Übernehmen und abschließen",
+    "Language": "Sprache",
+    "Unsupported rice: {}": "Nicht unterstütztes Rice: {}",
+    "Unsupported language: {}": "Nicht unterstützte Sprache: {}",
+    "Meridian (macOS)": "Meridian (macOS)",
+    "Cobalt (Windows 10)": "Cobalt (Windows 10)",
+    "Luna (Windows XP)": "Luna (Windows XP)",
+    "Phantom (Noir-Comic)": "Phantom (Noir-Comic)",
     "Colors, font and prompt of new terminals follow this rice. Your own shell files stay unchanged.": "Farben, Schrift und Eingabeaufforderung neuer Terminals folgen diesem Rice. Ihre eigenen Shell-Dateien bleiben unverändert.",
     "Show desktop widgets": "Desktop-Widgets anzeigen",
     "Reset widget positions": "Widget-Positionen zurücksetzen",
@@ -2233,6 +2272,9 @@ FRENCH: dict[str, str] = {
     "RiceBowl Font Viewer": "Visionneuse de polices RiceBowl",
     "Stopwatch": "Chronomètre",
     "Timer": "Minuteur",
+    "Welcome to RiceBowl": "Bienvenue dans RiceBowl",
+    "Skip": "Ignorer",
+    "Apply and finish": "Appliquer et terminer",
 }
 
 SPANISH: dict[str, str] = {
@@ -2305,6 +2347,9 @@ SPANISH: dict[str, str] = {
     "RiceBowl Font Viewer": "Visor de fuentes RiceBowl",
     "Stopwatch": "Cronómetro",
     "Timer": "Temporizador",
+    "Welcome to RiceBowl": "Bienvenido a RiceBowl",
+    "Skip": "Omitir",
+    "Apply and finish": "Aplicar y finalizar",
 }
 
 ITALIAN: dict[str, str] = {
@@ -2377,6 +2422,9 @@ ITALIAN: dict[str, str] = {
     "RiceBowl Font Viewer": "Visualizzatore font RiceBowl",
     "Stopwatch": "Cronometro",
     "Timer": "Timer",
+    "Welcome to RiceBowl": "Benvenuto in RiceBowl",
+    "Skip": "Salta",
+    "Apply and finish": "Applica e termina",
 }
 
 PORTUGUESE: dict[str, str] = {
@@ -2449,6 +2497,9 @@ PORTUGUESE: dict[str, str] = {
     "RiceBowl Font Viewer": "Visualizador de tipos RiceBowl",
     "Stopwatch": "Cronómetro",
     "Timer": "Temporizador",
+    "Welcome to RiceBowl": "Bem-vindo ao RiceBowl",
+    "Skip": "Ignorar",
+    "Apply and finish": "Aplicar e concluir",
 }
 
 DUTCH: dict[str, str] = {
@@ -2521,6 +2572,9 @@ DUTCH: dict[str, str] = {
     "RiceBowl Font Viewer": "RiceBowl-lettertypeviewer",
     "Stopwatch": "Stopwatch",
     "Timer": "Timer",
+    "Welcome to RiceBowl": "Welkom bij RiceBowl",
+    "Skip": "Overslaan",
+    "Apply and finish": "Toepassen en voltooien",
 }
 
 POLISH: dict[str, str] = {
@@ -2593,6 +2647,9 @@ POLISH: dict[str, str] = {
     "RiceBowl Font Viewer": "Przeglądarka czcionek RiceBowl",
     "Stopwatch": "Stoper",
     "Timer": "Minutnik",
+    "Welcome to RiceBowl": "Witamy w RiceBowl",
+    "Skip": "Pomiń",
+    "Apply and finish": "Zastosuj i zakończ",
 }
 
 CATALOGS: dict[str, dict[str, str]] = {

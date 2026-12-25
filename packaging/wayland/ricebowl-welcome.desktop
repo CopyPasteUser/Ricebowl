@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=RiceBowl Welcome
+Name[de]=Willkommen bei RiceBowl
+Comment=Choose your language, desktop rice, and app skins
+Exec=/usr/bin/ricebowl-wayland-app de welcome
+Icon=ricebowl-settings
+Terminal=false
+Categories=Settings;System;

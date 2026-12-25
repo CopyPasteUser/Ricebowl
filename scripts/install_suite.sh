@@ -92,7 +92,7 @@ sync_ricebowl() {
     run_cmd sudo mkdir -p "$dst/ricebowl"
     run_cmd sudo cp -a "$REPO_ROOT/ricebowl/." "$dst/ricebowl/"
   fi
-  for desk in ricebowl-clock.desktop ricebowl-color-picker.desktop ricebowl-font-viewer.desktop; do
+  for desk in ricebowl-clock.desktop ricebowl-color-picker.desktop ricebowl-font-viewer.desktop ricebowl-welcome.desktop; do
     if [[ -f "$REPO_ROOT/packaging/wayland/$desk" ]]; then
       run_cmd sudo install -m 644 "$REPO_ROOT/packaging/wayland/$desk" "/usr/share/applications/$desk"
     fi

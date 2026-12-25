@@ -82,6 +82,7 @@ for i in "${!files[@]}"; do
             0:usr/share/applications/ricebowl-clock.desktop|\
             0:usr/share/applications/ricebowl-color-picker.desktop|\
             0:usr/share/applications/ricebowl-font-viewer.desktop|\
+            0:usr/share/applications/ricebowl-welcome.desktop|\
             0:usr/share/fonts|0:usr/share/fonts/truetype|0:usr/share/fonts/truetype/ricebowl-phantom|\
             0:usr/share/fonts/truetype/ricebowl-phantom/Anton-Regular.ttf|0:usr/share/fonts/truetype/ricebowl-phantom/OFL.txt|\
             0:usr/share/icons|0:usr/share/icons/hicolor|0:usr/share/icons/hicolor/scalable|\

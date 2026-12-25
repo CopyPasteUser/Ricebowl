@@ -382,6 +382,11 @@ def sync(recipe: PanelRecipe | str, env: Mapping[str, str] | None = None) -> Pat
         if os.path.lexists(tmp_name):
             os.unlink(tmp_name)
     try:
+        from . import toolkit_bridge
+        toolkit_bridge.sync_best_effort(build_dict(loaded, env), env)
+    except Exception:  # noqa: BLE001 - toolkit bridge is strictly best-effort
+        pass
+    try:
         from . import browser_skins
         browser_skins.sync_if_enabled(loaded, env)
     except Exception:  # noqa: BLE001 - browser sync is strictly best-effort

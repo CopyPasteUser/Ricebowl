@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from threading import Thread
 
 from . import clip
+from .ui_catalog import translate as _
 
 
 @dataclass(frozen=True)
@@ -94,14 +95,15 @@ def snapshot_message(snapshot: ClipSnapshot, query: str) -> str:
     state = "Paused" if snapshot.paused else "Recording"
     count = len(snapshot.rows)
     if snapshot.paused:
-        return "Paused · Clipboard previews hidden until recording resumes"
+        return _("Paused · Clipboard previews hidden until recording resumes")
     if count == 0:
-        return f"{state} · No clipboard text saved in this session"
+        return _("{state} · No clipboard text saved in this session").format(state=_(state))
     if query.strip() and not visible_rows(snapshot, query):
-        return f"No previews match your search · {count} stored in session memory"
+        return _("No previews match your search · {count} stored in session memory").format(count=count)
     noun = "item" if count == 1 else "items"
     pins = sum(row.pinned for row in snapshot.rows)
-    return f"{state} · {count} {noun} in volatile session memory · {pins} pinned"
+    return _("{state} · {count} {noun} in volatile session memory · {pins} pinned").format(
+        state=_(state), count=count, noun=_(noun), pins=pins)
 
 
 def restore_row(row: ClipRow, snapshot: ClipSnapshot) -> None:
@@ -110,7 +112,14 @@ def restore_row(row: ClipRow, snapshot: ClipSnapshot) -> None:
                  session_id=snapshot.session_id)
 
 
-def _apply_meridian_css(Gtk, window) -> None:
+def _apply_active_rice_css(Gtk, window) -> None:
+    try:
+        from gi.repository import Gdk
+        from . import gtk_theme_bridge
+        if gtk_theme_bridge.apply_active_theme(window, Gtk=Gtk, Gdk=Gdk):
+            return
+    except Exception:  # noqa: BLE001 - fall back cleanly if theme bridge unavailable
+        pass
     try:
         import os
         from . import meridian_appearance, recipes
@@ -147,12 +156,12 @@ class RiceClipWindow:
         self.event_listener_active = False
         self.pending_event_refresh = False
 
-        self.window = Gtk.Window(title="RiceClip · Clipboard history")
+        self.window = Gtk.Window(title=_("RiceClip · Clipboard history"))
         self.window.set_default_size(700, 480)
         self.window.set_size_request(430, 300)
         self.window.connect("destroy", self._close)
         self.window.connect("key-press-event", self._on_key_press)
-        _apply_meridian_css(Gtk, self.window)
+        _apply_active_rice_css(Gtk, self.window)
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=9)
         root.set_border_width(14)
         self.window.add(root)
@@ -162,13 +171,13 @@ class RiceClipWindow:
         heading.set_xalign(0)
         root.pack_start(heading, False, False, 0)
 
-        description = Gtk.Label(label="Session-only text history · search visible previews")
+        description = Gtk.Label(label=_("Session-only text history · search visible previews"))
         description.set_xalign(0)
         root.pack_start(description, False, False, 0)
 
         self.search = Gtk.SearchEntry()
-        self.search.set_placeholder_text("Filter clipboard previews")
-        self.search.get_accessible().set_name("Search RiceClip history previews")
+        self.search.set_placeholder_text(_("Filter clipboard previews"))
+        self.search.get_accessible().set_name(_("Search RiceClip history previews"))
         self.search.connect("search-changed", lambda _entry: self._render_rows())
         root.pack_start(self.search, False, False, 0)
 
@@ -177,7 +186,7 @@ class RiceClipWindow:
         self.store = Gtk.ListStore(int, str, str)
         self.list = Gtk.TreeView(model=self.store)
         self.list.set_headers_visible(True)
-        for number, title in enumerate(("Index", "Text preview", "Length")):
+        for number, title in enumerate((_("Index"), _("Text preview"), _("Length"))):
             renderer = Gtk.CellRendererText()
             if number == 1:
                 renderer.set_property("ellipsize", 3)  # Pango.EllipsizeMode.END
@@ -196,28 +205,28 @@ class RiceClipWindow:
 
         controls = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         root.pack_start(controls, False, False, 0)
-        self.copy_button = Gtk.Button(label="Copy selected")
-        self.copy_button.get_accessible().set_name("Restore selected history item to clipboard")
+        self.copy_button = Gtk.Button(label=_("Copy selected"))
+        self.copy_button.get_accessible().set_name(_("Restore selected history item to clipboard"))
         self.copy_button.connect("clicked", lambda _button: self._copy())
         controls.pack_start(self.copy_button, False, False, 0)
-        self.pin_button = Gtk.Button(label="Pin selected")
-        self.pin_button.get_accessible().set_name("Pin selected clipboard item")
+        self.pin_button = Gtk.Button(label=_("Pin selected"))
+        self.pin_button.get_accessible().set_name(_("Pin selected clipboard item"))
         self.pin_button.connect("clicked", lambda _button: self._toggle_pin())
         controls.pack_start(self.pin_button, False, False, 0)
-        self.refresh_button = Gtk.Button(label="Refresh")
+        self.refresh_button = Gtk.Button(label=_("Refresh"))
         self.refresh_button.connect("clicked", lambda _button: self.refresh())
         controls.pack_start(self.refresh_button, False, False, 0)
-        self.pause_button = Gtk.Button(label="Pause recording")
+        self.pause_button = Gtk.Button(label=_("Pause recording"))
         self.pause_button.connect("clicked", lambda _button: self._pause())
         controls.pack_start(self.pause_button, False, False, 0)
-        self.clear_button = Gtk.Button(label="Clear history")
+        self.clear_button = Gtk.Button(label=_("Clear history"))
         self.clear_button.connect("clicked", lambda _button: self._clear())
         controls.pack_end(self.clear_button, False, False, 0)
 
-        self.status = Gtk.Label(label="Connecting to existing RiceClip watcher…")
+        self.status = Gtk.Label(label=_("Connecting to existing RiceClip watcher…"))
         self.status.set_xalign(0)
         self.status.set_line_wrap(True)
-        self.status.get_accessible().set_name("RiceClip status")
+        self.status.get_accessible().set_name(_("RiceClip status"))
         root.pack_start(self.status, False, False, 0)
         self._buttons()
         self.window.show_all()
@@ -225,9 +234,23 @@ class RiceClipWindow:
         self.refresh()
 
     def _on_key_press(self, _window, event):
-        if event.keyval == 0xFF1B:  # Escape
+        keyval = event.keyval
+        if keyval == 0xFF1B:  # Escape
             self.window.destroy()
             return True
+        if keyval == 0xFF54 and self.search.has_focus():  # Down arrow from search -> focus list
+            if len(self.store) > 0:
+                self.list.grab_focus()
+                self.list.set_cursor(self.Gtk.TreePath.new_first(), None, False)
+                return True
+        if keyval in (0xFF0D, 0xFF8D) and self.search.has_focus():  # Return/KP_Enter -> quick copy first
+            row = self._selected_row()
+            if row is None and len(self.store) > 0:
+                self.list.set_cursor(self.Gtk.TreePath.new_first(), None, False)
+                row = self._selected_row()
+            if row is not None and not self.busy and self.snapshot is not None:
+                self._copy()
+                return True
         return False
 
     def _close(self, _window):
@@ -249,7 +272,7 @@ class RiceClipWindow:
         row = self._selected_row()
         ready = not self.busy and self.snapshot is not None
         self.copy_button.set_sensitive(ready and row is not None)
-        self.pin_button.set_label("Unpin selected" if row and row.pinned else "Pin selected")
+        self.pin_button.set_label(_("Unpin selected") if row and row.pinned else _("Pin selected"))
         self.pin_button.set_sensitive(
             ready and row is not None and
             (row.pinned or sum(entry.pinned for entry in self.snapshot.rows) < clip.MAX_PINS)

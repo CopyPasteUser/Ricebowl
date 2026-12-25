@@ -101,6 +101,30 @@ def test_resolve_look_and_mode_uses_live_recipe_settings(tmp_path: Path) -> None
     assert accent == "#8f5bd6"
 
 
+def test_meridian_traffic_lights_are_left_ordered() -> None:
+    css = browser_skins.render_user_chrome("meridian", dark=True)
+    assert "order: -1 !important;" in css
+    assert ".titlebar-close {\n  order: 1 !important;" in css
+    assert ".titlebar-min {\n  order: 2 !important;" in css
+    assert "order: 3 !important;" in css
+
+
+@pytest.mark.parametrize("look", ("win10", "luna", "meridian", "phantom"))
+@pytest.mark.parametrize("dark", (False, True))
+def test_chromium_theme_manifest_export(tmp_path: Path, look: str, dark: bool) -> None:
+    env = {"HOME": str(tmp_path), "XDG_CONFIG_HOME": str(tmp_path)}
+    out_dir = browser_skins.export_chromium_theme(look, dark=dark, env=env)
+    manifest_file = out_dir / "manifest.json"
+    assert manifest_file.is_file()
+    manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+    assert manifest["manifest_version"] == 3
+    colors = manifest["theme"]["colors"]
+    for key in ("frame", "toolbar", "tab_text", "ntp_background", "omnibox_background"):
+        rgb = colors[key]
+        assert isinstance(rgb, list) and len(rgb) == 3
+        assert all(isinstance(v, int) and 0 <= v <= 255 for v in rgb)
+
+
 def test_custom_palette_override_included() -> None:
     palette = {
         "canvas": "#101218",

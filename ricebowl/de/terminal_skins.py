@@ -339,6 +339,60 @@ BANNERS = {
                      'pe ttys$(printf %03d "$(basename "$(tty)")" 2>/dev/null)',),
         "phantom": (f"PHANTOM // TERMINAL [Linux {_KERNEL}]", "Sesiune activă.", ""),
     },
+    "fr": {
+        "win10": (f"RiceBowl Cobalt [Version 10.0 · Linux {_KERNEL}]",
+                  "(c) RiceBowl. Tous droits réservés.", ""),
+        "luna": (f"RiceBowl Luna [Version 5.1 · Linux {_KERNEL}]",
+                 "(C) Copyright RiceBowl.", ""),
+        "meridian": ('Dernière connexion : $(LC_TIME=C date "+%a %e %b %H:%M:%S") '
+                     'sur ttys$(printf %03d "$(basename "$(tty)")" 2>/dev/null)',),
+        "phantom": (f"PHANTOM // TERMINAL [Linux {_KERNEL}]", "Session active.", ""),
+    },
+    "es": {
+        "win10": (f"RiceBowl Cobalt [Versión 10.0 · Linux {_KERNEL}]",
+                  "(c) RiceBowl. Todos los derechos reservados.", ""),
+        "luna": (f"RiceBowl Luna [Versión 5.1 · Linux {_KERNEL}]",
+                 "(C) Copyright RiceBowl.", ""),
+        "meridian": ('Último inicio: $(LC_TIME=C date "+%a %e %b %H:%M:%S") '
+                     'en ttys$(printf %03d "$(basename "$(tty)")" 2>/dev/null)',),
+        "phantom": (f"PHANTOM // TERMINAL [Linux {_KERNEL}]", "Sesión activa.", ""),
+    },
+    "it": {
+        "win10": (f"RiceBowl Cobalt [Versione 10.0 · Linux {_KERNEL}]",
+                  "(c) RiceBowl. Tutti i diritti riservati.", ""),
+        "luna": (f"RiceBowl Luna [Versione 5.1 · Linux {_KERNEL}]",
+                 "(C) Copyright RiceBowl.", ""),
+        "meridian": ('Ultimo accesso: $(LC_TIME=C date "+%a %e %b %H:%M:%S") '
+                     'su ttys$(printf %03d "$(basename "$(tty)")" 2>/dev/null)',),
+        "phantom": (f"PHANTOM // TERMINAL [Linux {_KERNEL}]", "Sessione attiva.", ""),
+    },
+    "pt": {
+        "win10": (f"RiceBowl Cobalt [Versão 10.0 · Linux {_KERNEL}]",
+                  "(c) RiceBowl. Todos os direitos reservados.", ""),
+        "luna": (f"RiceBowl Luna [Versão 5.1 · Linux {_KERNEL}]",
+                 "(C) Copyright RiceBowl.", ""),
+        "meridian": ('Último acesso: $(LC_TIME=C date "+%a %e %b %H:%M:%S") '
+                     'em ttys$(printf %03d "$(basename "$(tty)")" 2>/dev/null)',),
+        "phantom": (f"PHANTOM // TERMINAL [Linux {_KERNEL}]", "Sessão ativa.", ""),
+    },
+    "nl": {
+        "win10": (f"RiceBowl Cobalt [Versie 10.0 · Linux {_KERNEL}]",
+                  "(c) RiceBowl. Alle rechten voorbehouden.", ""),
+        "luna": (f"RiceBowl Luna [Versie 5.1 · Linux {_KERNEL}]",
+                 "(C) Copyright RiceBowl.", ""),
+        "meridian": ('Laatste aanmelding: $(LC_TIME=C date "+%a %e %b %H:%M:%S") '
+                     'op ttys$(printf %03d "$(basename "$(tty)")" 2>/dev/null)',),
+        "phantom": (f"PHANTOM // TERMINAL [Linux {_KERNEL}]", "Sessie actief.", ""),
+    },
+    "pl": {
+        "win10": (f"RiceBowl Cobalt [Wersja 10.0 · Linux {_KERNEL}]",
+                  "(c) RiceBowl. Wszelkie prawa zastrzeżone.", ""),
+        "luna": (f"RiceBowl Luna [Wersja 5.1 · Linux {_KERNEL}]",
+                 "(C) Copyright RiceBowl.", ""),
+        "meridian": ('Ostatnie logowanie: $(LC_TIME=C date "+%a %e %b %H:%M:%S") '
+                     'na ttys$(printf %03d "$(basename "$(tty)")" 2>/dev/null)',),
+        "phantom": (f"PHANTOM // TERMINAL [Linux {_KERNEL}]", "Sesja aktywna.", ""),
+    },
 }
 
 
@@ -421,8 +475,17 @@ def current_look(env: Mapping[str, str] | None = None) -> str | None:
     return None
 
 
-TITLES = {"en": {"win10": "Command Prompt", "luna": "Command Prompt", "meridian": "Terminal"},
-          "de": {"win10": "Eingabeaufforderung", "luna": "Eingabeaufforderung", "meridian": "Terminal"}}
+TITLES = {
+    "en": {"win10": "Command Prompt", "luna": "Command Prompt", "meridian": "Terminal", "phantom": "Terminal"},
+    "de": {"win10": "Eingabeaufforderung", "luna": "Eingabeaufforderung", "meridian": "Terminal", "phantom": "Terminal"},
+    "ro": {"win10": "Linie de comandă", "luna": "Linie de comandă", "meridian": "Terminal", "phantom": "Terminal"},
+    "fr": {"win10": "Invite de commandes", "luna": "Invite de commandes", "meridian": "Terminal", "phantom": "Terminal"},
+    "es": {"win10": "Símbolo del sistema", "luna": "Símbolo del sistema", "meridian": "Terminal", "phantom": "Terminal"},
+    "it": {"win10": "Prompt dei comandi", "luna": "Prompt dei comandi", "meridian": "Terminale", "phantom": "Terminale"},
+    "pt": {"win10": "Linha de comandos", "luna": "Linha de comandos", "meridian": "Terminal", "phantom": "Terminal"},
+    "nl": {"win10": "Opdrachtprompt", "luna": "Opdrachtprompt", "meridian": "Terminal", "phantom": "Terminal"},
+    "pl": {"win10": "Wiersz polecenia", "luna": "Wiersz polecenia", "meridian": "Terminal", "phantom": "Terminal"},
+}
 
 
 def window_title(look: str, lang: str | None = None) -> str:

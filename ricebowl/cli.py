@@ -35,9 +35,11 @@ def parser() -> argparse.ArgumentParser:
         "recipes", "recipe-init", "recipe-import", "recipe-export", "recipe-current",
         "recipe-select", "recipe-restore", "taskotto-export",
         "luna-sounds", "luna-sounds-on", "luna-sounds-off", "sound", "night-shift", "night-shift-toggle", "win10-chrome", "power",
-        "support-bundle", "energy", "battery-watch", "screenshot", "screenshot-preview", "screenshot-annotate", "drive-watch", "drive-eject", "desktop-icon", "app-uninstall", "weather-refresh", "terminal", "fetch", "ricecooker-check", "ricecooker-install", "ricecooker-login", "ricecooker-search", "ricecooker-install-pkg", "active-theme", "browser-theme", "clock", "color-picker", "font-viewer", "computer", "keyboard", "helper", "supervisor-helper"))
-    de.add_argument("--browser-op", choices=("status", "apply", "restore"), default="status",
-                    help="de browser-theme: inspect, apply or restore Firefox/Waterfox rice CSS")
+        "support-bundle", "energy", "battery-watch", "screenshot", "screenshot-preview", "screenshot-annotate", "drive-watch", "drive-eject", "desktop-icon", "app-uninstall", "weather-refresh", "terminal", "fetch", "ricecooker-check", "ricecooker-install", "ricecooker-login", "ricecooker-search", "ricecooker-install-pkg", "active-theme", "browser-theme", "welcome", "qa-rice", "clock", "color-picker", "font-viewer", "computer", "keyboard", "helper", "supervisor-helper"))
+    de.add_argument("--resolutions", metavar="WXH,...",
+                    help="de qa-rice: comma-separated resolutions (default 1024x768,1366x768,1920x1080)")
+    de.add_argument("--browser-op", choices=("status", "apply", "restore", "chromium"), default="status",
+                    help="de browser-theme: inspect, apply, restore Firefox/Waterfox CSS or export Chromium theme")
     de.add_argument("--search", metavar="QUERY",
                     help="de ricecooker-search: search term for software packages")
     de.add_argument("--install-pkg", metavar="BACKEND:NAME",
@@ -1110,6 +1112,9 @@ def main(argv: list[str] | None = None) -> int:
                 op = args.browser_op
                 if op == "apply":
                     result = browser_skins.apply(recipe=args.recipe or None)
+                elif op == "chromium":
+                    out_dir = browser_skins.export_chromium_theme(recipe=args.recipe or None)
+                    result = {"ok": True, "chromium_theme_dir": str(out_dir)}
                 elif op == "restore":
                     result = browser_skins.restore()
                 else:
@@ -1127,9 +1132,30 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"Applied {result['look']} ({'dark' if result['dark'] else 'light'}) to {len(result['updated_profiles'])} profile(s)")
                     if result["restart_required"]:
                         print("Restart Firefox/Waterfox to apply changes.")
+                elif op == "chromium":
+                    print(f"Exported Chromium/Brave theme to {result['chromium_theme_dir']}")
                 else:
                     print(f"Restored {len(result['restored_profiles'])} profile(s)")
                 return 0
+            if args.action == "welcome":
+                from .de import welcome
+                return welcome.launch()
+            if args.action == "qa-rice":
+                from .de import qa_rice
+                if args.output is None:
+                    raise ValueError("de qa-rice requires --output DIRECTORY")
+                res = qa_rice.parse_resolutions(args.resolutions)
+                report = qa_rice.run_qa(
+                    args.recipe or "meridian",
+                    args.output,
+                    resolutions=res,
+                    reference=args.reference,
+                )
+                if args.json:
+                    print(json.dumps(report))
+                else:
+                    print(f"QA {'PASS' if report['ok'] else 'NEEDS_ATTENTION'}: {report['report_md']}")
+                return 0 if report["ok"] else 2
             if args.action == "ricecooker-search":
                 from .de import ricecooker
                 if not args.search:

@@ -116,7 +116,7 @@ package() {
   # Settings & utility launchers + icon
   install -Dm644 packaging/wayland/ricebowl-settings.desktop \
     "$pkgdir/usr/share/applications/ricebowl-settings.desktop"
-  for desk in ricebowl-clock.desktop ricebowl-color-picker.desktop ricebowl-font-viewer.desktop; do
+  for desk in ricebowl-clock.desktop ricebowl-color-picker.desktop ricebowl-font-viewer.desktop ricebowl-welcome.desktop; do
     install -Dm644 "packaging/wayland/$desk" "$pkgdir/usr/share/applications/$desk"
   done
   install -Dm644 assets/icons/RiceBowl-Meridian-Icons/scalable/apps/ricebowl-settings.svg \

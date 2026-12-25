@@ -57,7 +57,12 @@ build() {
 
 package_ricefield() {
   pkgdesc='Riceware file manager'
+  depends+=('libarchive')
   _install_app ricefield ricefield
+  if [ -x "$srcdir/ricefield/target/release/ricefield-picker" ]; then
+    install -Dm755 "$srcdir/ricefield/target/release/ricefield-picker" \
+      "$pkgdir/usr/libexec/ricefield/ricefield-picker"
+  fi
 }
 
 package_taskotto() {

@@ -37,6 +37,14 @@ mesa
 swaybg
 wlr-randr
 wlopm
+swaylock
+libnotify
+udisks2
+python-gobject
+gtk3
+libarchive
+qt5ct
+qt6ct
 mate-polkit
 xorg-xhost
 brightnessctl

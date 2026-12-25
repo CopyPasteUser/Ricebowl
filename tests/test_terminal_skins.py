@@ -195,7 +195,7 @@ class BannerTests(unittest.TestCase):
         self.assertIn("Letzte Anmeldung", t.banner_snippet("meridian", "de"))
         self.assertIn("All rights reserved", t.banner_snippet("win10", "en"))
         self.assertIn("Alle Rechte vorbehalten", t.banner_snippet("win10", "de"))
-        self.assertIn("All rights reserved", t.banner_snippet("win10", "fr"))
+        self.assertIn("Tous droits réservés", t.banner_snippet("win10", "fr"))
 
 
 @pytest.mark.parametrize("look", ts.LOOKS)

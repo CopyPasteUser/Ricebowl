@@ -49,14 +49,15 @@ def _mask(key: str) -> ET.Element:
 def _shared(cli: str) -> list[ET.Element]:
     rows = [_execute(key, command) for key, command in FN_ROW]
     rows += [_execute("XF86Tools", f"{cli} de settings"),
-             _execute("XF86Display", f"{cli} de settings --page displays")]
+             _execute("XF86Display", f"{cli} de settings --page displays"),
+             _execute("W-v", f"{cli} de clip --clip-op gui")]
     power = energy_policy.power_key_command(energy_policy.load()[0])
     if power:
         rows.append(_execute(POWER_KEY, power.replace("ricebowl de", f"{cli} de", 1)))
     return rows + [_mask(key) for key in MASKED]
 
 
-_SHARED_KEYS = {key for key, _command in FN_ROW} | {"XF86Tools", "XF86Display", POWER_KEY, *MASKED}
+_SHARED_KEYS = {key for key, _command in FN_ROW} | {"XF86Tools", "XF86Display", "W-v", POWER_KEY, *MASKED}
 
 
 def _is_ours(binding: ET.Element, rice: str) -> bool:
