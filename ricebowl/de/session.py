@@ -594,7 +594,10 @@ def start(
     env = phantom_appearance.environment(env, phantom_appearance.prepare(
         config, loaded_recipe, env, which=which))
     try:
-        riceprofile.ProfileSession.prepare(config, env, loaded_recipe or load("classic"), which=which)
+        active_recipe_obj = loaded_recipe or load("classic")
+        riceprofile.ProfileSession.prepare(config, env, active_recipe_obj, which=which)
+        from . import active_theme
+        active_theme.sync_best_effort(active_recipe_obj, env)
     except (OSError, riceprofile.ProfileError, ValueError):
         _cleanup_labwc_config(env)
         raise

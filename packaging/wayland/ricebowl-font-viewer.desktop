@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=RiceBowl Font Viewer
+Comment=Browse and preview installed system fonts
+Exec=/usr/bin/ricebowl-wayland-app de font-viewer
+Icon=preferences-desktop-font
+Terminal=false
+Categories=Utility;Graphics;

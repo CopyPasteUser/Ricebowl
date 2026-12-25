@@ -51,6 +51,23 @@ def test_apply_blur_changes_region_only():
     assert out.getpixel((30, 30)) != img.getpixel((30, 30))
 
 
+def test_apply_rect_and_highlight():
+    img = _sample()
+    rect = sa.apply_rect(img, (10, 10, 80, 60), color=(255, 212, 59, 255), width=4)
+    assert rect.size == img.size
+    assert rect.getpixel((5, 5)) == img.getpixel((5, 5))
+    assert rect.getpixel((10, 10)) != img.getpixel((10, 10))
+    with pytest.raises(ValueError):
+        sa.apply_rect(img, (10, 10, 11, 11))
+
+    hl = sa.apply_highlight(img, (20, 20, 70, 50), color=(255, 212, 59, 110))
+    assert hl.size == img.size
+    assert hl.getpixel((5, 5)) == img.getpixel((5, 5))
+    assert hl.getpixel((40, 35)) != img.getpixel((40, 35))
+    with pytest.raises(ValueError):
+        sa.apply_highlight(img, (20, 20, 21, 21))
+
+
 def test_shot_preview_uses_ricebowl_module():
     argv = shot_preview._preview_argv(Path("/tmp/test.png"))
     assert "macrice" not in argv

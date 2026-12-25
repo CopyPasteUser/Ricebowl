@@ -43,6 +43,8 @@ def color_mode(recipe: PanelRecipe, env: Mapping[str, str] | None = None) -> str
     """
     env = os.environ if env is None else env
     try:
+        if recipe.recipe_id == "phantom":
+            return "dark"
         if recipe.recipe_id == "win10":
             from . import ten_settings
 
@@ -60,12 +62,15 @@ def color_mode(recipe: PanelRecipe, env: Mapping[str, str] | None = None) -> str
 # handoff must NOT bake surface/text/mode: the app follows the live desktop
 # colour scheme and picks its own palette (a baked light surface made the
 # window white on a dark desktop, and froze the mode at session start).
-FOLLOWS_SCHEME = frozenset({"macos", "windows10"})
+FOLLOWS_SCHEME = frozenset({"macos", "windows10", "phantom"})
 
 
 def render(recipe: PanelRecipe, env: Mapping[str, str] | None = None) -> bytes:
     """Return a deterministic Taskotto v1 TOML handoff; never embed commands."""
-    base = WALLPAPER_THEME.get(recipe.wallpaper, "chromeos" if recipe.recipe_id == "chrome" else "system")
+    if recipe.recipe_id == "phantom":
+        base = "phantom"
+    else:
+        base = WALLPAPER_THEME.get(recipe.wallpaper, "chromeos" if recipe.recipe_id == "chrome" else "system")
     name = f"RiceBowl: {recipe.name}"
     # The validated RicePlate name is intentionally bounded by its own schema.
     if len(name) > 64 or any(ord(char) < 32 for char in name):

@@ -18,7 +18,8 @@ from . import capture, preferences
 PREFS_FILE = "meridian-screenshot.json"
 MODES = ("full", "region", "window")
 TIMERS = (0, 5, 10)
-DEFAULTS = {"mode": "region", "timer": 0, "place": "screenshots", "copy": True, "thumbnail": True}
+DEFAULTS = {"mode": "region", "timer": 0, "place": "screenshots", "copy": True, "thumbnail": True,
+            "annotate": False}
 _KEYS = {"version", *DEFAULTS}
 
 
@@ -29,7 +30,8 @@ def _clean(value: object) -> dict | None:
     result.update({key: value[key] for key in DEFAULTS if key in value})
     if (result["mode"] not in MODES or result["timer"] not in TIMERS
             or type(result["timer"]) is not int or result["place"] not in capture.PLACES
-            or type(result["copy"]) is not bool or type(result["thumbnail"]) is not bool):
+            or type(result["copy"]) is not bool or type(result["thumbnail"]) is not bool
+            or type(result["annotate"]) is not bool):
         return None
     return result
 
@@ -71,8 +73,11 @@ def run(choices: dict, *, take=capture.take_screenshot) -> int:
     cleaned = _clean({"version": 1, **choices})
     if cleaned is None:
         raise ValueError("Screenshot options are not valid")
-    return take(window=cleaned["mode"] != "full", delay=cleaned["timer"], place=cleaned["place"],
-                copy=cleaned["copy"], thumbnail=cleaned["thumbnail"])
+    kwargs = dict(window=cleaned["mode"] != "full", delay=cleaned["timer"], place=cleaned["place"],
+                  copy=cleaned["copy"], thumbnail=cleaned["thumbnail"])
+    if cleaned.get("annotate"):
+        kwargs["annotate"] = True
+    return take(**kwargs)
 
 
 class PanelWindow:
@@ -120,7 +125,8 @@ class PanelWindow:
                 ("documents", "Documents"), ("clipboard", "Clipboard only")),
                self.choices["place"], lambda v: self.choices.update(place=v))
         for key, label in (("copy", "Also copy saved pictures to the clipboard"),
-                           ("thumbnail", "Show the picture in the notification")):
+                           ("thumbnail", "Show the picture in the notification"),
+                           ("annotate", "Open in Annotator after capture")):
             check = Gtk.CheckButton(label=self._(label))
             check.set_active(self.choices[key])
             check.connect("toggled", lambda b, k=key: self.choices.update({k: b.get_active()}))

@@ -313,6 +313,8 @@ def refresh_current(recipe: PanelRecipe, env: Mapping[str, str] | None = None, *
     is touched and False is returned.
     """
     env = os.environ if env is None else env
+    from . import active_theme
+    active_theme.sync_best_effort(recipe, env)
     if "RICEBOWL_DE_SESSION_CONFIG" not in env or not any(c.env_key in env for c in CLIENTS):
         return False
     try:

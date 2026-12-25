@@ -49,6 +49,16 @@ class Update:
     backend: str = "packagekit"
 
 
+@dataclass(frozen=True)
+class PackageResult:
+    name: str
+    summary: str
+    version: str
+    repo: str
+    backend: str
+    install_id: str
+
+
 def _config_dir(env: dict | None = None) -> Path:
     env = os.environ if env is None else env
     base = env.get("XDG_CONFIG_HOME") or ""
@@ -458,5 +468,118 @@ def login_check(*, delay: float = 600, sleep=time.sleep, env: dict | None = None
     return 0
 
 
+def _validate_query(query: str) -> str:
+    cleaned = (query or "").strip()
+    if len(cleaned) < 2 or len(cleaned) > 80 or any(ord(ch) < 32 for ch in cleaned):
+        raise RiceCookerError("Enter between 2 and 80 characters to search for software.")
+    return cleaned
+
+
+def search(query: str, *, limit: int = 40, which=shutil.which,
+           runner=subprocess.run, release=None) -> list[PackageResult]:
+    """Search installable software across the system package manager and Flatpak."""
+    term = _validate_query(query)
+    cap = max(1, min(100, int(limit)))
+    system = pb.system_backend(which, release)
+    results: list[PackageResult] = []
+    problems: list[str] = []
+    any_tried = False
+
+    if system == "apt" and which("apt-cache"):
+        any_tried = True
+        try:
+            res = pb.run(["apt-cache", "search", "--", term], runner, 60)
+            if res.returncode == 0:
+                for name, summary in pb.parse_apt_search(res.stdout):
+                    results.append(PackageResult(name, summary, "", "apt", "apt", name))
+            else:
+                problems.append(pb.first_line(res, "apt-cache search failed"))
+        except (OSError, subprocess.SubprocessError) as exc:
+            problems.append(str(exc))
+    elif system == "pacman" and which("pacman"):
+        any_tried = True
+        try:
+            res = pb.run(["pacman", "-Ss", "--", term], runner, 60)
+            if res.returncode == 0:
+                for repo, name, version, summary in pb.parse_pacman_search(res.stdout):
+                    results.append(PackageResult(name, summary, version, repo, "pacman", name))
+            elif res.returncode != 1:  # 1 = no matches
+                problems.append(pb.first_line(res, "pacman -Ss failed"))
+        except (OSError, subprocess.SubprocessError) as exc:
+            problems.append(str(exc))
+    elif system == "dnf" and which("dnf"):
+        any_tried = True
+        try:
+            res = pb.run(["dnf", "search", "-q", "--", term], runner, 90)
+            if res.returncode == 0:
+                for name, arch, summary in pb.parse_dnf_search(res.stdout):
+                    results.append(PackageResult(name, summary, "", arch or "dnf", "dnf", name))
+            elif res.returncode != 1:
+                problems.append(pb.first_line(res, "dnf search failed"))
+        except (OSError, subprocess.SubprocessError) as exc:
+            problems.append(str(exc))
+
+    if which("flatpak"):
+        any_tried = True
+        try:
+            res = pb.run(["flatpak", "search",
+                          "--columns=name,description,application,version,remotes",
+                          "--", term], runner, 60)
+            if res.returncode == 0:
+                for name, summary, app_id, version, remote in pb.parse_flatpak_search(res.stdout):
+                    results.append(PackageResult(name, summary, version, remote, "flatpak", app_id))
+            else:
+                problems.append(pb.first_line(res, "flatpak search failed"))
+        except (OSError, subprocess.SubprocessError) as exc:
+            problems.append(str(exc))
+
+    if not any_tried:
+        raise RiceCookerError(pb.NO_BACKEND)
+    if problems and not results:
+        raise RiceCookerError(" ".join(problems))
+    return results[:cap]
+
+
+def install_package(backend: str, install_id: str, *,
+                    progress: Callable[[int, str], None] | None = None,
+                    env: dict | None = None, which=shutil.which,
+                    runner=subprocess.run) -> dict:
+    """Install one package via ``apt``, ``pacman``, ``dnf`` (polkit) or user ``flatpak``."""
+    if backend not in ("apt", "pacman", "dnf", "flatpak"):
+        raise RiceCookerError(f"Unsupported backend: {backend}")
+    if not pb.valid_package_name(install_id):
+        raise RiceCookerError("Invalid package identifier.")
+    if backend == "apt":
+        if (failure := _tool_failure("apt-get", which)):
+            raise failure
+        _privileged(["apt-get", "install", "-y", "--", install_id],
+                    progress, which, runner, f"apt-get install {install_id}")
+    elif backend == "pacman":
+        if (failure := _tool_failure("pacman", which)):
+            raise failure
+        _privileged(["pacman", "-S", "--noconfirm", "--needed", "--", install_id],
+                    progress, which, runner, f"pacman -S {install_id}")
+    elif backend == "dnf":
+        if (failure := _tool_failure("dnf", which)):
+            raise failure
+        _privileged(["dnf", "install", "-y", "--", install_id],
+                    progress, which, runner, f"dnf install {install_id}")
+    else:
+        if (failure := _tool_failure("flatpak", which)):
+            raise failure
+        if progress:
+            progress(-1, f"flatpak install {install_id}")
+        result = pb.run(["flatpak", "install", "--user", "--noninteractive", "-y",
+                         "--", install_id], runner, 3600)
+        if result.returncode != 0:
+            raise RiceCookerError(pb.first_line(result, "flatpak install failed"))
+    record_history([f"@{backend};{install_id};;"], env=env)
+    return {"installed": install_id, "backend": backend}
+
+
 def as_json(updates: list[Update]) -> list[dict]:
     return [asdict(u) for u in updates]
+
+
+def results_as_json(results: list[PackageResult]) -> list[dict]:
+    return [asdict(r) for r in results]

@@ -43,6 +43,9 @@ git -C "$project_root" archive -o "$work/source.tar" HEAD -- \
     packaging/wayland/ricebowl-wayland-command \
     packaging/wayland/ricebowl-fingerprint-pam packaging/wayland/ricebowl-plymouth packaging/wayland/ricebowl-bluetooth-default \
     packaging/wayland/ricebowl-settings.desktop \
+    packaging/wayland/ricebowl-clock.desktop \
+    packaging/wayland/ricebowl-color-picker.desktop \
+    packaging/wayland/ricebowl-font-viewer.desktop \
     launcher.py ricebowl assets/wallpapers assets/avatars assets/icons/RiceHub-Luna-Icons \
     assets/icons/RiceBowl-Meridian-Icons assets/cursors/RiceBowl-Meridian-Cursors assets/cursors/RiceBowl-Win10-Cursors assets/cursors/RiceBowl-Luna-Cursors assets/sounds assets/plymouth \
     assets/fonts/phantom assets/icons/phantom assets/icons/RiceBowl-Phantom-Icons \
@@ -80,6 +83,10 @@ install -D -m 0755 "$snapshot/packaging/wayland/ricebowl-bluetooth-default" \
     "$stage/usr/lib/ricebowl-wayland/bin/ricebowl-bluetooth-default"
 install -D -m 0644 "$snapshot/packaging/wayland/ricebowl-settings.desktop" \
     "$stage/usr/share/applications/ricebowl-settings.desktop"
+for desk in ricebowl-clock.desktop ricebowl-color-picker.desktop ricebowl-font-viewer.desktop; do
+    install -D -m 0644 "$snapshot/packaging/wayland/$desk" \
+        "$stage/usr/share/applications/$desk"
+done
 for font in Anton-Regular.ttf OFL.txt; do
     install -D -m 0644 "$snapshot/assets/fonts/phantom/$font" \
         "$stage/usr/share/fonts/truetype/ricebowl-phantom/$font"

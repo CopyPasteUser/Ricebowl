@@ -41,6 +41,9 @@ optdepends=(
   'wlr-randr: display configuration'
   'blueman: Bluetooth management UI'
   'network-manager-applet: network tray icon and Wi-Fi passwords'
+  'wlopm: DPMS / screen power control'
+  'mate-polkit: graphical polkit authentication agent'
+  'xorg-xhost: allow root GUI apps via pkexec on XWayland'
   'inter-font: Meridian interface font'
 )
 source=("git+file://${PWD%/packaging/arch}")   # local checkout; for a release use git+https://github.com/CopyPasteUser/RiceBowl.git#tag=...
@@ -70,8 +73,9 @@ package() {
     launcher.py ricebowl assets/wallpapers assets/avatars
     assets/icons/RiceHub-Luna-Icons assets/icons/RiceBowl-Meridian-Icons
     assets/cursors/RiceBowl-Meridian-Cursors assets/cursors/RiceBowl-Win10-Cursors
-    assets/cursors/RiceBowl-Luna-Cursors assets/sounds/RiceBowl-Meridian-Sounds
-    assets/sounds/meridian assets/sounds/luna assets/sounds/cobalt assets/plymouth
+    assets/cursors/RiceBowl-Luna-Cursors assets/sounds assets/plymouth
+    assets/fonts/phantom assets/icons/phantom assets/icons/RiceBowl-Phantom-Icons
+    assets/cursors/RiceBowl-Phantom-Cursors assets/status/phantom assets/themes/RiceBowl-Phantom
     assets/status/meridian assets/themes/RiceBowl-Luna assets/themes/RiceBowl-Meridian
     assets/themes/RiceBowl-Meridian-Dark
     assets/ricebowl-symbolic.svg assets/macrice-symbolic.svg assets/ricehub-symbolic.svg
@@ -93,17 +97,28 @@ package() {
   install -Dm755 components/riceplate-wayland/target/release/riceplate-native \
     "$pkgdir/usr/bin/riceplate-native"
 
-  # Login session, portal selection, systemd user target
+  # Login session, recovery session, portal selection, systemd user target
   install -Dm644 packaging/wayland/ricebowl.desktop \
     "$pkgdir/usr/share/wayland-sessions/ricebowl.desktop"
+  install -Dm644 packaging/wayland/ricebowl-recovery.desktop \
+    "$pkgdir/usr/share/wayland-sessions/ricebowl-recovery.desktop"
   install -Dm644 packaging/wayland/ricebowl-portals.conf \
     "$pkgdir/usr/share/xdg-desktop-portal/ricebowl-portals.conf"
   install -Dm644 packaging/wayland/ricebowl-session.target \
     "$pkgdir/usr/lib/systemd/user/ricebowl-session.target"
 
-  # Settings launcher + icon
+  # Phantom display font
+  for font in Anton-Regular.ttf OFL.txt; do
+    install -Dm644 "assets/fonts/phantom/$font" \
+      "$pkgdir/usr/share/fonts/truetype/ricebowl-phantom/$font"
+  done
+
+  # Settings & utility launchers + icon
   install -Dm644 packaging/wayland/ricebowl-settings.desktop \
     "$pkgdir/usr/share/applications/ricebowl-settings.desktop"
+  for desk in ricebowl-clock.desktop ricebowl-color-picker.desktop ricebowl-font-viewer.desktop; do
+    install -Dm644 "packaging/wayland/$desk" "$pkgdir/usr/share/applications/$desk"
+  done
   install -Dm644 assets/icons/RiceBowl-Meridian-Icons/scalable/apps/ricebowl-settings.svg \
     "$pkgdir/usr/share/icons/hicolor/scalable/apps/ricebowl-settings.svg"
 

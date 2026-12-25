@@ -35,7 +35,11 @@ def parser() -> argparse.ArgumentParser:
         "recipes", "recipe-init", "recipe-import", "recipe-export", "recipe-current",
         "recipe-select", "recipe-restore", "taskotto-export",
         "luna-sounds", "luna-sounds-on", "luna-sounds-off", "sound", "night-shift", "night-shift-toggle", "win10-chrome", "power",
-        "support-bundle", "energy", "battery-watch", "screenshot", "screenshot-preview", "screenshot-annotate", "drive-watch", "drive-eject", "desktop-icon", "app-uninstall", "weather-refresh", "terminal", "fetch", "ricecooker-check", "ricecooker-install", "ricecooker-login", "computer", "keyboard", "helper", "supervisor-helper"))
+        "support-bundle", "energy", "battery-watch", "screenshot", "screenshot-preview", "screenshot-annotate", "drive-watch", "drive-eject", "desktop-icon", "app-uninstall", "weather-refresh", "terminal", "fetch", "ricecooker-check", "ricecooker-install", "ricecooker-login", "ricecooker-search", "ricecooker-install-pkg", "active-theme", "clock", "color-picker", "font-viewer", "computer", "keyboard", "helper", "supervisor-helper"))
+    de.add_argument("--search", metavar="QUERY",
+                    help="de ricecooker-search: search term for software packages")
+    de.add_argument("--install-pkg", metavar="BACKEND:NAME",
+                    help="de ricecooker-install-pkg: package to install (e.g. apt:htop, pacman:htop, flatpak:org.app.Id)")
     de.add_argument("--event", metavar="NAME",
                     help="de sound: play this system sound (login, logout, error, notification, "
                          "empty-trash, device-in, device-out) if the running rice has sounds on")
@@ -245,8 +249,8 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError("--shot-mode, --monitor and --clipboard only apply to de shot")
             if args.action != "helper" and args.helper_id is not None:
                 raise ValueError("--helper-id only applies to de helper")
-            if args.action not in ("share-nearby", "screenshot-preview", "screenshot-annotate") and args.share_path:
-                raise ValueError("--share-path only applies to de share-nearby, screenshot-preview and screenshot-annotate")
+            if args.action not in ("share-nearby", "screenshot-preview", "screenshot-annotate", "clock") and args.share_path:
+                raise ValueError("--share-path only applies to de share-nearby, screenshot-preview, screenshot-annotate and clock")
             if args.action != "screenshot" and (args.shot_ui or args.shot_timer):
                 raise ValueError("--shot-ui and --shot-timer only apply to de screenshot")
             if args.action != "screenshot" and args.window:
@@ -1087,6 +1091,56 @@ def main(argv: list[str] | None = None) -> int:
                 ok, message = udisks_watch.eject_by_path(args.drive_path)
                 print(message, file=sys.stdout if ok else sys.stderr)
                 return 0 if ok else 2
+            if args.action == "active-theme":
+                from .de import active_theme, recipes as recipes_mod
+                recipe_id = args.recipe or recipes_mod.current_selection()[0]
+                loaded = recipes_mod.load(recipe_id)
+                out_path = active_theme.sync(loaded)
+                if args.json:
+                    data = active_theme.build_dict(loaded)
+                    data["path"] = str(out_path)
+                    print(json.dumps(data))
+                else:
+                    print(out_path.read_text(encoding="utf-8"), end="")
+                return 0
+            if args.action == "ricecooker-search":
+                from .de import ricecooker
+                if not args.search:
+                    raise ValueError("de ricecooker-search requires --search QUERY")
+                try:
+                    results = ricecooker.search(args.search)
+                except ricecooker.RiceCookerError as exc:
+                    print(f"RiceCooker: {exc}", file=sys.stderr)
+                    return 2
+                if args.json:
+                    print(json.dumps({"ricecooker_version": 1, "results": ricecooker.results_as_json(results)}))
+                else:
+                    for item in results:
+                        print(f"[{item.backend}] {item.name} {item.version} — {item.summary}")
+                    print(f"{len(results)} result(s)")
+                return 0
+            if args.action == "ricecooker-install-pkg":
+                from .de import ricecooker
+                if not args.install_pkg or ":" not in args.install_pkg:
+                    raise ValueError("de ricecooker-install-pkg requires --install-pkg BACKEND:NAME")
+                backend, _sep, pkg_name = args.install_pkg.partition(":")
+                try:
+                    result = ricecooker.install_package(backend.strip(), pkg_name.strip())
+                except ricecooker.RiceCookerError as exc:
+                    print(f"RiceCooker: {exc}", file=sys.stderr)
+                    return 2
+                print(json.dumps(result) if args.json else f"Installed {result['installed']} ({result['backend']})")
+                return 0
+            if args.action == "clock":
+                from .de import clock_app
+                ics = Path(args.share_path[0]) if args.share_path else None
+                return clock_app.launch(ics)
+            if args.action == "color-picker":
+                from .de import color_picker
+                return color_picker.launch()
+            if args.action == "font-viewer":
+                from .de import font_viewer
+                return font_viewer.launch()
             if args.action in ("ricecooker-check", "ricecooker-install", "ricecooker-login"):
                 from .de import ricecooker
                 if args.action == "ricecooker-login":

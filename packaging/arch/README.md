@@ -46,20 +46,19 @@ Clean chroot recommended (needs `devtools`):
 Draft limitations: no installer, no live user/autologin defined yet, no
 `airootfs` customisation beyond greetd.
 
-## Riceware companion apps (optional, `optdepends`)
+## Riceware companion apps (`PKGBUILD.riceware`)
 
-None are packaged for Arch yet; the PKGBUILD lists them as optional names that
-do not resolve until PKGBUILDs exist.
+All 7 Riceware apps are built by `PKGBUILD.riceware` and listed in `archiso/packages.x86_64`:
 
 | Package | Role | Repository | State |
 |---|---|---|---|
-| ricefield | file manager | CopyPasteUser/Ricefield | exists |
-| taskotto | task manager | CopyPasteUser/Taskotto | exists |
-| ricepaper | text editor | CopyPasteUser/Ricepaper | exists |
-| riceview | image viewer | CopyPasteUser/Riceview | planned / in progress (local repo only) |
-| ricecalc | calculator | CopyPasteUser/Ricecalc | planned / in progress (local repo only) |
-| ricebale | archive manager | CopyPasteUser/Ricebale | planned / in progress (local repo only) |
-| ricesack | disk usage | CopyPasteUser/Ricesack | planned / in progress (local repo only) |
+| ricefield | file manager | CopyPasteUser/Ricefield | exists (GitHub + PKGBUILD.riceware) |
+| taskotto | task manager | CopyPasteUser/Taskotto | exists (GitHub + PKGBUILD.riceware) |
+| ricepaper | text editor | CopyPasteUser/Ricepaper | exists (GitHub + PKGBUILD.riceware) |
+| riceview | image viewer | CopyPasteUser/Riceview | exists (GitHub + PKGBUILD.riceware) |
+| ricecalc | calculator | CopyPasteUser/Ricecalc | exists (GitHub + PKGBUILD.riceware) |
+| ricebale | archive manager | CopyPasteUser/Ricebale | exists (GitHub + PKGBUILD.riceware) |
+| ricesack | disk usage | CopyPasteUser/Ricesack | exists (GitHub + PKGBUILD.riceware) |
 
-RiceCooker uses `checkupdates` (`pacman-contrib`) and `flatpak` when installed;
-the Arch/dnf/flatpak adapters are a separate task and may not be merged yet.
+RiceCooker supports `apt`, `pacman` (`checkupdates` from `pacman-contrib`), `dnf`,
+and `flatpak` for updates, software search, and installation.

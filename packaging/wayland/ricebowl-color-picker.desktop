@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=RiceBowl Color Picker
+Comment=Pick screen colors and copy HEX, RGB, or HSL
+Exec=/usr/bin/ricebowl-wayland-app de color-picker
+Icon=applications-graphics
+Terminal=false
+Categories=Graphics;Utility;

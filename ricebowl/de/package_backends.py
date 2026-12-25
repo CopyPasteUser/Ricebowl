@@ -325,6 +325,78 @@ def removal_command(system: str, package: str) -> list[str]:
     return ["pkexec", "apt-get", "remove", "-y", "--", package]
 
 
+# ---------------------------------------------------------------- package search & validation
+
+_PKG_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+\-:@/]{0,127}$")
+
+
+def valid_package_name(name: str) -> bool:
+    """True when ``name`` is a safe package identifier for apt/pacman/dnf/flatpak."""
+    return isinstance(name, str) and bool(_PKG_NAME_RE.match(name)) and ".." not in name
+
+
+def parse_apt_search(text: str) -> list[tuple[str, str]]:
+    """``name - summary`` lines from ``apt-cache search``."""
+    out: list[tuple[str, str]] = []
+    for line in text.splitlines():
+        name, sep, summary = line.partition(" - ")
+        name = name.strip()
+        if sep and valid_package_name(name):
+            out.append((name, summary.strip()))
+    return out
+
+
+def parse_pacman_search(text: str) -> list[tuple[str, str, str, str]]:
+    """Pairs of ``repo/name version ...`` and indented summary from ``pacman -Ss``."""
+    out: list[tuple[str, str, str, str]] = []
+    lines = text.splitlines()
+    idx = 0
+    while idx < len(lines):
+        line = lines[idx]
+        if not line.startswith(" ") and "/" in line:
+            parts = line.split()
+            repo, sep, name = parts[0].partition("/")
+            version = parts[1] if len(parts) >= 2 else ""
+            summary = ""
+            if idx + 1 < len(lines) and lines[idx + 1].startswith(" "):
+                summary = lines[idx + 1].strip()
+                idx += 1
+            if sep and repo and valid_package_name(name):
+                out.append((repo, name, version, summary))
+        idx += 1
+    return out
+
+
+def parse_dnf_search(text: str) -> list[tuple[str, str, str]]:
+    """``name.arch : summary`` lines from ``dnf search -q``."""
+    out: list[tuple[str, str, str]] = []
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith(("=", "Matched fields", "Last metadata")):
+            continue
+        left, sep, summary = stripped.partition(" : ")
+        if not sep:
+            continue
+        token = left.strip()
+        if "." in token:
+            name, _dot, arch = token.rpartition(".")
+        else:
+            name, arch = token, ""
+        if valid_package_name(name):
+            out.append((name, arch, summary.strip()))
+    return out
+
+
+def parse_flatpak_search(text: str) -> list[tuple[str, str, str, str, str]]:
+    """Tab-separated ``name, description, application, version, remotes`` rows."""
+    out: list[tuple[str, str, str, str, str]] = []
+    for line in text.splitlines():
+        cols = [c.strip() for c in line.split("\t")]
+        if len(cols) >= 5 and cols[2] and "." in cols[2] and valid_package_name(cols[2]):
+            out.append((cols[0], cols[1], cols[2], cols[3], cols[4]))
+    return out
+
+
 # ---------------------------------------------------------------- flatpak
 
 FLATPAK_EXPORT_DIRS = ("/flatpak/exports/share/applications",)

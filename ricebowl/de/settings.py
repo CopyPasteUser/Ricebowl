@@ -5563,6 +5563,67 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
 
         self.content.pack_start(listing, False, False, 4)
         self.content.pack_start(actions, False, False, 4)
+        self._text("Install software", css="ricespice-section")
+        search_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        search_entry = Gtk.Entry()
+        search_entry.set_placeholder_text(_("Search packages (e.g. htop, gimp)…"))
+        search_entry.get_accessible().set_name(_("Search software"))
+        search_btn = Gtk.Button(label=_("Search"))
+        search_row.pack_start(search_entry, True, True, 0)
+        search_row.pack_start(search_btn, False, False, 0)
+        self.content.pack_start(search_row, False, False, 2)
+        search_status = Gtk.Label(xalign=0)
+        search_status.set_line_wrap(True)
+        self.content.pack_start(search_status, False, False, 0)
+        search_results = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        self.content.pack_start(search_results, False, False, 4)
+
+        def on_pkg_installed(result, label):
+            if isinstance(result, Exception):
+                search_status.set_text(_("Installation failed: {}").format(_(str(result))))
+            else:
+                search_status.set_text(_("Installed {} ({})").format(label, result["backend"]))
+
+        def show_search(results):
+            for child in search_results.get_children():
+                search_results.remove(child)
+            if isinstance(results, Exception):
+                search_status.set_text(_("Search failed: {}").format(_(str(results))))
+                return
+            search_status.set_text(
+                _("{} result(s)").format(len(results)) if results else _("No matching packages found.")
+            )
+            for item in results[:25]:
+                row_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+                text_lbl = Gtk.Label(
+                    xalign=0,
+                    label=f"{item.name} [{item.backend}]"
+                    + (f" {item.version}" if item.version else "")
+                    + (f" — {item.summary}" if item.summary else ""),
+                )
+                text_lbl.set_ellipsize(3)
+                row_box.pack_start(text_lbl, True, True, 0)
+                inst_btn = Gtk.Button(label=_("Install"))
+                inst_btn.connect(
+                    "clicked",
+                    lambda _b, pkg=item: self._background(
+                        lambda: _safe(lambda: ricecooker.install_package(
+                            pkg.backend, pkg.install_id, progress=progress
+                        )),
+                        lambda res, name=pkg.name: on_pkg_installed(res, name),
+                    ),
+                )
+                row_box.pack_end(inst_btn, False, False, 0)
+                search_results.pack_start(row_box, False, False, 0)
+            search_results.show_all()
+
+        def run_search(_widget=None):
+            term = search_entry.get_text().strip()
+            search_status.set_text(_("Searching…"))
+            self._background(lambda: _safe(lambda: ricecooker.search(term)), show_search)
+
+        search_btn.connect("clicked", run_search)
+        search_entry.connect("activate", run_search)
         self._text("Automatic checks", css="ricespice-section")
         prefs = ricecooker.load_prefs()
         interval = Gtk.ComboBoxText()

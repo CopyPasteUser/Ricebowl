@@ -36,6 +36,9 @@ inter-font
 mesa
 swaybg
 wlr-randr
+wlopm
+mate-polkit
+xorg-xhost
 brightnessctl
 plymouth
 pacman-contrib

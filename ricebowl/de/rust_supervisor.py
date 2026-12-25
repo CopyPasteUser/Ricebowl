@@ -439,6 +439,8 @@ def _live_commit(tx_file: str, env: Mapping[str, str]) -> int:
             profile.commit(profile.preflight(recipe))
             apps = profile.status()
         if not tx["nested"]:
+            from . import active_theme
+            active_theme.sync_best_effort(recipes.load(tx["token"]), env)
             sel_before = tx["selection_before"]
             recipes.change_selection(
                 tx["token"],

@@ -291,7 +291,7 @@ _BALLOON_ERRORS = {
 
 def take_screenshot(*, window: bool = False, environ: dict[str, str] | None = None,
                     delay: int = 0, place: str = "screenshots", copy: bool = True,
-                    thumbnail: bool = True) -> int:
+                    thumbnail: bool = True, annotate: bool = False) -> int:
     """Print: whole screen; Alt+Print: one window; Shift+Super+5: the panel's choices.
 
     labwc 0.7 exposes no active-window geometry, so the window shot is a
@@ -345,8 +345,15 @@ def take_screenshot(*, window: bool = False, environ: dict[str, str] | None = No
     # The real session shows the picture itself in the corner; the notification is the fallback
     # (no layer shell, preview switched off, or a caller-supplied test environment).
     from . import shot_preview
-    if not (thumbnail and environ is None and shot_preview.available()
-            and shot_preview.spawn(target)):
+    if annotate and environ is None:
+        try:
+            subprocess.Popen(shot_preview._annotate_argv(target),
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, start_new_session=True)
+        except OSError:
+            pass
+    elif not (thumbnail and environ is None and shot_preview.available()
+              and shot_preview.spawn(target)):
         balloon(session_text.tr("Screenshot saved", environ), body, open_file=target,
                 icon=str(target) if thumbnail else "camera-photo")
     _screenshot_sound(environ)

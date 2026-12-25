@@ -1667,6 +1667,8 @@ def change_selection(token: str | None = None, *, restore: bool = False,
                 output.flush()
                 os.fsync(output.fileno())
             os.replace(temporary, directory / ".active-recipe")
+            from . import active_theme
+            active_theme.sync_best_effort(target_recipe)
             dirfd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
             try:
                 os.fsync(dirfd)
