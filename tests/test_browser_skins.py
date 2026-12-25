@@ -58,9 +58,11 @@ def test_discover_profiles_prefers_install_default(tmp_path: Path) -> None:
         ("win10", True, "#e81123", "#e81123"),
         ("win10", False, "#0078d7", "border-radius: 0px"),
         ("luna", False, None, "#f49b24"),
-        ("meridian", True, None, "#ff5f57"),
-        ("meridian", False, None, "#2b6ef2"),
+        ("luna", True, None, "#17191f"),
+        ("meridian", True, "#8f5bd6", "#8f5bd6"),
+        ("meridian", False, "#2b6ef2", "#ff5f57"),
         ("phantom", True, None, "skewX(-11deg)"),
+        ("phantom", False, None, "#f4f4f6"),
     ],
 )
 def test_render_all_looks_balanced_and_distinct(
@@ -73,6 +75,30 @@ def test_render_all_looks_balanced_and_distinct(
     assert _balanced_braces(chrome), f"Unbalanced braces in {look} userChrome.css"
     assert _balanced_braces(content), f"Unbalanced braces in {look} userContent.css"
     assert needle in chrome
+    assert "@media (prefers-color-scheme: light)" in chrome
+    assert "@media (prefers-color-scheme: dark)" in chrome
+    assert "@media (prefers-color-scheme: light)" in content
+    assert "@media (prefers-color-scheme: dark)" in content
+
+    forced = browser_skins.render_user_chrome(look, dark=dark, accent=accent, follow_system=False)
+    assert "@media (prefers-color-scheme:" not in forced
+    assert _balanced_braces(forced)
+
+
+def test_resolve_look_and_mode_uses_live_recipe_settings(tmp_path: Path) -> None:
+    cfg = tmp_path / "ricebowl"
+    cfg.mkdir(mode=0o700)
+    appearance = cfg / "meridian-appearance.json"
+    appearance.write_text(
+        json.dumps({"version": 1, "mode": "dark", "accent": "#8f5bd6"}),
+        encoding="utf-8",
+    )
+    appearance.chmod(0o600)
+    env = {"HOME": str(tmp_path), "XDG_CONFIG_HOME": str(tmp_path)}
+    look, dark, accent, _custom = browser_skins.resolve_look_and_mode(recipe="meridian", env=env)
+    assert look == "meridian"
+    assert dark is True
+    assert accent == "#8f5bd6"
 
 
 def test_custom_palette_override_included() -> None:

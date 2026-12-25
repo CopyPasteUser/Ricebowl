@@ -711,6 +711,8 @@ def _save_appearance(mode: str, accent: str | None, env: Mapping[str, str] | Non
             recipes.load("meridian"), run_env
         )
         meridian_appearance.refresh_session_scheme(dark, run_env)
+        from . import active_theme
+        active_theme.sync_best_effort(recipes.load("meridian"), run_env)
     except Exception:  # noqa: BLE001 - appearance saving must never fail because of this
         pass
 

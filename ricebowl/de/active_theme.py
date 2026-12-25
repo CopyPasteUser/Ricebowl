@@ -63,6 +63,19 @@ _BUILTIN_PALETTES: dict[tuple[str, str], dict[str, Any]] = {
         "corner_radius": 3,
         "border_width": 1,
     },
+    ("xp-luna", "dark"): {
+        "surface": "#25272d",
+        "surface_alt": "#2e313a",
+        "canvas": "#17191f",
+        "text": "#f0f2f5",
+        "subtle": "#a6aebc",
+        "accent": "#3b82f6",
+        "accent_text": "#ffffff",
+        "border": "#4d6b99",
+        "error": "#ff6b6b",
+        "corner_radius": 3,
+        "border_width": 1,
+    },
     ("windows10", "light"): {
         "surface": "#f3f3f3",
         "surface_alt": "#e6e6e6",
@@ -209,8 +222,14 @@ def resolve_color_mode(recipe: PanelRecipe, env: Mapping[str, str] | None = None
     base = resolve_base_theme(recipe)
     environ = os.environ if env is None else env
     if base == "phantom":
+        scheme = environ.get("RICEBOWL_COLOR_SCHEME", "").strip().lower()
+        if scheme == "prefer-light":
+            return "light"
         return "dark"
     if base == "xp-luna":
+        scheme = environ.get("RICEBOWL_COLOR_SCHEME", "").strip().lower()
+        if scheme == "prefer-dark":
+            return "dark"
         return "light"
     try:
         if recipe.recipe_id == "win10":
@@ -225,13 +244,35 @@ def resolve_color_mode(recipe: PanelRecipe, env: Mapping[str, str] | None = None
     return "dark" if _luminance(surface) < 0.45 else "light"
 
 
-def derive_palette(recipe: PanelRecipe, base_theme: str, color_mode: str) -> dict[str, Any]:
+def derive_palette(
+    recipe: PanelRecipe,
+    base_theme: str,
+    color_mode: str,
+    env: Mapping[str, str] | None = None,
+) -> dict[str, Any]:
     """Return validated palette tokens for built-in or custom mockup recipes."""
     if recipe.recipe_id in BUILTIN_RECIPES:
         key = (base_theme, color_mode)
         if key not in _BUILTIN_PALETTES:
             key = (base_theme, "light" if base_theme == "xp-luna" else "dark")
-        return dict(_BUILTIN_PALETTES[key])
+        pal = dict(_BUILTIN_PALETTES[key])
+        read_user_accent = env is None or bool(env.get("HOME") or env.get("XDG_CONFIG_HOME"))
+        if read_user_accent:
+            try:
+                override_accent: str | None = None
+                if base_theme == "macos":
+                    from . import meridian_settings
+                    override_accent = meridian_settings.load_appearance_accent(env)
+                elif base_theme == "windows10":
+                    from . import ten_settings
+                    override_accent = ten_settings.load_win10_prefs(env).get("accent")
+                if isinstance(override_accent, str) and HEX_RE.match(override_accent.strip()):
+                    acc = override_accent.strip().lower()
+                    pal["accent"] = acc
+                    pal["accent_text"] = "#0a0a0c" if _luminance(acc) > 0.55 else "#ffffff"
+            except Exception:  # noqa: BLE001 - fall back to default built-in accent
+                pass
+        return pal
 
     surface_raw, text_raw, accent_raw = recipe.colors
     surface = _format_hex(_parse_hex(surface_raw, "#202020"))
@@ -283,7 +324,7 @@ def build_dict(recipe: PanelRecipe, env: Mapping[str, str] | None = None) -> dic
     base_theme = resolve_base_theme(recipe)
     color_mode = resolve_color_mode(recipe, env)
     use_custom = recipe.recipe_id not in BUILTIN_RECIPES
-    palette = derive_palette(recipe, base_theme, color_mode)
+    palette = derive_palette(recipe, base_theme, color_mode, env)
     return {
         "format_version": FORMAT_VERSION,
         "recipe_id": recipe.recipe_id,

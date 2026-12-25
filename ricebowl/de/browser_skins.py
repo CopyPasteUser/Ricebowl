@@ -1,9 +1,13 @@
 """Per-rice Firefox & Waterfox browser skins (userChrome.css / userContent.css / user.js).
 
 Opt-in theming for Gecko-based browsers (Waterfox, Firefox, LibreWolf, Flatpak/Snap
-variants). Keeps user edits safe: unmanaged ``userChrome.css``, ``userContent.css``
-and ``user.js`` files are backed up to ``*.ricebowl-backup`` once, and ``user.js``
-preferences are kept inside explicit start/end delimiters so user lines survive.
+variants). Every rice supports BOTH Light and Dark mode driven by CSS custom properties
+(``--rb-*``) plus ``@media (prefers-color-scheme: light/dark)`` so running browsers
+follow live desktop Dark/Light switches.
+
+Unmanaged ``userChrome.css``, ``userContent.css`` and ``user.js`` files are backed up
+to ``*.ricebowl-backup`` once, and ``user.js`` preferences live inside explicit start/end
+delimiters so user lines always survive.
 """
 
 from __future__ import annotations
@@ -30,6 +34,9 @@ _MANAGED_PREFS = (
     'user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);',
     'user_pref("svg.context-properties.content.enabled", true);',
     'user_pref("browser.tabs.inTitlebar", 1);',
+    'user_pref("layout.css.prefers-color-scheme.content-override", 2);',
+    'user_pref("browser.theme.toolbar-theme", 2);',
+    'user_pref("browser.theme.content-theme", 2);',
 )
 
 
@@ -153,7 +160,6 @@ def _profiles_in_root(browser: str, root: Path) -> list[BrowserProfile]:
     profile_defaults: list[Path] = []
     others: list[Path] = []
 
-    # 1. installs.ini (highest priority — actual active profile per install hash)
     installs_ini = _read_ini(root / "installs.ini")
     if installs_ini is not None:
         for section in installs_ini.sections():
@@ -163,7 +169,6 @@ def _profiles_in_root(browser: str, root: Path) -> list[BrowserProfile]:
                 seen.add(resolved)
                 install_defaults.append(resolved)
 
-    # 2. profiles.ini: [Install*] first, then [Profile*] Default=1, then rest
     profiles_ini = _read_ini(root / "profiles.ini")
     if profiles_ini is not None:
         for section in profiles_ini.sections():
@@ -242,6 +247,29 @@ def _header(look: str, *, dark: bool, kind: str) -> str:
     return f"{MANAGED_HEADER_PREFIX} v1: {look} ({mode}) [{kind}] */\n"
 
 
+def _vars_block(tokens: Mapping[str, str], indent: str = "  ") -> str:
+    return "\n".join(f"{indent}{key}: {value};" for key, value in tokens.items())
+
+
+def _emit_themed_vars(
+    light: Mapping[str, str],
+    dark: Mapping[str, str],
+    *,
+    is_dark: bool,
+    follow_system: bool,
+) -> str:
+    active = dark if is_dark else light
+    parts = [f":root {{\n{_vars_block(active)}\n}}"]
+    if follow_system:
+        parts.append(
+            f"@media (prefers-color-scheme: light) {{\n  :root {{\n{_vars_block(light, '    ')}\n  }}\n}}"
+        )
+        parts.append(
+            f"@media (prefers-color-scheme: dark) {{\n  :root {{\n{_vars_block(dark, '    ')}\n  }}\n}}"
+        )
+    return "\n\n".join(parts) + "\n\n"
+
+
 def _custom_palette_override(custom_palette: Mapping[str, Any] | None) -> str:
     if not custom_palette:
         return ""
@@ -281,30 +309,55 @@ def _custom_palette_override(custom_palette: Mapping[str, Any] | None) -> str:
     return "\n/* Custom active-theme.toml palette override */\n:root {\n" + "\n".join(decls) + "\n}\n"
 
 
-def _chrome_win10(dark: bool, accent: str) -> str:
+def _win10_tokens(dark: bool, accent: str) -> dict[str, str]:
     acc = _safe_hex(accent, "#0078d7")
     if dark:
-        canvas, surface, surface_alt = "#000000", "#1f1f1f", "#2b2b2b"
-        urlbar_bg, text, subtle, border = "#111111", "#ffffff", "#b8b8b8", "#3a3a3a"
-        win_btn_hover = "#333333"
-    else:
-        canvas, surface, surface_alt = "#e6e6e6", "#f2f2f2", "#e2e2e2"
-        urlbar_bg, text, subtle, border = "#ffffff", "#111111", "#555555", "#c8c8c8"
-        win_btn_hover = "#d6d6d6"
-    return f"""
-:root {{
-  --rb-canvas: {canvas};
-  --rb-surface: {surface};
-  --rb-surface-alt: {surface_alt};
-  --rb-urlbar: {urlbar_bg};
-  --rb-text: {text};
-  --rb-subtle: {subtle};
-  --rb-accent: {acc};
-  --rb-accent-soft: {_rgba(acc, 0.28)};
-  --rb-accent-text: #ffffff;
-  --rb-border: {border};
-  --rb-radius: 0px;
-  --rb-border-width: 1px;
+        return {
+            "--rb-canvas": "#000000",
+            "--rb-surface": "#1f1f1f",
+            "--rb-surface-alt": "#2b2b2b",
+            "--rb-urlbar": "#111111",
+            "--rb-text": "#ffffff",
+            "--rb-subtle": "#b8b8b8",
+            "--rb-accent": acc,
+            "--rb-accent-soft": _rgba(acc, 0.28),
+            "--rb-accent-text": "#ffffff",
+            "--rb-border": "#3a3a3a",
+            "--rb-win-hover": "#333333",
+            "--rb-newtab-bg": "#0f0f0f",
+            "--rb-newtab-glow": _rgba(acc, 0.18),
+            "--rb-radius": "0px",
+            "--rb-border-width": "1px",
+        }
+    return {
+        "--rb-canvas": "#e6e6e6",
+        "--rb-surface": "#f2f2f2",
+        "--rb-surface-alt": "#e2e2e2",
+        "--rb-urlbar": "#ffffff",
+        "--rb-text": "#111111",
+        "--rb-subtle": "#555555",
+        "--rb-accent": acc,
+        "--rb-accent-soft": _rgba(acc, 0.24),
+        "--rb-accent-text": "#ffffff",
+        "--rb-border": "#c8c8c8",
+        "--rb-win-hover": "#d6d6d6",
+        "--rb-newtab-bg": "#f2f2f2",
+        "--rb-newtab-glow": _rgba(acc, 0.14),
+        "--rb-radius": "0px",
+        "--rb-border-width": "1px",
+    }
+
+
+def _chrome_win10(dark: bool, accent: str, follow_system: bool) -> str:
+    acc = _safe_hex(accent, "#0078d7")
+    vars_css = _emit_themed_vars(
+        _win10_tokens(False, acc),
+        _win10_tokens(True, acc),
+        is_dark=dark,
+        follow_system=follow_system,
+    )
+    return vars_css + """/* Cobalt / Windows 10 Fluent sharp toolbox */
+:root {
   --toolbar-bgcolor: var(--rb-surface) !important;
   --toolbar-color: var(--rb-text) !important;
   --lwt-accent-color: var(--rb-canvas) !important;
@@ -320,30 +373,28 @@ def _chrome_win10(dark: bool, accent: str) -> str:
   --arrowpanel-color: var(--rb-text) !important;
   --arrowpanel-border-color: var(--rb-border) !important;
   --tabs-navbar-separator-color: var(--rb-border) !important;
-}}
+}
 
-/* Cobalt / Windows 10 Fluent sharp toolbox */
-#navigator-toolbox {{
+#navigator-toolbox {
   background-color: var(--rb-canvas) !important;
   border-bottom: 1px solid var(--rb-border) !important;
   box-shadow: none !important;
-}}
+}
 
-#TabsToolbar {{
+#TabsToolbar {
   background-color: var(--rb-canvas) !important;
   padding: 0 !important;
-}}
+}
 
 #nav-bar,
-#PersonalToolbar {{
+#PersonalToolbar {
   background-color: var(--rb-surface) !important;
   color: var(--rb-text) !important;
   border-top: none !important;
   box-shadow: none !important;
-}}
+}
 
-/* Sharp rectangular Fluent tabs with top accent bar */
-.tabbrowser-tab .tab-background {{
+.tabbrowser-tab .tab-background {
   border-radius: 0px !important;
   margin-block: 0 !important;
   box-shadow: none !important;
@@ -351,228 +402,285 @@ def _chrome_win10(dark: bool, accent: str) -> str:
   border-right: 1px solid var(--rb-border) !important;
   background-color: transparent !important;
   color: var(--rb-subtle) !important;
-}}
+}
 
-.tabbrowser-tab:hover:not([selected]) .tab-background {{
+.tabbrowser-tab:hover:not([selected]) .tab-background {
   background-color: var(--rb-surface-alt) !important;
-}}
+}
 
-.tabbrowser-tab[selected] .tab-background {{
+.tabbrowser-tab[selected] .tab-background {
   background-color: var(--rb-surface) !important;
   box-shadow: inset 0 2px 0 var(--rb-accent) !important;
   color: var(--rb-text) !important;
-}}
+}
 
-.tabbrowser-tab[selected] .tab-label {{
+.tabbrowser-tab .tab-label {
+  color: var(--rb-subtle) !important;
+}
+
+.tabbrowser-tab[selected] .tab-label {
   color: var(--rb-text) !important;
   font-weight: 600 !important;
-}}
+}
 
-/* Square URL bar with crisp accent focus */
 #urlbar-background,
-#searchbar {{
+#searchbar {
   background-color: var(--rb-urlbar) !important;
   border: 1px solid var(--rb-border) !important;
   border-radius: 0px !important;
   box-shadow: none !important;
-}}
+}
 
 #urlbar[focused="true"] > #urlbar-background,
-#urlbar[open] > #urlbar-background {{
+#urlbar[open] > #urlbar-background {
   border: 1px solid var(--rb-accent) !important;
   box-shadow: inset 0 0 0 1px var(--rb-accent) !important;
-}}
+}
 
-.urlbarView-row[selected] {{
+.urlbarView-row[selected] {
   background-color: var(--rb-accent) !important;
   color: var(--rb-accent-text) !important;
   border-radius: 0px !important;
-}}
+}
 
-/* Square toolbar buttons */
 toolbar .toolbarbutton-1 > .toolbarbutton-icon,
 toolbar .toolbarbutton-1 > .toolbarbutton-text,
-toolbar .toolbarbutton-1 > .toolbarbutton-badge-stack {{
+toolbar .toolbarbutton-1 > .toolbarbutton-badge-stack {
   border-radius: 0px !important;
-}}
+  color: var(--rb-text) !important;
+}
 
 toolbar .toolbarbutton-1:hover:not([disabled]) > .toolbarbutton-icon,
-toolbar .toolbarbutton-1:hover:not([disabled]) > .toolbarbutton-badge-stack {{
+toolbar .toolbarbutton-1:hover:not([disabled]) > .toolbarbutton-badge-stack {
   background-color: var(--rb-surface-alt) !important;
-}}
+}
 
-/* Windows 10 rectangular caption buttons */
-.titlebar-buttonbox-container {{
+.titlebar-buttonbox-container {
   align-items: stretch !important;
-}}
+}
 
-.titlebar-button {{
+.titlebar-button {
   width: 46px !important;
   padding: 0 !important;
   border-radius: 0px !important;
   color: var(--rb-text) !important;
-}}
+}
 
-.titlebar-button:hover {{
-  background-color: {win_btn_hover} !important;
-}}
+.titlebar-button:hover {
+  background-color: var(--rb-win-hover) !important;
+}
 
-.titlebar-close:hover {{
+.titlebar-close:hover {
   background-color: #e81123 !important;
   color: #ffffff !important;
-}}
+}
 
-/* Sharp menus & popups */
 menupopup,
 panelview,
-#appMenu-popup panelmultiview {{
+#appMenu-popup panelmultiview {
   background-color: var(--rb-surface) !important;
   color: var(--rb-text) !important;
   border: 1px solid var(--rb-border) !important;
   border-radius: 0px !important;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28) !important;
-}}
+}
 
 menu[_moz-menuactive="true"],
-menuitem[_moz-menuactive="true"] {{
+menuitem[_moz-menuactive="true"] {
   background-color: var(--rb-accent) !important;
   color: var(--rb-accent-text) !important;
   border-radius: 0px !important;
-}}
+}
 
-#tabbrowser-tabpanels {{
+#tabbrowser-tabpanels {
   background-color: var(--rb-canvas) !important;
-}}
+}
 """
 
 
-def _chrome_luna() -> str:
-    return """
+def _luna_tokens(dark: bool) -> dict[str, str]:
+    if dark:
+        # XP Royale Noir / Luna Midnight
+        return {
+            "--rb-canvas": "#17191f",
+            "--rb-surface": "#25272d",
+            "--rb-surface-alt": "#2e313a",
+            "--rb-urlbar": "#17191f",
+            "--rb-text": "#f0f2f5",
+            "--rb-subtle": "#a6aebc",
+            "--rb-accent": "#3b82f6",
+            "--rb-accent-soft": "rgba(59, 130, 246, 0.30)",
+            "--rb-accent-text": "#ffffff",
+            "--rb-border": "#4d6b99",
+            "--rb-title-grad": "linear-gradient(180deg, #254b8c 0%, #173466 18%, #0f2247 62%, #0a1833 100%)",
+            "--rb-title-edge": "#060e20",
+            "--rb-nav-grad": "linear-gradient(180deg, #2f333c 0%, #25272d 100%)",
+            "--rb-nav-top": "#3a3e48",
+            "--rb-nav-bottom": "#121418",
+            "--rb-tab-inactive-grad": "linear-gradient(180deg, #2d3545 0%, #202735 100%)",
+            "--rb-tab-inactive-edge": "#43597e",
+            "--rb-tab-active-grad": "linear-gradient(180deg, #323640 0%, #25272d 100%)",
+            "--rb-tab-active-edge": "#5a657a",
+            "--rb-tab-hover-grad": "linear-gradient(180deg, #4b3d20 0%, #362c18 100%)",
+            "--rb-hover-border": "#d59e37",
+            "--rb-menu-bg": "#1e2026",
+            "--rb-menu-edge": "#4d5566",
+            "--rb-win-grad": "linear-gradient(180deg, #3b6fc2 0%, #1f488c 55%, #132d5c 100%)",
+            "--rb-win-close-grad": "linear-gradient(180deg, #d95d4c 0%, #b52f1e 55%, #8c1e12 100%)",
+            "--rb-newtab-grad": "linear-gradient(180deg, #132b56 0%, #1b2230 42%, #17191f 100%)",
+            "--rb-card-grad": "linear-gradient(180deg, #2b2f38 0%, #22252d 100%)",
+            "--rb-radius": "3px",
+            "--rb-border-width": "1px",
+        }
+    return {
+        "--rb-canvas": "#ece9d8",
+        "--rb-surface": "#ece9d8",
+        "--rb-surface-alt": "#f5f3e7",
+        "--rb-urlbar": "#ffffff",
+        "--rb-text": "#111111",
+        "--rb-subtle": "#444444",
+        "--rb-accent": "#316ac5",
+        "--rb-accent-soft": "rgba(49, 106, 197, 0.25)",
+        "--rb-accent-text": "#ffffff",
+        "--rb-border": "#7f9db9",
+        "--rb-title-grad": "linear-gradient(180deg, #5798ed 0%, #3a81e8 18%, #1d64d1 62%, #1453b6 100%)",
+        "--rb-title-edge": "#0831d9",
+        "--rb-nav-grad": "linear-gradient(180deg, #f8f6ec 0%, #ece9d8 100%)",
+        "--rb-nav-top": "#fffdf5",
+        "--rb-nav-bottom": "#aca899",
+        "--rb-tab-inactive-grad": "linear-gradient(180deg, #dbe6f6 0%, #b9d1ee 100%)",
+        "--rb-tab-inactive-edge": "#0e4199",
+        "--rb-tab-active-grad": "linear-gradient(180deg, #fbfaf4 0%, #ece9d8 100%)",
+        "--rb-tab-active-edge": "#919b9c",
+        "--rb-tab-hover-grad": "linear-gradient(180deg, #fffdf0 0%, #f9e9b0 100%)",
+        "--rb-hover-border": "#d59e37",
+        "--rb-menu-bg": "#ffffff",
+        "--rb-menu-edge": "#aca899",
+        "--rb-win-grad": "linear-gradient(180deg, #6db0f8 0%, #2a71db 55%, #1956b8 100%)",
+        "--rb-win-close-grad": "linear-gradient(180deg, #f07e6c 0%, #d94127 55%, #b52a16 100%)",
+        "--rb-newtab-grad": "linear-gradient(180deg, #5a9cf2 0%, #c8dcf8 38%, #ece9d8 100%)",
+        "--rb-card-grad": "linear-gradient(180deg, #ffffff 0%, #ece9d8 100%)",
+        "--rb-radius": "3px",
+        "--rb-border-width": "1px",
+    }
+
+
+def _chrome_luna(dark: bool, follow_system: bool) -> str:
+    vars_css = _emit_themed_vars(
+        _luna_tokens(False),
+        _luna_tokens(True),
+        is_dark=dark,
+        follow_system=follow_system,
+    )
+    return vars_css + """/* Windows XP Luna / Royale Noir */
 :root {
-  --rb-canvas: #ece9d8;
-  --rb-surface: #ece9d8;
-  --rb-surface-alt: #f5f3e7;
-  --rb-urlbar: #ffffff;
-  --rb-text: #111111;
-  --rb-subtle: #444444;
-  --rb-accent: #316ac5;
-  --rb-accent-soft: rgba(49, 106, 197, 0.25);
-  --rb-accent-text: #ffffff;
-  --rb-border: #7f9db9;
-  --rb-radius: 3px;
-  --rb-border-width: 1px;
-  --toolbar-bgcolor: #ece9d8 !important;
-  --toolbar-color: #111111 !important;
-  --lwt-accent-color: #1d64d1 !important;
+  --toolbar-bgcolor: var(--rb-surface) !important;
+  --toolbar-color: var(--rb-text) !important;
+  --lwt-accent-color: var(--rb-title-edge) !important;
   --lwt-text-color: #ffffff !important;
-  --toolbar-field-background-color: #ffffff !important;
-  --toolbar-field-color: #111111 !important;
-  --toolbar-field-border-color: #7f9db9 !important;
-  --toolbar-field-focus-border-color: #316ac5 !important;
+  --toolbar-field-background-color: var(--rb-urlbar) !important;
+  --toolbar-field-color: var(--rb-text) !important;
+  --toolbar-field-border-color: var(--rb-border) !important;
+  --toolbar-field-focus-border-color: var(--rb-accent) !important;
   --tab-border-radius: 4px !important;
   --toolbarbutton-border-radius: 3px !important;
   --arrowpanel-border-radius: 2px !important;
-  --arrowpanel-background: #ece9d8 !important;
-  --arrowpanel-color: #111111 !important;
-  --arrowpanel-border-color: #7f9db9 !important;
+  --arrowpanel-background: var(--rb-surface) !important;
+  --arrowpanel-color: var(--rb-text) !important;
+  --arrowpanel-border-color: var(--rb-border) !important;
 }
 
-/* Windows XP Luna glossy royal-blue titlebar */
 #navigator-toolbox {
-  background: linear-gradient(180deg, #5798ed 0%, #3a81e8 12%, #1d64d1 55%, #1453b6 100%) !important;
-  border-bottom: 1px solid #aca899 !important;
+  background: var(--rb-title-grad) !important;
+  border-bottom: 1px solid var(--rb-nav-bottom) !important;
 }
 
 #TabsToolbar {
-  background: linear-gradient(180deg, #5798ed 0%, #3a81e8 18%, #1d64d1 70%, #1453b6 100%) !important;
-  border-bottom: 1px solid #0831d9 !important;
+  background: var(--rb-title-grad) !important;
+  border-bottom: 1px solid var(--rb-title-edge) !important;
   padding-top: 3px !important;
 }
 
-/* Classic rounded-top XP tabs with orange active crown */
 .tabbrowser-tab .tab-background {
   border-radius: 4px 4px 0 0 !important;
   margin-block: 2px 0 !important;
-  border: 1px solid #0e4199 !important;
+  border: 1px solid var(--rb-tab-inactive-edge) !important;
   border-bottom: none !important;
-  background: linear-gradient(180deg, #dbe6f6 0%, #b9d1ee 100%) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75) !important;
+  background: var(--rb-tab-inactive-grad) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
 }
 
 .tabbrowser-tab:hover:not([selected]) .tab-background {
-  background: linear-gradient(180deg, #fffdf0 0%, #f9e9b0 100%) !important;
-  border-color: #d59e37 !important;
+  background: var(--rb-tab-hover-grad) !important;
+  border-color: var(--rb-hover-border) !important;
 }
 
 .tabbrowser-tab[selected] .tab-background {
-  background: linear-gradient(180deg, #fbfaf4 0%, #ece9d8 100%) !important;
-  border-color: #919b9c !important;
+  background: var(--rb-tab-active-grad) !important;
+  border-color: var(--rb-tab-active-edge) !important;
   box-shadow: inset 0 3px 0 #f49b24 !important;
 }
 
 .tabbrowser-tab .tab-label {
-  color: #111111 !important;
+  color: var(--rb-text) !important;
 }
 
 .tabbrowser-tab[selected] .tab-label {
   font-weight: 700 !important;
 }
 
-/* Parchment navigation & bookmarks bars */
 #nav-bar,
 #PersonalToolbar {
-  background: linear-gradient(180deg, #f8f6ec 0%, #ece9d8 100%) !important;
-  color: #111111 !important;
-  border-top: 1px solid #fffdf5 !important;
-  border-bottom: 1px solid #aca899 !important;
+  background: var(--rb-nav-grad) !important;
+  color: var(--rb-text) !important;
+  border-top: 1px solid var(--rb-nav-top) !important;
+  border-bottom: 1px solid var(--rb-nav-bottom) !important;
   box-shadow: none !important;
 }
 
-/* Classic sunken white address bar */
 #urlbar-background,
 #searchbar {
-  background-color: #ffffff !important;
-  color: #111111 !important;
-  border: 1px solid #7f9db9 !important;
+  background-color: var(--rb-urlbar) !important;
+  color: var(--rb-text) !important;
+  border: 1px solid var(--rb-border) !important;
   border-radius: 0px !important;
-  box-shadow: inset 1px 1px 2px rgba(0, 0, 0, 0.14) !important;
+  box-shadow: inset 1px 1px 2px rgba(0, 0, 0, 0.16) !important;
 }
 
 #urlbar[focused="true"] > #urlbar-background,
 #urlbar[open] > #urlbar-background {
-  border-color: #316ac5 !important;
-  box-shadow: inset 1px 1px 2px rgba(49, 106, 197, 0.25) !important;
+  border-color: var(--rb-accent) !important;
+  box-shadow: inset 1px 1px 2px var(--rb-accent-soft) !important;
 }
 
 .urlbarView-row[selected] {
-  background-color: #316ac5 !important;
-  color: #ffffff !important;
+  background-color: var(--rb-accent) !important;
+  color: var(--rb-accent-text) !important;
 }
 
-/* Golden XP hover toolbar buttons */
 toolbar .toolbarbutton-1 > .toolbarbutton-icon,
 toolbar .toolbarbutton-1 > .toolbarbutton-badge-stack {
   border-radius: 3px !important;
   border: 1px solid transparent !important;
+  color: var(--rb-text) !important;
 }
 
 toolbar .toolbarbutton-1:hover:not([disabled]) > .toolbarbutton-icon,
 toolbar .toolbarbutton-1:hover:not([disabled]) > .toolbarbutton-badge-stack {
-  background: linear-gradient(180deg, #fffdf0 0%, #f5e2a4 100%) !important;
-  border-color: #d59e37 !important;
+  background: var(--rb-tab-hover-grad) !important;
+  border-color: var(--rb-hover-border) !important;
 }
 
-/* Classic glossy blue/red XP caption buttons */
 .titlebar-button {
   width: 26px !important;
   height: 22px !important;
   margin: 4px 2px !important;
   padding: 0 !important;
   border-radius: 3px !important;
-  border: 1px solid rgba(255, 255, 255, 0.85) !important;
-  background: linear-gradient(180deg, #6db0f8 0%, #2a71db 55%, #1956b8 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.80) !important;
+  background: var(--rb-win-grad) !important;
   color: #ffffff !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45) !important;
 }
 
 .titlebar-button:hover {
@@ -580,59 +688,84 @@ toolbar .toolbarbutton-1:hover:not([disabled]) > .toolbarbutton-badge-stack {
 }
 
 .titlebar-close {
-  background: linear-gradient(180deg, #f07e6c 0%, #d94127 55%, #b52a16 100%) !important;
+  background: var(--rb-win-close-grad) !important;
   margin-right: 5px !important;
 }
 
-/* Classic XP menus */
 menupopup,
 panelview {
-  background-color: #ffffff !important;
-  color: #111111 !important;
-  border: 1px solid #aca899 !important;
+  background-color: var(--rb-menu-bg) !important;
+  color: var(--rb-text) !important;
+  border: 1px solid var(--rb-menu-edge) !important;
   border-radius: 0px !important;
   box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.28) !important;
 }
 
 menu[_moz-menuactive="true"],
 menuitem[_moz-menuactive="true"] {
-  background-color: #316ac5 !important;
-  color: #ffffff !important;
+  background-color: var(--rb-accent) !important;
+  color: var(--rb-accent-text) !important;
 }
 
 #tabbrowser-tabpanels {
-  background-color: #ece9d8 !important;
+  background-color: var(--rb-canvas) !important;
 }
 """
 
 
-def _chrome_meridian(dark: bool) -> str:
+def _meridian_tokens(dark: bool, accent: str | None) -> dict[str, str]:
     if dark:
-        canvas, surface, surface_alt = "#1c2028", "#232730", "#2f3542"
-        urlbar_bg, text, subtle, border = "#2a2f3a", "#eef2f7", "#9aa4b2", "#3a4150"
-        accent = "#3b82f6"
-        tab_active_bg = "#2e3442"
-        shadow = "0 1px 4px rgba(0, 0, 0, 0.45)"
-    else:
-        canvas, surface, surface_alt = "#e8ecf2", "#f5f7fa", "#e3e8f0"
-        urlbar_bg, text, subtle, border = "#eef1f6", "#1d232b", "#5c6675", "#cfd6e2"
-        accent = "#2b6ef2"
-        tab_active_bg = "#ffffff"
-        shadow = "0 1px 4px rgba(15, 23, 42, 0.14)"
-    return f"""
-:root {{
-  --rb-canvas: {canvas};
-  --rb-surface: {surface};
-  --rb-surface-alt: {surface_alt};
-  --rb-urlbar: {urlbar_bg};
-  --rb-text: {text};
-  --rb-subtle: {subtle};
-  --rb-accent: {accent};
-  --rb-accent-soft: {_rgba(accent, 0.32)};
-  --rb-accent-text: #ffffff;
-  --rb-border: {border};
-  --rb-radius: 9px;
-  --rb-border-width: 1px;
+        acc = _safe_hex(accent, "#3b82f6")
+        return {
+            "--rb-canvas": "#1c2028",
+            "--rb-surface": "#232730",
+            "--rb-surface-alt": "#2f3542",
+            "--rb-urlbar": "#2a2f3a",
+            "--rb-text": "#eef2f7",
+            "--rb-subtle": "#9aa4b2",
+            "--rb-accent": acc,
+            "--rb-accent-soft": _rgba(acc, 0.34),
+            "--rb-accent-text": "#ffffff",
+            "--rb-border": "#3a4150",
+            "--rb-tab-active-bg": "#2e3442",
+            "--rb-tab-shadow": "0 1px 4px rgba(0, 0, 0, 0.45)",
+            "--rb-newtab-bg": "#1c2028",
+            "--rb-newtab-card": "#262b36",
+            "--rb-newtab-glow": _rgba(acc, 0.20),
+            "--rb-radius": "9px",
+            "--rb-border-width": "1px",
+        }
+    acc = _safe_hex(accent, "#2b6ef2")
+    return {
+        "--rb-canvas": "#e8ecf2",
+        "--rb-surface": "#f5f7fa",
+        "--rb-surface-alt": "#e3e8f0",
+        "--rb-urlbar": "#eef1f6",
+        "--rb-text": "#1d232b",
+        "--rb-subtle": "#5c6675",
+        "--rb-accent": acc,
+        "--rb-accent-soft": _rgba(acc, 0.30),
+        "--rb-accent-text": "#ffffff",
+        "--rb-border": "#cfd6e2",
+        "--rb-tab-active-bg": "#ffffff",
+        "--rb-tab-shadow": "0 1px 4px rgba(15, 23, 42, 0.14)",
+        "--rb-newtab-bg": "#f2f4f8",
+        "--rb-newtab-card": "#ffffff",
+        "--rb-newtab-glow": _rgba(acc, 0.15),
+        "--rb-radius": "9px",
+        "--rb-border-width": "1px",
+    }
+
+
+def _chrome_meridian(dark: bool, accent: str | None, follow_system: bool) -> str:
+    vars_css = _emit_themed_vars(
+        _meridian_tokens(False, accent),
+        _meridian_tokens(True, accent),
+        is_dark=dark,
+        follow_system=follow_system,
+    )
+    return vars_css + """/* Meridian / macOS unified top chrome */
+:root {
   --toolbar-bgcolor: var(--rb-surface) !important;
   --toolbar-color: var(--rb-text) !important;
   --lwt-accent-color: var(--rb-canvas) !important;
@@ -647,94 +780,94 @@ def _chrome_meridian(dark: bool) -> str:
   --arrowpanel-background: var(--rb-surface) !important;
   --arrowpanel-color: var(--rb-text) !important;
   --arrowpanel-border-color: var(--rb-border) !important;
-}}
+}
 
-/* Meridian / macOS unified top chrome */
-#navigator-toolbox {{
+#navigator-toolbox {
   background-color: var(--rb-canvas) !important;
   border-bottom: 1px solid var(--rb-border) !important;
   box-shadow: none !important;
-}}
+}
 
-#TabsToolbar {{
+#TabsToolbar {
   background-color: var(--rb-canvas) !important;
   padding-inline: 6px !important;
   padding-top: 3px !important;
-}}
+}
 
 #nav-bar,
-#PersonalToolbar {{
+#PersonalToolbar {
   background-color: var(--rb-surface) !important;
   color: var(--rb-text) !important;
   border-top: none !important;
   box-shadow: none !important;
-}}
+}
 
-/* Floating rounded pill tabs */
-.tabbrowser-tab .tab-background {{
+.tabbrowser-tab .tab-background {
   border-radius: 8px !important;
   margin-block: 4px !important;
   margin-inline: 2px !important;
   border: 1px solid transparent !important;
   background-color: transparent !important;
   box-shadow: none !important;
-}}
+}
 
-.tabbrowser-tab:hover:not([selected]) .tab-background {{
+.tabbrowser-tab:hover:not([selected]) .tab-background {
   background-color: var(--rb-surface-alt) !important;
-}}
+}
 
-.tabbrowser-tab[selected] .tab-background {{
-  background-color: {tab_active_bg} !important;
+.tabbrowser-tab[selected] .tab-background {
+  background-color: var(--rb-tab-active-bg) !important;
   border: 1px solid var(--rb-border) !important;
-  box-shadow: {shadow} !important;
-}}
+  box-shadow: var(--rb-tab-shadow) !important;
+}
 
-.tabbrowser-tab[selected] .tab-label {{
+.tabbrowser-tab .tab-label {
+  color: var(--rb-subtle) !important;
+}
+
+.tabbrowser-tab[selected] .tab-label {
   color: var(--rb-text) !important;
   font-weight: 600 !important;
-}}
+}
 
-/* Rounded URL capsule with soft blue focus halo */
 #urlbar-background,
-#searchbar {{
+#searchbar {
   background-color: var(--rb-urlbar) !important;
   border: 1px solid var(--rb-border) !important;
   border-radius: 10px !important;
   box-shadow: none !important;
-}}
+}
 
 #urlbar[focused="true"] > #urlbar-background,
-#urlbar[open] > #urlbar-background {{
+#urlbar[open] > #urlbar-background {
   border-color: var(--rb-accent) !important;
   box-shadow: 0 0 0 3px var(--rb-accent-soft) !important;
-}}
+}
 
-.urlbarView-row[selected] {{
+.urlbarView-row[selected] {
   background-color: var(--rb-accent) !important;
   color: var(--rb-accent-text) !important;
   border-radius: 6px !important;
-}}
+}
 
-/* Soft rounded toolbar buttons */
 toolbar .toolbarbutton-1 > .toolbarbutton-icon,
-toolbar .toolbarbutton-1 > .toolbarbutton-badge-stack {{
+toolbar .toolbarbutton-1 > .toolbarbutton-badge-stack {
   border-radius: 7px !important;
-}}
+  color: var(--rb-text) !important;
+}
 
 toolbar .toolbarbutton-1:hover:not([disabled]) > .toolbarbutton-icon,
-toolbar .toolbarbutton-1:hover:not([disabled]) > .toolbarbutton-badge-stack {{
+toolbar .toolbarbutton-1:hover:not([disabled]) > .toolbarbutton-badge-stack {
   background-color: var(--rb-surface-alt) !important;
-}}
+}
 
-/* Authentic macOS traffic-light window controls */
-.titlebar-buttonbox {{
+.titlebar-buttonbox {
   align-items: center !important;
   gap: 7px !important;
   padding-inline: 8px !important;
-}}
+}
 
-.titlebar-button {{
+.titlebar-button {
   width: 13px !important;
   height: 13px !important;
   min-width: 13px !important;
@@ -744,96 +877,138 @@ toolbar .toolbarbutton-1:hover:not([disabled]) > .toolbarbutton-badge-stack {{
   border-radius: 999px !important;
   border: 1px solid rgba(0, 0, 0, 0.16) !important;
   list-style-image: none !important;
-}}
+}
 
-.titlebar-button .toolbarbutton-icon {{
+.titlebar-button .toolbarbutton-icon {
   opacity: 0 !important;
   width: 9px !important;
   height: 9px !important;
-}}
+}
 
-.titlebar-button:hover .toolbarbutton-icon {{
+.titlebar-button:hover .toolbarbutton-icon {
   opacity: 0.75 !important;
-}}
+}
 
-.titlebar-close {{
+.titlebar-close {
   background-color: #ff5f57 !important;
-}}
+}
 
-.titlebar-min {{
+.titlebar-min {
   background-color: #febc2e !important;
-}}
+}
 
 .titlebar-max,
-.titlebar-restore {{
+.titlebar-restore {
   background-color: #28c840 !important;
-}}
+}
 
-/* Floating rounded menus & popups */
 menupopup,
 panelview,
-#appMenu-popup panelmultiview {{
+#appMenu-popup panelmultiview {
   background-color: var(--rb-surface) !important;
   color: var(--rb-text) !important;
   border: 1px solid var(--rb-border) !important;
   border-radius: 10px !important;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.24) !important;
-}}
+}
 
 menu[_moz-menuactive="true"],
-menuitem[_moz-menuactive="true"] {{
+menuitem[_moz-menuactive="true"] {
   background-color: var(--rb-accent) !important;
   color: var(--rb-accent-text) !important;
   border-radius: 6px !important;
-}}
+}
 
-#tabbrowser-tabpanels {{
+#tabbrowser-tabpanels {
   background-color: var(--rb-canvas) !important;
-}}
+}
 """
 
 
-def _chrome_phantom() -> str:
-    return """
+def _phantom_tokens(dark: bool) -> dict[str, str]:
+    if dark:
+        return {
+            "--rb-canvas": "#0a0a0c",
+            "--rb-surface": "#141418",
+            "--rb-surface-alt": "#1f1f26",
+            "--rb-navbar": "#0e0e12",
+            "--rb-urlbar": "#0a0a0c",
+            "--rb-text": "#ffffff",
+            "--rb-subtle": "#c8c8d0",
+            "--rb-accent": "#d90416",
+            "--rb-accent-bright": "#ff1f33",
+            "--rb-accent-soft": "rgba(217, 4, 22, 0.35)",
+            "--rb-accent-text": "#ffffff",
+            "--rb-border": "#ffffff",
+            "--rb-tab-inactive-border": "#3c3c44",
+            "--rb-tab-hover-bg": "#24070a",
+            "--rb-nav-sep": "#22222a",
+            "--rb-stripe-a": "#0a0a0c",
+            "--rb-stripe-b": "#141418",
+            "--rb-shadow": "#000000",
+            "--rb-newtab-slash": "linear-gradient(-22deg, #0a0a0c 58%, #d90416 58%, #d90416 61%, #141418 61%)",
+            "--rb-radius": "0px",
+            "--rb-border-width": "2px",
+        }
+    # Phantom Light — Persona 5 Calling-Card Paper
+    return {
+        "--rb-canvas": "#f4f4f6",
+        "--rb-surface": "#ffffff",
+        "--rb-surface-alt": "#e6e6ec",
+        "--rb-navbar": "#f4f4f6",
+        "--rb-urlbar": "#ffffff",
+        "--rb-text": "#0a0a0c",
+        "--rb-subtle": "#3c3c44",
+        "--rb-accent": "#d90416",
+        "--rb-accent-bright": "#ff1f33",
+        "--rb-accent-soft": "rgba(217, 4, 22, 0.25)",
+        "--rb-accent-text": "#ffffff",
+        "--rb-border": "#0a0a0c",
+        "--rb-tab-inactive-border": "#0a0a0c",
+        "--rb-tab-hover-bg": "#ffe5e7",
+        "--rb-nav-sep": "#0a0a0c",
+        "--rb-stripe-a": "#f4f4f6",
+        "--rb-stripe-b": "#e6e6ec",
+        "--rb-shadow": "#0a0a0c",
+        "--rb-newtab-slash": "linear-gradient(-22deg, #f4f4f6 58%, #d90416 58%, #d90416 61%, #ffffff 61%)",
+        "--rb-radius": "0px",
+        "--rb-border-width": "2px",
+    }
+
+
+def _chrome_phantom(dark: bool, follow_system: bool) -> str:
+    vars_css = _emit_themed_vars(
+        _phantom_tokens(False),
+        _phantom_tokens(True),
+        is_dark=dark,
+        follow_system=follow_system,
+    )
+    return vars_css + """/* Phantom / Persona 5 Noir-Comic & Calling-Card Paper */
 :root {
-  --rb-canvas: #0a0a0c;
-  --rb-surface: #141418;
-  --rb-surface-alt: #1f1f26;
-  --rb-urlbar: #0a0a0c;
-  --rb-text: #ffffff;
-  --rb-subtle: #c8c8d0;
-  --rb-accent: #d90416;
-  --rb-accent-bright: #ff1f33;
-  --rb-accent-soft: rgba(217, 4, 22, 0.35);
-  --rb-accent-text: #ffffff;
-  --rb-border: #ffffff;
-  --rb-radius: 0px;
-  --rb-border-width: 2px;
-  --toolbar-bgcolor: #141418 !important;
-  --toolbar-color: #ffffff !important;
-  --lwt-accent-color: #0a0a0c !important;
-  --lwt-text-color: #ffffff !important;
-  --toolbar-field-background-color: #0a0a0c !important;
-  --toolbar-field-color: #ffffff !important;
-  --toolbar-field-border-color: #ffffff !important;
-  --toolbar-field-focus-border-color: #ff1f33 !important;
+  --toolbar-bgcolor: var(--rb-surface) !important;
+  --toolbar-color: var(--rb-text) !important;
+  --lwt-accent-color: var(--rb-canvas) !important;
+  --lwt-text-color: var(--rb-text) !important;
+  --toolbar-field-background-color: var(--rb-urlbar) !important;
+  --toolbar-field-color: var(--rb-text) !important;
+  --toolbar-field-border-color: var(--rb-border) !important;
+  --toolbar-field-focus-border-color: var(--rb-accent-bright) !important;
   --tab-border-radius: 0px !important;
   --toolbarbutton-border-radius: 0px !important;
   --arrowpanel-border-radius: 0px !important;
-  --arrowpanel-background: #0a0a0c !important;
-  --arrowpanel-color: #ffffff !important;
-  --arrowpanel-border-color: #ffffff !important;
+  --arrowpanel-background: var(--rb-canvas) !important;
+  --arrowpanel-color: var(--rb-text) !important;
+  --arrowpanel-border-color: var(--rb-border) !important;
 }
 
-/* Phantom / Persona 5 Noir-Comic diagonal-striped toolbox */
 #navigator-toolbox {
   background:
     repeating-linear-gradient(
       -55deg,
-      #0a0a0c 0px,
-      #0a0a0c 18px,
-      #141418 18px,
-      #141418 36px
+      var(--rb-stripe-a) 0px,
+      var(--rb-stripe-a) 18px,
+      var(--rb-stripe-b) 18px,
+      var(--rb-stripe-b) 36px
     ) !important;
   border-bottom: 3px solid var(--rb-accent) !important;
   box-shadow: none !important;
@@ -844,121 +1019,126 @@ def _chrome_phantom() -> str:
   padding: 4px 8px 0 8px !important;
 }
 
-/* Iconic slanted Noir-Comic parallelogram tabs */
 .tabbrowser-tab .tab-background {
   transform: skewX(-11deg) !important;
   border-radius: 0px !important;
   margin-block: 3px 2px !important;
   margin-inline: 3px !important;
-  background-color: #141418 !important;
-  border: 2px solid #3c3c44 !important;
-  box-shadow: 2px 2px 0 #000000 !important;
+  background-color: var(--rb-surface) !important;
+  border: 2px solid var(--rb-tab-inactive-border) !important;
+  box-shadow: 2px 2px 0 var(--rb-shadow) !important;
 }
 
 .tabbrowser-tab:hover:not([selected]) .tab-background {
   border-color: var(--rb-accent-bright) !important;
-  background-color: #24070a !important;
+  background-color: var(--rb-tab-hover-bg) !important;
 }
 
 .tabbrowser-tab[selected] .tab-background {
   background-color: var(--rb-accent) !important;
-  border: 2px solid #ffffff !important;
-  box-shadow: 3px 3px 0 #000000 !important;
+  border: 2px solid var(--rb-border) !important;
+  box-shadow: 3px 3px 0 var(--rb-shadow) !important;
 }
 
 .tabbrowser-tab .tab-label {
-  color: #ffffff !important;
+  color: var(--rb-text) !important;
   font-weight: 700 !important;
   letter-spacing: 0.02em !important;
 }
 
+.tabbrowser-tab[selected] .tab-label {
+  color: var(--rb-accent-text) !important;
+}
+
+.tabbrowser-tab[selected] .tab-close-button {
+  color: var(--rb-accent-text) !important;
+  fill: var(--rb-accent-text) !important;
+}
+
 #nav-bar,
 #PersonalToolbar {
-  background-color: #0e0e12 !important;
-  color: #ffffff !important;
-  border-top: 2px solid #22222a !important;
+  background-color: var(--rb-navbar) !important;
+  color: var(--rb-text) !important;
+  border-top: 2px solid var(--rb-nav-sep) !important;
   box-shadow: none !important;
 }
 
-/* Cut-paper high-contrast URL bar */
 #urlbar-background,
 #searchbar {
-  background-color: #0a0a0c !important;
-  color: #ffffff !important;
-  border: 2px solid #ffffff !important;
+  background-color: var(--rb-urlbar) !important;
+  color: var(--rb-text) !important;
+  border: 2px solid var(--rb-border) !important;
   border-radius: 0px !important;
-  box-shadow: 2px 2px 0 #000000 !important;
+  box-shadow: 2px 2px 0 var(--rb-shadow) !important;
 }
 
 #urlbar[focused="true"] > #urlbar-background,
 #urlbar[open] > #urlbar-background {
-  border-color: #ffffff !important;
+  border-color: var(--rb-border) !important;
   box-shadow: 3px 3px 0 var(--rb-accent) !important;
 }
 
 .urlbarView-row[selected] {
   background-color: var(--rb-accent) !important;
-  color: #ffffff !important;
+  color: var(--rb-accent-text) !important;
   font-weight: 700 !important;
   border-radius: 0px !important;
 }
 
-/* Square crimson-flash toolbar buttons */
 toolbar .toolbarbutton-1 > .toolbarbutton-icon,
 toolbar .toolbarbutton-1 > .toolbarbutton-badge-stack {
   border-radius: 0px !important;
   border: 1px solid transparent !important;
-  color: #ffffff !important;
+  color: var(--rb-text) !important;
 }
 
 toolbar .toolbarbutton-1:hover:not([disabled]) > .toolbarbutton-icon,
 toolbar .toolbarbutton-1:hover:not([disabled]) > .toolbarbutton-badge-stack {
   background-color: var(--rb-accent) !important;
-  border-color: #ffffff !important;
+  border-color: var(--rb-border) !important;
+  color: var(--rb-accent-text) !important;
 }
 
-/* Stark square Noir-Comic window controls */
 .titlebar-button {
   width: 36px !important;
   margin: 2px !important;
   border-radius: 0px !important;
-  border: 1px solid #ffffff !important;
-  background-color: #0a0a0c !important;
-  color: #ffffff !important;
+  border: 1px solid var(--rb-border) !important;
+  background-color: var(--rb-canvas) !important;
+  color: var(--rb-text) !important;
 }
 
 .titlebar-button:hover {
-  background-color: #1f1f26 !important;
+  background-color: var(--rb-surface-alt) !important;
 }
 
 .titlebar-close:hover {
   background-color: var(--rb-accent) !important;
-  border-color: #ffffff !important;
-  color: #ffffff !important;
+  border-color: var(--rb-border) !important;
+  color: var(--rb-accent-text) !important;
 }
 
-/* Hard-shadow comic menus & popups */
 menupopup,
 panelview,
 #appMenu-popup panelmultiview {
-  background-color: #0a0a0c !important;
-  color: #ffffff !important;
-  border: 2px solid #ffffff !important;
+  background-color: var(--rb-canvas) !important;
+  color: var(--rb-text) !important;
+  border: 2px solid var(--rb-border) !important;
   border-left: 4px solid var(--rb-accent) !important;
   border-radius: 0px !important;
-  box-shadow: 5px 5px 0 #000000 !important;
+  box-shadow: 5px 5px 0 var(--rb-shadow) !important;
 }
 
 menu[_moz-menuactive="true"],
 menuitem[_moz-menuactive="true"] {
   background-color: var(--rb-accent) !important;
-  color: #ffffff !important;
+  color: var(--rb-accent-text) !important;
   font-weight: 700 !important;
   border-radius: 0px !important;
 }
 
 #tabbrowser-tabpanels {
-  background-color: #0a0a0c !important;
+  background-color: var(--rb-canvas) !important;
 }
 """
 
@@ -969,17 +1149,18 @@ def render_user_chrome(
     dark: bool = True,
     accent: str | None = None,
     custom_palette: Mapping[str, Any] | None = None,
+    follow_system: bool = True,
 ) -> str:
-    """Render ``userChrome.css`` for the given RiceBowl look."""
+    """Render ``userChrome.css`` for the given RiceBowl look (Light & Dark aware)."""
     norm = _normalize_look(look)
     if norm == "win10":
-        body = _chrome_win10(dark=dark, accent=accent or "#0078d7")
+        body = _chrome_win10(dark=dark, accent=accent or "#0078d7", follow_system=follow_system)
     elif norm == "luna":
-        body = _chrome_luna()
+        body = _chrome_luna(dark=dark, follow_system=follow_system)
     elif norm == "phantom":
-        body = _chrome_phantom()
+        body = _chrome_phantom(dark=dark, follow_system=follow_system)
     else:
-        body = _chrome_meridian(dark=dark)
+        body = _chrome_meridian(dark=dark, accent=accent, follow_system=follow_system)
     return _header(norm, dark=dark, kind="chrome") + body.lstrip() + _custom_palette_override(custom_palette)
 
 
@@ -989,118 +1170,118 @@ def render_user_content(
     dark: bool = True,
     accent: str | None = None,
     custom_palette: Mapping[str, Any] | None = None,
+    follow_system: bool = True,
 ) -> str:
     """Render ``userContent.css`` for ``about:newtab`` / ``about:home`` / ``about:privatebrowsing``."""
     norm = _normalize_look(look)
-    acc = _safe_hex(accent, "#d90416" if norm == "phantom" else "#316ac5" if norm == "luna" else "#0078d7")
     if norm == "win10":
-        if dark:
-            bg, card, text, border = "#0f0f0f", "#1f1f1f", "#ffffff", "#3a3a3a"
-        else:
-            bg, card, text, border = "#f2f2f2", "#ffffff", "#111111", "#cccccc"
-        extra = f"""
-@-moz-document url("about:newtab"), url("about:home"), url("about:privatebrowsing") {{
-  body {{
-    background: linear-gradient(180deg, {_rgba(acc, 0.16)} 0%, {bg} 180px) !important;
-    color: {text} !important;
-  }}
-  .search-wrapper input,
-  .search-handoff-button {{
-    border-radius: 0px !important;
-    background-color: {card} !important;
-    color: {text} !important;
-    border: 1px solid {border} !important;
-  }}
-  .search-wrapper input:focus,
-  .search-handoff-button:focus {{
-    border-color: {acc} !important;
-    box-shadow: inset 0 0 0 1px {acc} !important;
-  }}
-  .top-site-outer .tile {{
-    border-radius: 0px !important;
-    background-color: {card} !important;
-    border: 1px solid {border} !important;
-  }}
-}}
-"""
-    elif norm == "luna":
-        extra = """
-@-moz-document url("about:newtab"), url("about:home"), url("about:privatebrowsing") {
+        acc = _safe_hex(accent, "#0078d7")
+        vars_css = _emit_themed_vars(
+            _win10_tokens(False, acc), _win10_tokens(True, acc), is_dark=dark, follow_system=follow_system
+        )
+        rules = """@-moz-document url("about:newtab"), url("about:home"), url("about:privatebrowsing") {
   body {
-    background: linear-gradient(180deg, #5a9cf2 0%, #c8dcf8 38%, #ece9d8 100%) !important;
-    color: #111111 !important;
+    background: linear-gradient(180deg, var(--rb-newtab-glow) 0%, var(--rb-newtab-bg) 180px) !important;
+    color: var(--rb-text) !important;
   }
   .search-wrapper input,
   .search-handoff-button {
     border-radius: 0px !important;
-    background-color: #ffffff !important;
-    color: #111111 !important;
-    border: 1px solid #7f9db9 !important;
+    background-color: var(--rb-surface) !important;
+    color: var(--rb-text) !important;
+    border: 1px solid var(--rb-border) !important;
+  }
+  .search-wrapper input:focus,
+  .search-handoff-button:focus {
+    border-color: var(--rb-accent) !important;
+    box-shadow: inset 0 0 0 1px var(--rb-accent) !important;
+  }
+  .top-site-outer .tile {
+    border-radius: 0px !important;
+    background-color: var(--rb-surface) !important;
+    border: 1px solid var(--rb-border) !important;
+  }
+}
+"""
+    elif norm == "luna":
+        vars_css = _emit_themed_vars(
+            _luna_tokens(False), _luna_tokens(True), is_dark=dark, follow_system=follow_system
+        )
+        rules = """@-moz-document url("about:newtab"), url("about:home"), url("about:privatebrowsing") {
+  body {
+    background: var(--rb-newtab-grad) !important;
+    color: var(--rb-text) !important;
+  }
+  .search-wrapper input,
+  .search-handoff-button {
+    border-radius: 0px !important;
+    background-color: var(--rb-urlbar) !important;
+    color: var(--rb-text) !important;
+    border: 1px solid var(--rb-border) !important;
     box-shadow: inset 1px 1px 2px rgba(0, 0, 0, 0.14) !important;
   }
   .top-site-outer .tile {
     border-radius: 4px !important;
-    background: linear-gradient(180deg, #ffffff 0%, #ece9d8 100%) !important;
-    border: 1px solid #7f9db9 !important;
+    background: var(--rb-card-grad) !important;
+    border: 1px solid var(--rb-border) !important;
   }
 }
 """
     elif norm == "phantom":
-        extra = """
-@-moz-document url("about:newtab"), url("about:home"), url("about:privatebrowsing") {
+        vars_css = _emit_themed_vars(
+            _phantom_tokens(False), _phantom_tokens(True), is_dark=dark, follow_system=follow_system
+        )
+        rules = """@-moz-document url("about:newtab"), url("about:home"), url("about:privatebrowsing") {
   body {
-    background:
-      linear-gradient(-22deg, #0a0a0c 58%, #d90416 58%, #d90416 61%, #141418 61%) !important;
-    color: #ffffff !important;
+    background: var(--rb-newtab-slash) !important;
+    color: var(--rb-text) !important;
   }
   .search-wrapper input,
   .search-handoff-button {
     border-radius: 0px !important;
-    background-color: #0a0a0c !important;
-    color: #ffffff !important;
-    border: 2px solid #ffffff !important;
-    box-shadow: 4px 4px 0 #d90416 !important;
+    background-color: var(--rb-urlbar) !important;
+    color: var(--rb-text) !important;
+    border: 2px solid var(--rb-border) !important;
+    box-shadow: 4px 4px 0 var(--rb-accent) !important;
   }
   .top-site-outer .tile {
     border-radius: 0px !important;
-    background-color: #141418 !important;
-    border: 2px solid #ffffff !important;
-    box-shadow: 3px 3px 0 #000000 !important;
+    background-color: var(--rb-surface) !important;
+    border: 2px solid var(--rb-border) !important;
+    box-shadow: 3px 3px 0 var(--rb-shadow) !important;
   }
   .top-site-outer:hover .tile {
-    border-color: #ff1f33 !important;
-    box-shadow: 4px 4px 0 #d90416 !important;
+    border-color: var(--rb-accent-bright) !important;
+    box-shadow: 4px 4px 0 var(--rb-accent) !important;
   }
 }
 """
     else:
-        if dark:
-            bg, card, text, border, glow = "#1c2028", "#262b36", "#eef2f7", "#3a4150", "rgba(59, 130, 246, 0.18)"
-        else:
-            bg, card, text, border, glow = "#f2f4f8", "#ffffff", "#1d232b", "#d0d7e2", "rgba(43, 110, 242, 0.14)"
-        extra = f"""
-@-moz-document url("about:newtab"), url("about:home"), url("about:privatebrowsing") {{
-  body {{
-    background: radial-gradient(circle at 50% 18%, {glow} 0%, {bg} 62%) !important;
-    color: {text} !important;
-  }}
+        vars_css = _emit_themed_vars(
+            _meridian_tokens(False, accent), _meridian_tokens(True, accent), is_dark=dark, follow_system=follow_system
+        )
+        rules = """@-moz-document url("about:newtab"), url("about:home"), url("about:privatebrowsing") {
+  body {
+    background: radial-gradient(circle at 50% 18%, var(--rb-newtab-glow) 0%, var(--rb-newtab-bg) 62%) !important;
+    color: var(--rb-text) !important;
+  }
   .search-wrapper input,
-  .search-handoff-button {{
+  .search-handoff-button {
     border-radius: 12px !important;
-    background-color: {card} !important;
-    color: {text} !important;
-    border: 1px solid {border} !important;
+    background-color: var(--rb-newtab-card) !important;
+    color: var(--rb-text) !important;
+    border: 1px solid var(--rb-border) !important;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12) !important;
-  }}
-  .top-site-outer .tile {{
+  }
+  .top-site-outer .tile {
     border-radius: 14px !important;
-    background-color: {card} !important;
-    border: 1px solid {border} !important;
+    background-color: var(--rb-newtab-card) !important;
+    border: 1px solid var(--rb-border) !important;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.10) !important;
-  }}
-}}
+  }
+}
 """
-    return _header(norm, dark=dark, kind="content") + extra.lstrip() + _custom_palette_override(custom_palette)
+    return _header(norm, dark=dark, kind="content") + vars_css + rules + _custom_palette_override(custom_palette)
 
 
 def _merge_user_js(existing: str) -> str:
@@ -1148,22 +1329,22 @@ def resolve_look_and_mode(
     look: str | None = None,
     env: Mapping[str, str] | None = None,
 ) -> tuple[str, bool, str | None, dict[str, Any] | None]:
-    """Resolve ``(look, dark, accent, custom_palette)`` from a recipe or active-theme state."""
+    """Resolve live ``(look, dark, accent, custom_palette)`` from the active recipe & settings."""
     from . import active_theme, recipes as recipes_mod
 
     data: dict[str, Any] | None = None
     if recipe is not None:
-        if isinstance(recipe, str):
-            loaded = recipes_mod.load(recipe)
-        else:
-            loaded = recipe
+        loaded = recipes_mod.load(recipe) if isinstance(recipe, str) else recipe
         data = active_theme.build_dict(loaded, env)
     else:
-        theme_file = active_theme.active_theme_path(env)
-        data = active_theme.load_from(theme_file)
-        if data is None:
+        try:
             recipe_id = recipes_mod.current_selection()[0]
             data = active_theme.build_dict(recipes_mod.load(recipe_id), env)
+        except Exception:  # noqa: BLE001 - fall back to saved active-theme.toml
+            data = active_theme.load_from(active_theme.active_theme_path(env))
+
+    if data is None:
+        return _normalize_look(look or "meridian"), True, None, None
 
     base = data.get("base_theme", "macos")
     dark = data.get("color_mode", "dark") == "dark"
@@ -1180,14 +1361,19 @@ def apply(
     recipe: Any = None,
     env: Mapping[str, str] | None = None,
     enable: bool = True,
+    follow_system: bool = True,
 ) -> dict[str, Any]:
     """Apply the matching browser rice to all discovered Gecko profiles."""
     if enable:
         set_enabled(True, env)
     profiles = discover_profiles(env)
     resolved_look, dark, accent, custom_palette = resolve_look_and_mode(recipe=recipe, look=look, env=env)
-    chrome_css = render_user_chrome(resolved_look, dark=dark, accent=accent, custom_palette=custom_palette)
-    content_css = render_user_content(resolved_look, dark=dark, accent=accent, custom_palette=custom_palette)
+    chrome_css = render_user_chrome(
+        resolved_look, dark=dark, accent=accent, custom_palette=custom_palette, follow_system=follow_system
+    )
+    content_css = render_user_content(
+        resolved_look, dark=dark, accent=accent, custom_palette=custom_palette, follow_system=follow_system
+    )
 
     updated: list[str] = []
     skipped: list[str] = []

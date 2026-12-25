@@ -210,6 +210,11 @@ def refresh(prefs: Mapping[str, Any], env: Mapping[str, str]) -> bool:
     """
     config = env.get("RICEBOWL_DE_SESSION_CONFIG")
     if not config or env.get("GTK_THEME") != THEME_NAME:
+        try:
+            from . import active_theme, recipes
+            active_theme.sync_best_effort(recipes.load("win10"), env)
+        except Exception:  # noqa: BLE001 - best-effort theme sync
+            pass
         return False
     root = window_chrome.private_data_dir(Path(config)) / "themes" / THEME_NAME
     if not root.is_dir():

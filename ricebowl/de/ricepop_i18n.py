@@ -97,6 +97,7 @@ _LOCALE = re.compile(r"^[A-Za-z]{1,8}(?:[_-][A-Za-z0-9]{1,8})?(?:\.[A-Za-z0-9_-]
 
 def language(env: Mapping[str, str] | None = None) -> str:
     values = os.environ if env is None else env
+    from . import ui_catalog
     for variable in ("LC_ALL", "LC_MESSAGES", "LANGUAGE", "LANG"):
         raw = values.get(variable, "")
         if not isinstance(raw, str) or not raw:
@@ -105,14 +106,21 @@ def language(env: Mapping[str, str] | None = None) -> str:
         if len(first) > 96 or not _LOCALE.fullmatch(first):
             return "en"
         code = first.split("_", 1)[0].split("-", 1)[0].lower()
-        return code if code in ("de", "ro") else "en"
+        return code if code in ui_catalog.SUPPORTED_LANGUAGES else "en"
     return "en"
 
 
 def text(key: str, **fields: object) -> str:
     active = language()
-    template = _DE[key] if active == "de" else _EN[key]
-    if active == "ro":
+    if active == "de":
+        template = _DE[key]
+    elif active == "ro":
         from .ui_catalog_ro import ROMANIAN
-        template = ROMANIAN[template]
+        template = ROMANIAN[_EN[key]]
+    elif active == "en":
+        template = _EN[key]
+    else:
+        from . import ui_catalog
+        english = _EN[key]
+        template = ui_catalog.catalog(active).get(english, english)
     return template.format(**fields)
