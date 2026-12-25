@@ -1698,6 +1698,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         search_focus_dismissed_at: None,
         calendar_focus_dismissed_at: None,
         tray_focus_dismissed_at: None,
+        control_center_focus_dismissed_at: None,
+        notif_drawer_focus_dismissed_at: None,
+        tray_focus_dismissed_widget: None,
         seat_assignments: seat_routing::SeatAssignments::default(),
         output_restart: output_home::Restart::new(Instant::now()),
         inherited_children: output_home::inherited_children(),
@@ -3271,6 +3274,7 @@ struct MeridianDockMenuLayer {
     surface: LayerSurface,
     pool: Option<SlotPool>,
     configured: bool,
+    over_finder: bool,
     rows: Vec<meridian_dock::MenuRow>,
     selected: usize,
     hovered: Option<usize>,
@@ -3697,6 +3701,9 @@ struct RicePlate {
     /// The same for the calendar and the tray popup.
     calendar_focus_dismissed_at: Option<Instant>,
     tray_focus_dismissed_at: Option<Instant>,
+    control_center_focus_dismissed_at: Option<Instant>,
+    notif_drawer_focus_dismissed_at: Option<Instant>,
+    tray_focus_dismissed_widget: Option<Widget>,
     seat_assignments: seat_routing::SeatAssignments<wl_seat::WlSeat>,
     output_restart: output_home::Restart,
     inherited_children: Vec<libc::pid_t>,
@@ -6761,14 +6768,15 @@ impl RicePlate {
         self.close_desktop_context();
         self.close_file_context();
         self.close_task_menu();
-        if self.menu_state.visible && !over_start {
-            self.set_menu_visible(false, qh);
-        }
-        if self.calendar_state.visible {
-            self.set_calendar_visible(false, qh);
-        }
-        if self.tray_popup_open() {
-            self.set_tray_popup_visible(false, qh);
+        if over_start {
+            if self.calendar_state.visible {
+                self.set_calendar_visible(false, qh);
+            }
+            if self.tray_popup_open() {
+                self.set_tray_popup_visible(false, qh);
+            }
+        } else {
+            self.close_panel_flyouts(qh);
         }
         let surface = self.layer_shell.create_layer_surface(
             qh,
@@ -7911,13 +7919,14 @@ impl RicePlate {
         }
         surface.set_size(menu_w, menu_h);
         surface.set_exclusive_zone(-1);
-        surface.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
+        surface.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
         surface.commit();
         self.menu_fresh = !self.last_input_key;
         self.dock_menu = Some(MeridianDockMenuLayer {
             surface,
             pool: None,
             configured: false,
+            over_finder: false,
             rows,
             selected: 0,
             hovered: None,
@@ -7993,13 +8002,14 @@ impl RicePlate {
         );
         surface.set_size(size.0, size.1);
         surface.set_exclusive_zone(-1);
-        surface.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
+        surface.set_keyboard_interactivity(KeyboardInteractivity::None);
         surface.commit();
         self.menu_fresh = !self.last_input_key;
         self.dock_menu = Some(MeridianDockMenuLayer {
             surface,
             pool: None,
             configured: false,
+            over_finder: true,
             rows,
             selected: 0,
             hovered: None,
@@ -8014,6 +8024,11 @@ impl RicePlate {
             screen.0.saturating_sub(meridian_spotlight::SPOTLIGHT_WIDTH) / 2,
             (screen.1 / 5).max(self.recipe.height + 24),
         )
+    }
+
+    /// The menu over Spotlight/Launchpad gets its keys from the finder, which keeps the keyboard.
+    fn dock_menu_has_keyboard(&self) -> bool {
+        self.dock_menu_focused || self.dock_menu.as_ref().is_some_and(|menu| menu.over_finder)
     }
 
     fn close_meridian_dock_menu(&mut self) {
@@ -8334,9 +8349,7 @@ impl RicePlate {
         bar_width: u32,
         qh: &QueueHandle<Self>,
     ) {
-        self.set_tray_popup_visible(false, qh);
-        self.close_meridian_dock_menu();
-        self.close_meridian_menubar_dropdown(qh);
+        self.close_panel_flyouts(qh);
         let ctx = self.meridian_active_app_context();
         let rows = match kind {
             meridian_menubar::MenuKind::RiceBowl => meridian_menubar::build_ricebowl_menu(
@@ -9266,12 +9279,16 @@ impl RicePlate {
             self.close_control_center();
             return;
         }
+        if input_core::press_ends_focus_dismissal(
+            self.control_center_focus_dismissed_at.take(),
+            Instant::now(),
+        ) {
+            return;
+        }
         if self.recipe.has(Feature::PhantomTopbar) {
             phantom_chrome::play_ui_sound("menu-open");
         }
-        self.close_meridian_menubar_dropdown(qh);
-        self.set_tray_popup_visible(false, qh);
-        self.close_meridian_dock_menu();
+        self.close_panel_flyouts(qh);
         let display_bl = brightness::read_level();
         let kbd_bl = brightness::detect_kbd_backlight().map(|k| k.level);
         let state = meridian_control_center::ControlCenterState::new(display_bl, kbd_bl);
@@ -9320,7 +9337,7 @@ impl RicePlate {
         surface.set_size(cc_w, cc_h);
         surface.set_margin(cc_margin.0, cc_margin.1, cc_margin.2, cc_margin.3);
         surface.set_exclusive_zone(-1);
-        surface.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
+        surface.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
         surface.commit();
         self.control_center = Some(MeridianControlCenterLayer {
             surface,
@@ -9816,10 +9833,13 @@ impl RicePlate {
             self.close_spotlight();
             return;
         }
-        self.close_meridian_menubar_dropdown(qh);
-        self.close_control_center();
-        self.close_launchpad();
-        self.close_notif_drawer();
+        if input_core::press_ends_focus_dismissal(
+            self.search_focus_dismissed_at.take(),
+            Instant::now(),
+        ) {
+            return;
+        }
+        self.close_panel_flyouts(qh);
         self.dock_apps = installed_apps::discover();
         let recents = match recent_documents::load() {
             recent_documents::Recent::Items(items) => items,
@@ -9878,7 +9898,7 @@ impl RicePlate {
             surface.set_anchor(Anchor::TOP | Anchor::LEFT);
             surface.set_size(meridian_spotlight::SPOTLIGHT_WIDTH, height);
             surface.set_margin(y as i32, 0, 0, x as i32);
-            surface.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
+            surface.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
             let state = meridian_spotlight::SpotlightState::new(&self.dock_apps, &recents);
             (state, height)
         };
@@ -9906,6 +9926,9 @@ impl RicePlate {
             self.app_press = None;
             if sp.ten.is_some() && self.task_menu.as_ref().is_some_and(|menu| menu.over_start) {
                 self.close_task_menu();
+            }
+            if self.dock_menu.as_ref().is_some_and(|menu| menu.over_finder) {
+                self.close_meridian_dock_menu();
             }
             trim_glibc_heap();
         }
@@ -10096,6 +10119,9 @@ impl RicePlate {
     }
 
     fn close_launchpad(&mut self) {
+        if self.dock_menu.as_ref().is_some_and(|menu| menu.over_finder) {
+            self.close_meridian_dock_menu();
+        }
         self.launchpad = None;
         self.launchpad_focused = false;
         trim_process_heap();
@@ -10239,11 +10265,13 @@ impl RicePlate {
             self.close_notif_drawer();
             return;
         }
-        self.close_meridian_menubar_dropdown(qh);
-        self.close_control_center();
-        self.close_spotlight();
-        self.close_launchpad();
-        self.set_tray_popup_visible(false, qh);
+        if input_core::press_ends_focus_dismissal(
+            self.notif_drawer_focus_dismissed_at.take(),
+            Instant::now(),
+        ) {
+            return;
+        }
+        self.close_panel_flyouts(qh);
         let output = match mirror_index {
             Some(idx) => self.mirrors.get(idx).map(|m| m.output.clone()),
             None => self.primary_output.clone(),
@@ -10274,7 +10302,7 @@ impl RicePlate {
         surface.set_size(meridian_notif_center::DRAWER_WIDTH, drawer_h);
         surface.set_margin(top_margin as i32, right_margin as i32, 0, 0);
         surface.set_exclusive_zone(-1);
-        surface.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
+        surface.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
         surface.commit();
         self.notif_drawer = Some(MeridianNotifDrawerLayer {
             mirror: mirror_index,
@@ -10429,13 +10457,8 @@ impl RicePlate {
         output: Option<wl_output::WlOutput>,
         qh: &QueueHandle<Self>,
     ) {
-        self.close_meridian_menubar_dropdown(qh);
-        self.close_control_center();
-        self.close_spotlight();
+        self.close_panel_flyouts(qh);
         self.close_launchpad();
-        self.close_notif_drawer();
-        self.close_meridian_desktop_menu();
-        self.close_meridian_info_sheet();
         let allow_new_folder = std::env::var("RICEBOWL_DE_NESTED").as_deref() != Ok("1");
         let mut state = meridian_desktop::MeridianDesktopMenuState::new(target, allow_new_folder);
         if self.recipe.has(Feature::Win10Taskbar) {
@@ -10493,7 +10516,7 @@ impl RicePlate {
         surface.set_size(menu_w, menu_h);
         surface.set_margin(y as i32, 0, 0, x as i32);
         surface.set_exclusive_zone(-1);
-        surface.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
+        surface.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
         surface.commit();
         self.menu_fresh = !self.last_input_key;
         self.meridian_desktop_menu = Some(MeridianDesktopMenuLayer {
@@ -10653,7 +10676,7 @@ impl RicePlate {
         surface.set_size(meridian_desktop::INFO_WIDTH, meridian_desktop::INFO_HEIGHT);
         surface.set_margin(y as i32, 0, 0, x as i32);
         surface.set_exclusive_zone(-1);
-        surface.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
+        surface.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
         surface.commit();
         self.meridian_info_sheet = Some(MeridianInfoSheetLayer {
             surface,
@@ -12807,6 +12830,15 @@ impl RicePlate {
         }
         self.close_task_menu();
         self.close_spotlight();
+        self.close_control_center();
+        self.close_notif_drawer();
+        self.close_meridian_menubar_dropdown(qh);
+        self.close_meridian_dock_menu();
+        self.close_meridian_desktop_menu();
+        self.close_meridian_info_sheet();
+        self.close_desktop_context();
+        self.close_file_context();
+        self.close_app_switcher();
     }
 
     fn desktop_canvas_pointer(
@@ -17231,6 +17263,17 @@ impl RicePlate {
         if self.tray_popup_open() {
             self.set_tray_popup_visible(false, qh);
         }
+        self.close_control_center();
+        self.close_notif_drawer();
+        self.close_spotlight();
+        self.close_meridian_menubar_dropdown(qh);
+        self.close_meridian_dock_menu();
+        self.close_meridian_desktop_menu();
+        self.close_meridian_info_sheet();
+        self.close_desktop_context();
+        self.close_file_context();
+        self.close_task_menu();
+        self.close_app_switcher();
         self.menu_state.refresh_apps();
         if let Some(menu) = self.recipe.menu.as_ref() {
             self.menu_state.refresh_start_backends(menu);
@@ -18416,6 +18459,16 @@ impl RicePlate {
         if self.tray_popup_open() {
             self.set_tray_popup_visible(false, qh);
         }
+        self.close_control_center();
+        self.close_spotlight();
+        self.close_meridian_menubar_dropdown(qh);
+        self.close_meridian_dock_menu();
+        self.close_meridian_desktop_menu();
+        self.close_meridian_info_sheet();
+        self.close_desktop_context();
+        self.close_file_context();
+        self.close_task_menu();
+        self.close_app_switcher();
         self.calendar_state.open(Local::now().date_naive());
         self.calendar_state.month_row = self.recipe.has(Feature::Win10Taskbar);
         self.calendar_focused = false;
@@ -20104,11 +20157,18 @@ impl RicePlate {
                 return;
             }
             self.close_notif_drawer();
-            // A second click on the same icon closes its flyout.
-            if self.tray_menu_state.visible && self.luna_status_widget == Some(widget) {
-                self.set_tray_popup_visible(false, qh);
-                return;
-            }
+        }
+        // A second click on the same icon closes its flyout.
+        if self.tray_menu_state.visible && self.luna_status_widget == Some(widget) {
+            self.set_tray_popup_visible(false, qh);
+            return;
+        }
+        let dismissed = self
+            .tray_focus_dismissed_at
+            .take()
+            .map(|at| (self.tray_focus_dismissed_widget.take(), at));
+        if input_core::same_target_ends_focus_dismissal(dismissed, Some(widget), Instant::now()) {
+            return;
         }
         // The Bluetooth icon exists only with a real adapter.
         if widget == Widget::Bluetooth
@@ -21474,6 +21534,7 @@ impl RicePlate {
             }
             self.tray_menu_state.close();
             self.luna_card = None;
+            self.luna_status_widget = None;
             self.tray_popup_state.close();
             self.tray_popup_focused = false;
             self.active_tray_popup = None;
@@ -21536,6 +21597,17 @@ impl RicePlate {
         if self.calendar_state.visible {
             self.set_calendar_visible(false, qh);
         }
+        self.close_control_center();
+        self.close_notif_drawer();
+        self.close_spotlight();
+        self.close_meridian_menubar_dropdown(qh);
+        self.close_meridian_dock_menu();
+        self.close_meridian_desktop_menu();
+        self.close_meridian_info_sheet();
+        self.close_desktop_context();
+        self.close_file_context();
+        self.close_task_menu();
+        self.close_app_switcher();
         self.tray_popup_focused = false;
         // Windows 10 flyouts touch the taskbar and the screen edge.
         let gap = if self.recipe.has(Feature::Win10Taskbar) {
@@ -21563,17 +21635,10 @@ impl RicePlate {
             .chain(self.tray_popup_mirrors.iter())
         {
             let active = layer.surface.wl_surface() == &surface;
-            layer.surface.set_keyboard_interactivity(if !active {
-                KeyboardInteractivity::None
-            } else if self.tray_menu_state.visible {
-                // An explicit tray-menu gesture must acquire keyboard focus
-                // immediately, including after another rice released its
-                // layer. OnDemand alone can leave nested menu actions inert.
-                // The grab is released by set_tray_popup_visible(false) and
-                // on wl_keyboard.leave; inactive outputs never grab keys.
-                KeyboardInteractivity::Exclusive
-            } else {
+            layer.surface.set_keyboard_interactivity(if active {
                 KeyboardInteractivity::OnDemand
+            } else {
+                KeyboardInteractivity::None
             });
             layer.surface.set_margin(
                 if self.recipe.top {
@@ -21615,11 +21680,14 @@ impl RicePlate {
         };
         if self.tray_popup_open() && self.active_tray_popup.as_ref() == Some(&target) {
             self.set_tray_popup_visible(false, qh);
-        } else if !input_core::press_ends_focus_dismissal(
-            self.tray_focus_dismissed_at.take(),
-            Instant::now(),
-        ) {
-            self.show_tray_popup_at(target, qh);
+        } else {
+            let dismissed = self
+                .tray_focus_dismissed_at
+                .take()
+                .map(|at| (self.tray_focus_dismissed_widget.take(), at));
+            if !input_core::same_target_ends_focus_dismissal(dismissed, None, Instant::now()) {
+                self.show_tray_popup_at(target, qh);
+            }
         }
     }
 
@@ -29709,7 +29777,11 @@ impl KeyboardHandler for RicePlate {
             .as_ref()
             .is_some_and(|sw| sw.surface.wl_surface() == surface)
         {
-            self.app_switcher_focused = false;
+            if self.app_switcher_focused {
+                self.close_app_switcher();
+            } else {
+                self.app_switcher_focused = false;
+            }
         }
         if self
             .mission_control
@@ -29723,19 +29795,24 @@ impl KeyboardHandler for RicePlate {
             .as_ref()
             .is_some_and(|cc| cc.surface.wl_surface() == surface)
         {
-            self.control_center_focused = false;
+            if self.control_center_focused {
+                self.control_center_focus_dismissed_at = Some(Instant::now());
+                self.close_control_center();
+            } else {
+                self.control_center_focused = false;
+            }
         }
         if self
             .spotlight
             .as_ref()
             .is_some_and(|sp| sp.surface.wl_surface() == surface)
         {
-            let ten = self.spotlight.as_ref().is_some_and(|sp| sp.ten.is_some());
-            if ten && self.spotlight_focused {
+            if self.spotlight_focused && !self.dnd.dragging_out() {
                 self.search_focus_dismissed_at = Some(Instant::now());
                 self.close_spotlight();
+            } else {
+                self.spotlight_focused = false;
             }
-            self.spotlight_focused = false;
         }
         if self
             .launchpad
@@ -29749,21 +29826,34 @@ impl KeyboardHandler for RicePlate {
             .as_ref()
             .is_some_and(|nd| nd.surface.wl_surface() == surface)
         {
-            self.notif_drawer_focused = false;
+            if self.notif_drawer_focused {
+                self.notif_drawer_focus_dismissed_at = Some(Instant::now());
+                self.close_notif_drawer();
+            } else {
+                self.notif_drawer_focused = false;
+            }
         }
         if self
             .meridian_desktop_menu
             .as_ref()
             .is_some_and(|m| m.surface.wl_surface() == surface)
         {
-            self.meridian_desktop_menu_focused = false;
+            if self.meridian_desktop_menu_focused {
+                self.close_meridian_desktop_menu();
+            } else {
+                self.meridian_desktop_menu_focused = false;
+            }
         }
         if self
             .meridian_info_sheet
             .as_ref()
             .is_some_and(|s| s.surface.wl_surface() == surface)
         {
-            self.meridian_info_sheet_focused = false;
+            if self.meridian_info_sheet_focused {
+                self.close_meridian_info_sheet();
+            } else {
+                self.meridian_info_sheet_focused = false;
+            }
         }
         if self
             .task_menu
@@ -29773,7 +29863,10 @@ impl KeyboardHandler for RicePlate {
         {
             self.close_task_menu();
         }
-        if self.active_menu.as_ref() == Some(surface) && self.menu_focused {
+        if self.active_menu.as_ref() == Some(surface)
+            && self.menu_focused
+            && !self.dnd.dragging_out()
+        {
             self.menu_focus_dismissed_at = Some(Instant::now());
             self.set_menu_visible(false, qh);
         }
@@ -29783,6 +29876,7 @@ impl KeyboardHandler for RicePlate {
         }
         if self.active_tray_popup.as_ref() == Some(surface) && self.tray_popup_focused {
             self.tray_focus_dismissed_at = Some(Instant::now());
+            self.tray_focus_dismissed_widget = self.luna_status_widget;
             self.set_tray_popup_visible(false, qh);
         }
         if self.keyboard_icon_surface.as_ref() == Some(surface) {
@@ -30140,7 +30234,8 @@ impl KeyboardHandler for RicePlate {
             }
             return;
         }
-        let menu_above = self.task_menu.as_ref().is_some_and(|menu| menu.over_start);
+        let menu_above = self.task_menu.as_ref().is_some_and(|menu| menu.over_start)
+            || self.dock_menu.as_ref().is_some_and(|menu| menu.over_finder);
         if self.spotlight_focused && !menu_above {
             let menu_key = match event.keysym {
                 Keysym::F10 if self.selection_modifiers.shift => Keysym::Menu,
@@ -30202,7 +30297,7 @@ impl KeyboardHandler for RicePlate {
             }
             return;
         }
-        if self.launchpad_focused {
+        if self.launchpad_focused && !menu_above {
             match event.keysym {
                 Keysym::Escape => {
                     let had_query = self
@@ -30509,7 +30604,7 @@ impl KeyboardHandler for RicePlate {
             }
             return;
         }
-        if self.dock_menu_focused {
+        if self.dock_menu_has_keyboard() {
             let mut invoke = None;
             let mut redraw = false;
             if let Some(menu) = self.dock_menu.as_mut() {
@@ -31779,7 +31874,7 @@ impl RicePlate {
                 let mut invoke = None;
                 let mut repaint = false;
                 let mut dismiss = false;
-                let focused = self.dock_menu_focused;
+                let focused = self.dock_menu_has_keyboard();
                 if let Some(menu) = self.dock_menu.as_mut() {
                     let hit =
                         meridian_dock::menu_hit(&menu.rows, event.position.0, event.position.1);
@@ -32585,6 +32680,9 @@ impl RicePlate {
                 .iter()
                 .position(|d| d.surface.wl_surface() == &event.surface)
             {
+                if matches!(event.kind, PointerEventKind::Press { .. }) {
+                    self.close_panel_flyouts(qh);
+                }
                 match event.kind {
                     PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
                         if !self.meridian_drive_layers[d_idx].hovered {
@@ -33447,6 +33545,9 @@ impl RicePlate {
                 if self.file_layers[index].placed.is_none() {
                     continue;
                 }
+                if matches!(event.kind, PointerEventKind::Press { .. }) {
+                    self.close_panel_flyouts(qh);
+                }
                 let key = self.file_layers[index].entry.key.clone();
                 match event.kind {
                     PointerEventKind::Press {
@@ -33750,6 +33851,9 @@ impl RicePlate {
                 if self.icon_layers[index].placed.is_none() {
                     continue;
                 }
+                if matches!(event.kind, PointerEventKind::Press { .. }) {
+                    self.close_panel_flyouts(qh);
+                }
                 match event.kind {
                     PointerEventKind::Press {
                         button: BTN_RIGHT, ..
@@ -33962,6 +34066,9 @@ impl RicePlate {
                 .iter()
                 .position(|layer| &event.surface == layer.surface.wl_surface())
             {
+                if matches!(event.kind, PointerEventKind::Press { .. }) {
+                    self.close_panel_flyouts(qh);
+                }
                 // Every widget can be dragged; action widgets also click.
                 let size = self
                     .recipe
@@ -34141,6 +34248,8 @@ impl RicePlate {
                             if let Some(phantom_chrome::TaskbarHit::Window(i)) = phit {
                                 phantom_chrome::play_ui_sound("click");
                                 self.open_task_menu(i, event.position.0, None, qh);
+                            } else {
+                                self.close_panel_flyouts(qh);
                             }
                         }
                         PointerEventKind::Press {
@@ -34154,6 +34263,7 @@ impl RicePlate {
                                         self.redraw_phantom_taskbar(qh);
                                     }
                                     phantom_chrome::TaskbarHit::Window(i) => {
+                                        self.close_panel_flyouts(qh);
                                         phantom_chrome::play_ui_sound("focus");
                                         self.activate_group(i, ActivationSource::Pointer);
                                         self.redraw_phantom_taskbar(qh);
@@ -34164,6 +34274,8 @@ impl RicePlate {
                                         self.redraw_phantom_taskbar(qh);
                                     }
                                 }
+                            } else {
+                                self.close_panel_flyouts(qh);
                             }
                         }
                         _ => {}
@@ -34235,7 +34347,7 @@ impl RicePlate {
                         PointerEventKind::Press { button, .. }
                             if button == BTN_LEFT || button == BTN_RIGHT =>
                         {
-                            self.close_meridian_dock_menu();
+                            self.close_panel_flyouts(qh);
                             let entries = self.meridian_dock_entries();
                             let layout = meridian_dock::compute_layout(
                                 ew,
@@ -34376,9 +34488,11 @@ impl RicePlate {
                                 self.activate_action(TASKBAR_SEARCH, qh);
                             }
                             Some(Hit::TaskView) if button == BTN_LEFT => {
+                                self.close_panel_flyouts(qh);
                                 self.activate_action(TASKBAR_TASK_VIEW, qh);
                             }
                             Some(Hit::Action(index)) if button == BTN_LEFT => {
+                                self.close_panel_flyouts(qh);
                                 if let Some(action_id) = self
                                     .recipe
                                     .actions
@@ -34389,12 +34503,14 @@ impl RicePlate {
                                 }
                             }
                             Some(Hit::Task(index)) if button == BTN_LEFT => {
+                                self.close_panel_flyouts(qh);
                                 self.activate_group(index, ActivationSource::Pointer);
                             }
                             Some(Hit::Clock) if button == BTN_LEFT => {
                                 if self.recipe.has(Feature::Win10Taskbar)
                                     && event.position.0 >= f64::from(self.width.saturating_sub(8))
                                 {
+                                    self.close_panel_flyouts(qh);
                                     self.activate_action("show-desktop", qh);
                                 } else {
                                     self.toggle_calendar_for_panel(None, qh);
@@ -34403,7 +34519,9 @@ impl RicePlate {
                             Some(Hit::Status(widget)) => {
                                 self.open_luna_status_menu(widget, &event.surface, qh);
                             }
-                            _ => {}
+                            _ => {
+                                self.close_panel_flyouts(qh);
+                            }
                         }
                     }
                 }
@@ -34524,12 +34642,14 @@ impl RicePlate {
                                 self.open_luna_status_menu(widget, &event.surface, qh);
                             }
                             None => {
-                                self.close_meridian_menubar_dropdown(qh);
-                                self.close_control_center();
-                                self.close_notif_drawer();
-                                self.set_tray_popup_visible(false, qh);
+                                self.close_panel_flyouts(qh);
                             }
                         }
+                    }
+                    PointerEventKind::Press {
+                        button: BTN_RIGHT, ..
+                    } => {
+                        self.close_panel_flyouts(qh);
                     }
                     _ => {}
                 }
@@ -34720,42 +34840,54 @@ impl RicePlate {
                         && button == BTN_LEFT
                         && event.position.0 >= f64::from(strip)
                     {
+                        self.close_panel_flyouts(qh);
                         self.toggle_show_desktop(qh);
                         continue;
                     }
-                    if self.recipe.has(Feature::PhantomTopbar) && button == BTN_LEFT {
-                        if let Some(tab) = phantom_chrome::hit_topbar_tab(
-                            (panel_width, panel_height),
-                            event.position,
-                        ) {
-                            phantom_chrome::play_ui_sound("click");
-                            match tab {
-                                phantom_chrome::TopbarTab::Apps => {
-                                    self.toggle_menu_for_panel(mirror_index, qh);
+                    if self.recipe.has(Feature::PhantomTopbar) {
+                        if button == BTN_LEFT {
+                            if let Some(tab) = phantom_chrome::hit_topbar_tab(
+                                (panel_width, panel_height),
+                                event.position,
+                            ) {
+                                phantom_chrome::play_ui_sound("click");
+                                match tab {
+                                    phantom_chrome::TopbarTab::Apps => {
+                                        self.toggle_menu_for_panel(mirror_index, qh);
+                                    }
+                                    phantom_chrome::TopbarTab::Files => {
+                                        self.close_panel_flyouts(qh);
+                                        self.activate_action("documents", qh);
+                                    }
+                                    phantom_chrome::TopbarTab::Terminal => {
+                                        self.close_panel_flyouts(qh);
+                                        let _ = Command::new(ricebowl_cli_program())
+                                            .args(["de", "terminal", "--look", "phantom"])
+                                            .spawn();
+                                    }
+                                    phantom_chrome::TopbarTab::Network => {
+                                        self.close_panel_flyouts(qh);
+                                        let _ = Command::new(ricebowl_cli_program())
+                                            .args(["de", "settings", "--page", "network"])
+                                            .spawn();
+                                    }
+                                    phantom_chrome::TopbarTab::System => {
+                                        self.close_panel_flyouts(qh);
+                                        self.activate_action("settings", qh);
+                                    }
+                                    phantom_chrome::TopbarTab::Date => {
+                                        self.toggle_calendar_for_panel(mirror_index, qh);
+                                    }
+                                    phantom_chrome::TopbarTab::ControlCenter => {
+                                        self.toggle_control_center(&event.surface, mirror_index, qh);
+                                    }
                                 }
-                                phantom_chrome::TopbarTab::Files => {
-                                    self.activate_action("documents", qh);
-                                }
-                                phantom_chrome::TopbarTab::Terminal => {
-                                    let _ = Command::new(ricebowl_cli_program())
-                                        .args(["de", "terminal", "--look", "phantom"])
-                                        .spawn();
-                                }
-                                phantom_chrome::TopbarTab::Network => {
-                                    let _ = Command::new(ricebowl_cli_program())
-                                        .args(["de", "settings", "--page", "network"])
-                                        .spawn();
-                                }
-                                phantom_chrome::TopbarTab::System => {
-                                    self.activate_action("settings", qh);
-                                }
-                                phantom_chrome::TopbarTab::Date => {
-                                    self.toggle_calendar_for_panel(mirror_index, qh);
-                                }
-                                phantom_chrome::TopbarTab::ControlCenter => {
-                                    self.toggle_control_center(&event.surface, mirror_index, qh);
-                                }
+                            } else {
+                                self.close_panel_flyouts(qh);
                             }
+                            continue;
+                        } else if button == BTN_RIGHT {
+                            self.close_panel_flyouts(qh);
                             continue;
                         }
                     }
@@ -34825,7 +34957,10 @@ impl RicePlate {
                             }
                         }
                         Some(Hit::Search) => self.activate_action(TASKBAR_SEARCH, qh),
-                        Some(Hit::TaskView) => self.activate_action(TASKBAR_TASK_VIEW, qh),
+                        Some(Hit::TaskView) => {
+                            self.close_panel_flyouts(qh);
+                            self.activate_action(TASKBAR_TASK_VIEW, qh);
+                        }
                         Some(Hit::Launcher) => {
                             if self.focused_panel.as_ref() == Some(&event.surface) {
                                 self.focused_target = Some(KeyboardTarget::Launcher);
@@ -34854,6 +34989,7 @@ impl RicePlate {
                             }
                         }
                         Some(Hit::Action(index)) => {
+                            self.close_panel_flyouts(qh);
                             if self.focused_panel.as_ref() == Some(&event.surface) {
                                 self.focused_target = Some(KeyboardTarget::Action(index));
                                 self.request_redraw(qh);
@@ -34866,6 +35002,7 @@ impl RicePlate {
                         Some(Hit::Clock) => {
                             if button == BTN_LEFT {
                                 if self.recipe.has(Feature::ClockLunaFormat) {
+                                    self.close_panel_flyouts(qh);
                                     // P2-5 (D-T5): XP shows a date tooltip on hover and opens
                                     // Date and Time Properties on double-click (no Win10 month panel).
                                     if luna_clock_double_click(
@@ -34881,6 +35018,7 @@ impl RicePlate {
                             }
                         }
                         Some(Hit::Task(index)) => {
+                            self.close_panel_flyouts(qh);
                             if self.focused_panel.as_ref() == Some(&event.surface) {
                                 self.focused_target = Some(KeyboardTarget::Task(index));
                                 self.request_redraw(qh);
@@ -34888,6 +35026,7 @@ impl RicePlate {
                             self.activate_group(index, ActivationSource::Pointer);
                         }
                         Some(Hit::PreviousTasks) => {
+                            self.close_panel_flyouts(qh);
                             if let Some(view) = recipe::task_view(
                                 &self.recipe,
                                 panel_width,
@@ -34904,6 +35043,7 @@ impl RicePlate {
                             }
                         }
                         Some(Hit::NextTasks) => {
+                            self.close_panel_flyouts(qh);
                             if let Some(view) = recipe::task_view(
                                 &self.recipe,
                                 panel_width,
@@ -34921,6 +35061,7 @@ impl RicePlate {
                             }
                         }
                         None if button == BTN_LEFT => {
+                            self.close_panel_flyouts(qh);
                             // Clicking neutral taskbar space is an explicit
                             // keyboard-focus gesture, not an application
                             // launch. OnDemand panels alone are not guaranteed
@@ -35636,6 +35777,7 @@ impl Dispatch<ZwlrForeignToplevelHandleV1, ()> for RicePlate {
             let task = &mut state.tasks[index];
             let mut refresh = false;
             let mut application_activated = false;
+            let mut newly_activated = false;
             let mut settles = false;
             match event {
                 zwlr_foreign_toplevel_handle_v1::Event::OutputEnter { output } => {
@@ -35660,6 +35802,7 @@ impl Dispatch<ZwlrForeignToplevelHandleV1, ()> for RicePlate {
                         task.used = state.activations;
                         settles = true;
                     }
+                    newly_activated = window_state.active && !task.active;
                     task.fullscreen = fullscreen;
                     task.active = window_state.active;
                     task.minimized = window_state.minimized;
@@ -35686,6 +35829,9 @@ impl Dispatch<ZwlrForeignToplevelHandleV1, ()> for RicePlate {
             // than leaving a stale keyboard owner until its five-second TTL.
             if application_activated {
                 state.close_desktop_keyboard_focus();
+            }
+            if newly_activated && !state.dnd.dragging_out() {
+                state.close_panel_flyouts(qh);
             }
             if settles {
                 state.window_settles();

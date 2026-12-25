@@ -195,6 +195,18 @@ pub(crate) fn press_ends_focus_dismissal(dismissed: Option<Instant>, now: Instan
     dismissed.is_some_and(|at| now.saturating_duration_since(at) <= FOCUS_DISMISSAL_PRESS_WINDOW)
 }
 
+/// Like `press_ends_focus_dismissal`, but only consumes the click as a
+/// closing click when the panel button matches the popup target that just
+/// lost keyboard focus (e.g. clicking Volume closes Volume without reopening,
+/// whereas clicking Network right after Volume lost focus opens Network).
+pub(crate) fn same_target_ends_focus_dismissal<T: PartialEq>(
+    dismissed: Option<(T, Instant)>,
+    target: T,
+    now: Instant,
+) -> bool {
+    dismissed.is_some_and(|(was, at)| was == target && press_ends_focus_dismissal(Some(at), now))
+}
+
 /// How long a Start menu opened from the keyboard waits for the compositor to
 /// hand it the keyboard on its own before asking for an Exclusive grab.
 pub(crate) const MENU_FOCUS_GRACE: std::time::Duration = std::time::Duration::from_millis(250);
@@ -544,6 +556,42 @@ mod tests {
         // after losing focus elsewhere) opens the menu.
         assert!(!press_ends_focus_dismissal(
             Some(now),
+            now + FOCUS_DISMISSAL_PRESS_WINDOW + Duration::from_millis(1)
+        ));
+    }
+
+    #[test]
+    fn same_target_focus_dismissal_only_consumes_matching_button() {
+        let now = Instant::now();
+        assert!(!same_target_ends_focus_dismissal(None, Some("audio"), now));
+        assert!(same_target_ends_focus_dismissal(
+            Some((Some("audio"), now)),
+            Some("audio"),
+            now
+        ));
+        assert!(same_target_ends_focus_dismissal(
+            Some((Some("audio"), now)),
+            Some("audio"),
+            now + Duration::from_millis(50)
+        ));
+        assert!(same_target_ends_focus_dismissal(
+            Some((Some("audio"), now)),
+            Some("audio"),
+            now + FOCUS_DISMISSAL_PRESS_WINDOW
+        ));
+        assert!(!same_target_ends_focus_dismissal(
+            Some((Some("audio"), now)),
+            Some("network"),
+            now + Duration::from_millis(10)
+        ));
+        assert!(!same_target_ends_focus_dismissal(
+            Some((Some("audio"), now)),
+            None,
+            now + Duration::from_millis(10)
+        ));
+        assert!(!same_target_ends_focus_dismissal(
+            Some((Some("audio"), now)),
+            Some("audio"),
             now + FOCUS_DISMISSAL_PRESS_WINDOW + Duration::from_millis(1)
         ));
     }
