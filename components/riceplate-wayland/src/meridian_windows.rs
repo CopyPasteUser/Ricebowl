@@ -242,6 +242,15 @@ impl AppSwitcherState {
 }
 
 pub fn paint_app_switcher(canvas: &mut [u8], state: &AppSwitcherState, style: &PanelStyle) {
+    paint_app_switcher_animated(canvas, state, style, None);
+}
+
+pub fn paint_app_switcher_animated(
+    canvas: &mut [u8],
+    state: &AppSwitcherState,
+    style: &PanelStyle,
+    sel_x: Option<f32>,
+) {
     if let Some(grid) = state.classic {
         crate::luna_switcher::paint(canvas, grid, state, style);
         return;
@@ -281,36 +290,41 @@ pub fn paint_app_switcher(canvas: &mut [u8], state: &AppSwitcherState, style: &P
     }
 
     let active_idx = state.hovered.unwrap_or(state.selected);
+    if !state.apps.is_empty() {
+        let sel_tx = sel_x
+            .map(|x| x.round().max(0.0) as u32)
+            .unwrap_or_else(|| state.tile_x(active_idx))
+            .min(w.saturating_sub(SWITCHER_TILE));
+        let sel_ty = SWITCHER_PAD_TOP;
+        let mix = if is_dark { 0xffff_ffff } else { 0xff00_0000 };
+        let sel_edge = menu_chrome::premultiply(menu_chrome::blend(surface, mix, 85), 0xf2);
+        let sel_fill = menu_chrome::premultiply(menu_chrome::blend(surface, mix, 36), 0xec);
+        raster::fill_rounded_rect(
+            canvas,
+            w,
+            h,
+            sel_tx,
+            sel_ty,
+            SWITCHER_TILE,
+            SWITCHER_TILE,
+            14,
+            sel_edge,
+        );
+        raster::fill_rounded_rect(
+            canvas,
+            w,
+            h,
+            sel_tx + 1,
+            sel_ty + 1,
+            SWITCHER_TILE - 2,
+            SWITCHER_TILE - 2,
+            13,
+            sel_fill,
+        );
+    }
     for (i, app) in state.apps.iter().enumerate() {
         let tx = state.tile_x(i);
         let ty = SWITCHER_PAD_TOP;
-        if i == active_idx {
-            let mix = if is_dark { 0xffff_ffff } else { 0xff00_0000 };
-            let sel_edge = menu_chrome::premultiply(menu_chrome::blend(surface, mix, 85), 0xf2);
-            let sel_fill = menu_chrome::premultiply(menu_chrome::blend(surface, mix, 36), 0xec);
-            raster::fill_rounded_rect(
-                canvas,
-                w,
-                h,
-                tx,
-                ty,
-                SWITCHER_TILE,
-                SWITCHER_TILE,
-                14,
-                sel_edge,
-            );
-            raster::fill_rounded_rect(
-                canvas,
-                w,
-                h,
-                tx + 1,
-                ty + 1,
-                SWITCHER_TILE - 2,
-                SWITCHER_TILE - 2,
-                13,
-                sel_fill,
-            );
-        }
         let ix = tx + (SWITCHER_TILE - SWITCHER_ICON) / 2;
         let iy = ty + (SWITCHER_TILE - SWITCHER_ICON) / 2;
         draw_app_icon_or_monogram(
@@ -593,6 +607,19 @@ pub fn paint_mission_control_with_previews(
     style: &PanelStyle,
     previews: &[Option<std::rc::Rc<crate::window_preview::Preview>>],
 ) {
+    paint_mission_control_animated(canvas, state, style, previews, 1.0, None);
+}
+
+pub fn paint_mission_control_animated(
+    canvas: &mut [u8],
+    state: &MissionControlState,
+    style: &PanelStyle,
+    previews: &[Option<std::rc::Rc<crate::window_preview::Preview>>],
+    progress: f32,
+    closing_target: Option<usize>,
+) {
+    let p = progress.clamp(0.0, 1.0);
+    let eased = crate::anim::ease_out_quint(p);
     let (w, h) = (state.width, state.height);
     let is_dark = style.active_scheme == ColorScheme::Dark;
     let (surface, border, ink, accent) = if style.has(crate::recipe::Feature::Win10Taskbar) {
@@ -612,12 +639,41 @@ pub fn paint_mission_control_with_previews(
     };
 
     // Matte dimmed full-screen backdrop (premultiplied dark veil over desktop).
-    raster::fill_rect(canvas, w, h, 0, 0, w, h, 0xd014_1820);
+    canvas.fill(0);
+    let veil_a = (208.0_f32 * eased).round() as u8;
+    raster::fill_rect(
+        canvas,
+        w,
+        h,
+        0,
+        0,
+        w,
+        h,
+        menu_chrome::premultiply(0xff14_1820, veil_a),
+    );
 
-    // Top Spaces strip band
-    raster::fill_rect(canvas, w, h, 0, 0, w, 86, 0xe81e_2430);
+    // Top Spaces strip band slides down cleanly from the top edge.
+    let strip_shift = ((1.0 - eased) * 86.0).round() as i32;
+    let strip_h = 86_i32 - strip_shift;
+    if strip_h > 0 {
+        raster::fill_rect(
+            canvas,
+            w,
+            h,
+            0,
+            0,
+            w,
+            strip_h as u32,
+            menu_chrome::premultiply(0xff1e_2430, (232.0_f32 * eased).round() as u8),
+        );
+    }
     let (pills, add_rect, rem_rect) = state.space_rects();
     for (i, &(rx, ry, rw, rh)) in pills.iter().enumerate() {
+        let shifted_y = ry as i32 - strip_shift;
+        if shifted_y + rh as i32 <= 0 {
+            continue;
+        }
+        let ry = shifted_y.max(0) as u32;
         let active = i == state.active_space;
         let hovered = state.hovered == Some(MissionHit::Space(i));
         let bg = if active {
@@ -644,26 +700,34 @@ pub fn paint_mission_control_with_previews(
     // Add Space (+)
     {
         let (rx, ry, rw, rh) = add_rect;
-        let enabled = state.spaces_count < MAX_SPACES;
-        let bg = if state.hovered == Some(MissionHit::AddSpace) && enabled {
-            accent
-        } else {
-            0xff2b_3342
-        };
-        raster::fill_rounded_rect(canvas, w, h, rx, ry, rw, rh, 8, bg);
-        let fg = if enabled { 0xffff_ffff } else { 0xff70_7888 };
-        raster::fill_rect(canvas, w, h, rx + 10, ry + rh / 2, 12, 2, fg);
-        raster::fill_rect(canvas, w, h, rx + rw / 2 - 1, ry + 10, 2, 12, fg);
+        let shifted_y = ry as i32 - strip_shift;
+        if shifted_y + rh as i32 > 0 {
+            let ry = shifted_y.max(0) as u32;
+            let enabled = state.spaces_count < MAX_SPACES;
+            let bg = if state.hovered == Some(MissionHit::AddSpace) && enabled {
+                accent
+            } else {
+                0xff2b_3342
+            };
+            raster::fill_rounded_rect(canvas, w, h, rx, ry, rw, rh, 8, bg);
+            let fg = if enabled { 0xffff_ffff } else { 0xff70_7888 };
+            raster::fill_rect(canvas, w, h, rx + 10, ry + rh / 2, 12, 2, fg);
+            raster::fill_rect(canvas, w, h, rx + rw / 2 - 1, ry + 10, 2, 12, fg);
+        }
     }
     // Remove Space (-)
     if let Some((rx, ry, rw, rh)) = rem_rect {
-        let bg = if state.hovered == Some(MissionHit::RemoveSpace) {
-            0xffc0_392b
-        } else {
-            0xff2b_3342
-        };
-        raster::fill_rounded_rect(canvas, w, h, rx, ry, rw, rh, 8, bg);
-        raster::fill_rect(canvas, w, h, rx + 10, ry + rh / 2, 12, 2, 0xffff_ffff);
+        let shifted_y = ry as i32 - strip_shift;
+        if shifted_y + rh as i32 > 0 {
+            let ry = shifted_y.max(0) as u32;
+            let bg = if state.hovered == Some(MissionHit::RemoveSpace) {
+                0xffc0_392b
+            } else {
+                0xff2b_3342
+            };
+            raster::fill_rounded_rect(canvas, w, h, rx, ry, rw, rh, 8, bg);
+            raster::fill_rect(canvas, w, h, rx + 10, ry + rh / 2, 12, 2, 0xffff_ffff);
+        }
     }
 
     if state.cards.is_empty() {
@@ -681,7 +745,47 @@ pub fn paint_mission_control_with_previews(
         );
     } else {
         for (idx, card) in state.cards.iter().enumerate() {
-            let (cx, cy, cw, ch) = card.rect;
+            let (fx, fy, fw, fh) = card.rect;
+            let (cx, cy, cw, ch) = if eased >= 0.999 {
+                let selected = idx == state.selected || state.hovered == Some(MissionHit::Card(idx));
+                (
+                    fx,
+                    if selected { fy.saturating_sub(2) } else { fy },
+                    fw,
+                    fh,
+                )
+            } else if closing_target == Some(idx) {
+                let tx = (w / 10) as f32;
+                let ty = (h / 10) as f32;
+                let tw = ((w * 8 / 10).max(fw)) as f32;
+                let th = ((h * 8 / 10).max(fh)) as f32;
+                let lerp = |a: f32, b: f32| (a + (b - a) * eased).round().max(0.0) as u32;
+                (
+                    lerp(tx, fx as f32),
+                    lerp(ty, fy as f32),
+                    lerp(tw, fw as f32).min(w),
+                    lerp(th, fh as f32).min(h),
+                )
+            } else {
+                let ow = (fw as f32 * 1.30).min(w as f32);
+                let oh = (fh as f32 * 1.30).min(h as f32);
+                let fcx = fx as f32 + fw as f32 * 0.5;
+                let fcy = fy as f32 + fh as f32 * 0.5;
+                let ocx = fcx + (w as f32 * 0.5 - fcx) * 0.35;
+                let ocy = fcy + (h as f32 * 0.5 - fcy) * 0.35;
+                let ox = (ocx - ow * 0.5).max(0.0);
+                let oy = (ocy - oh * 0.5).max(0.0);
+                let lerp = |a: f32, b: f32| (a + (b - a) * eased).round().max(0.0) as u32;
+                (
+                    lerp(ox, fx as f32),
+                    lerp(oy, fy as f32),
+                    lerp(ow, fw as f32).min(w),
+                    lerp(oh, fh as f32).min(h),
+                )
+            };
+            if cw < 4 || ch < 30 {
+                continue;
+            }
             let selected = idx == state.selected || state.hovered == Some(MissionHit::Card(idx));
             if selected {
                 raster::fill_rounded_rect(
@@ -819,18 +923,23 @@ pub fn paint_mission_control_with_previews(
         }
     }
 
-    let hint = t("Press Esc to close");
-    let hint_w = rice_text_width(hint, style);
-    draw_rice_text(
-        canvas,
-        w,
-        h,
-        w.saturating_sub(hint_w) / 2,
-        h.saturating_sub(104),
-        hint,
-        0xffb8_c2d4,
-        style,
-    );
+    if eased > 0.35 {
+        let hint = t("Press Esc to close");
+        let hint_w = rice_text_width(hint, style);
+        draw_rice_text(
+            canvas,
+            w,
+            h,
+            w.saturating_sub(hint_w) / 2,
+            h.saturating_sub(104),
+            hint,
+            0xffb8_c2d4,
+            style,
+        );
+    }
+    if p < 1.0 {
+        crate::anim::scale_alpha(canvas, eased.sqrt());
+    }
 }
 
 // ---- Hot Corners (M5-2, default all Off) -----------------------------------
@@ -1254,5 +1363,43 @@ mod tests {
         assert_eq!(loaded, custom);
         assert_eq!(loaded.active_corners().len(), 2);
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn switcher_and_mission_control_animate_without_panicking() {
+        let style = crate::recipe::load("meridian").unwrap();
+        let wins = vec![
+            WindowSnapshot {
+                index: 0,
+                app_id: "foot".into(),
+                title: "Terminal".into(),
+                active: true,
+                minimized: false,
+                maximized: false,
+            },
+            WindowSnapshot {
+                index: 1,
+                app_id: "waterfox".into(),
+                title: "Browser".into(),
+                active: false,
+                minimized: false,
+                maximized: true,
+            },
+        ];
+        let switcher = AppSwitcherState::build(&wins, &[]).unwrap();
+        let (sw, sh) = switcher.size();
+        let mut s_buf = vec![0u8; (sw * sh * 4) as usize];
+        let mid_x = (switcher.tile_x(0) + switcher.tile_x(1)) as f32 * 0.5;
+        paint_app_switcher_animated(&mut s_buf, &switcher, &style, Some(mid_x));
+        assert!(s_buf.iter().any(|&b| b != 0));
+
+        let mc = MissionControlState::build(1024, 768, 2, 0, &wins, &[]);
+        for (p, target) in [(0.0, None), (0.5, None), (1.0, None), (0.4, Some(0))] {
+            let mut m_buf = vec![0u8; (1024 * 768 * 4) as usize];
+            paint_mission_control_animated(&mut m_buf, &mc, &style, &[], p, target);
+            if p > 0.0 {
+                assert!(m_buf.iter().any(|&b| b != 0));
+            }
+        }
     }
 }

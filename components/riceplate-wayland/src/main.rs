@@ -1816,6 +1816,12 @@ fn main() -> Result<(), Box<dyn Error>> {
         win10_pins,
         win10_start: win10_start_menu::State::default(),
         win10_start_requested: None,
+        menu_fade: anim::Tween::new(Instant::now(), Duration::ZERO, true),
+        win10_rail_slide: anim::Slide::with_duration(0.0, anim::WIN10_RAIL_SLIDE),
+        win10_letter_fade: anim::Tween::new(Instant::now(), Duration::ZERO, true),
+        calendar_fade: anim::Tween::new(Instant::now(), Duration::ZERO, true),
+        tray_popup_fade: anim::Tween::new(Instant::now(), Duration::ZERO, true),
+        dock_window_pulse: std::collections::HashMap::new(),
         app_press: None,
         pool: None,
         width: 0,
@@ -2460,6 +2466,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             (!app.app_launches.is_empty() || !app.helper_launches.is_empty())
                 .then_some(Duration::from_millis(250)),
             (!app.dock_launching.is_empty()).then_some(anim::FRAME),
+            (!app.dock_window_pulse.is_empty()).then_some(anim::FRAME),
             // One wake-up per frame only while Spotlight or Launchpad fades in; idle = none.
             app.overlay_fading(Instant::now()).then_some(anim::FRAME),
             (app.dock_slide_animating(Instant::now()) || app.dock_slide_collapse)
@@ -2536,28 +2543,106 @@ fn main() -> Result<(), Box<dyn Error>> {
             }
         }
         if app.overlay_fading(Instant::now()) {
-            app.redraw_spotlight();
-            app.redraw_launchpad();
-            app.redraw_control_center();
-            app.redraw_mission_control();
-            app.redraw_meridian_menubar_dropdown();
-            app.redraw_meridian_desktop_menu();
-            app.redraw_notif_drawer();
-            app.redraw_app_switcher();
-            app.redraw_meridian_dock_menu();
+            let now = Instant::now();
+            if app.mission_control.as_ref().is_some_and(|l| {
+                l.closing.is_some_and(|(t, _)| !t.active(now))
+            }) {
+                app.close_mission_control();
+            }
+            if app.spotlight.as_ref().is_some_and(|l| l.fade.active(now)) {
+                app.redraw_spotlight();
+            }
             if app
-                .task_menu
+                .launchpad
                 .as_ref()
-                .is_some_and(|l| l.fade.active(Instant::now()))
+                .is_some_and(|l| l.fade.active(now) || l.page_slide.is_some())
             {
+                app.redraw_launchpad();
+            }
+            if app
+                .control_center
+                .as_ref()
+                .is_some_and(|l| l.fade.active(now))
+            {
+                app.redraw_control_center();
+            }
+            if app
+                .mission_control
+                .as_ref()
+                .is_some_and(|l| l.fade.active(now) || l.closing.is_some())
+            {
+                app.redraw_mission_control();
+            }
+            if app
+                .menubar_dropdown
+                .as_ref()
+                .is_some_and(|l| l.fade.active(now))
+            {
+                app.redraw_meridian_menubar_dropdown();
+            }
+            if app
+                .meridian_desktop_menu
+                .as_ref()
+                .is_some_and(|l| l.fade.active(now))
+            {
+                app.redraw_meridian_desktop_menu();
+            }
+            if app
+                .notif_drawer
+                .as_ref()
+                .is_some_and(|l| l.fade.active(now))
+            {
+                app.redraw_notif_drawer();
+            }
+            if app
+                .app_switcher
+                .as_ref()
+                .is_some_and(|l| l.fade.active(now) || l.sel_slide.active(now))
+            {
+                app.redraw_app_switcher();
+            }
+            if app.dock_menu.as_ref().is_some_and(|l| l.fade.active(now)) {
+                app.redraw_meridian_dock_menu();
+            }
+            if app.task_menu.as_ref().is_some_and(|l| l.fade.active(now)) {
                 app.redraw_task_menu();
             }
             if app
                 .luna_dialog
                 .as_ref()
-                .is_some_and(|l| l.fade.active(Instant::now()))
+                .is_some_and(|l| l.fade.active(now))
             {
                 app.redraw_luna_dialog();
+            }
+            if app.menu_state.visible
+                && (app.menu_fade.active(now)
+                    || app.win10_rail_slide.active(now)
+                    || app.win10_letter_fade.active(now))
+            {
+                app.redraw_menu(&qh);
+            }
+            if app.calendar_state.visible && app.calendar_fade.active(now) {
+                app.redraw_calendar(&qh);
+            }
+            if app.tray_popup_open() && app.tray_popup_fade.active(now) {
+                app.redraw_tray_popup();
+            }
+            if app.tooltip.as_ref().is_some_and(|l| l.fade.active(now)) {
+                app.redraw_tooltip();
+            }
+            if app
+                .meridian_modal
+                .as_ref()
+                .is_some_and(|l| l.fade.active(now))
+            {
+                app.redraw_meridian_modal();
+            }
+            if app
+                .meridian_info_sheet
+                .as_ref()
+                .is_some_and(|l| l.fade.active(now))
+            {
+                app.redraw_meridian_info_sheet();
             }
         }
         if !startup_trimmed && Instant::now() >= startup_trim_at {
@@ -2628,6 +2713,12 @@ fn main() -> Result<(), Box<dyn Error>> {
         if !app.dock_launching.is_empty() {
             let entries = app.meridian_dock_entries();
             meridian_dock::prune_launching(&mut app.dock_launching, &entries, Instant::now());
+            app.redraw_meridian_dock(&qh);
+        }
+        if !app.dock_window_pulse.is_empty() {
+            let now = Instant::now();
+            app.dock_window_pulse
+                .retain(|_, (started, dir)| meridian_dock::window_pulse_offset(*started, *dir, now).is_some());
             app.redraw_meridian_dock(&qh);
         }
         if std::mem::take(&mut app.panel_ring_stale) {
@@ -3291,6 +3382,7 @@ struct TooltipLayer {
     pictures: Option<win10_switcher::Grid>,
     /// Pointer x and panel mirror the card was placed for (re-placement).
     anchor: (f64, Option<usize>),
+    fade: anim::Tween,
 }
 
 struct TaskMenuLayer {
@@ -3350,6 +3442,7 @@ struct MeridianModalLayer {
     pool: Option<SlotPool>,
     configured: bool,
     modal: meridian_menubar::MeridianModal,
+    fade: anim::Tween,
 }
 
 struct MeridianAppSwitcherLayer {
@@ -3359,6 +3452,7 @@ struct MeridianAppSwitcherLayer {
     state: meridian_windows::AppSwitcherState,
     phantom_size: Option<(u32, u32)>,
     fade: anim::Tween,
+    sel_slide: anim::Slide,
 }
 
 struct MeridianMissionControlLayer {
@@ -3367,6 +3461,7 @@ struct MeridianMissionControlLayer {
     configured: bool,
     state: meridian_windows::MissionControlState,
     fade: anim::Tween,
+    closing: Option<(anim::Tween, Option<usize>)>,
 }
 
 struct MeridianHotCornerLayer {
@@ -3445,6 +3540,7 @@ struct MeridianInfoSheetLayer {
     pool: Option<SlotPool>,
     configured: bool,
     state: meridian_desktop::InfoSheetState,
+    fade: anim::Tween,
 }
 
 struct MeridianDriveLayer {
@@ -3858,6 +3954,12 @@ struct RicePlate {
     win10_start: win10_start_menu::State,
     /// Size last asked for; a compositor that grants another is not asked again.
     win10_start_requested: Option<(u32, u32)>,
+    menu_fade: anim::Tween,
+    win10_rail_slide: anim::Slide,
+    win10_letter_fade: anim::Tween,
+    calendar_fade: anim::Tween,
+    tray_popup_fade: anim::Tween,
+    dock_window_pulse: std::collections::HashMap<String, (Instant, i8)>,
     /// Held left button on an application of a finder.
     app_press: Option<app_drag::Press>,
     pool: Option<SlotPool>,
@@ -6053,6 +6155,7 @@ impl RicePlate {
                 eprintln!("RicePlate tooltip shown text={text:?}");
             }
         }
+        let fade_instant = self.recipe.look.reduce_motion || (card.is_none() && pictures.is_none());
         self.tooltip = Some(TooltipLayer {
             surface,
             pool: None,
@@ -6062,6 +6165,7 @@ impl RicePlate {
             card,
             pictures,
             anchor: (pointer_x, mirror),
+            fade: anim::Tween::new(Instant::now(), Duration::from_millis(130), fade_instant),
         });
     }
 
@@ -6125,6 +6229,17 @@ impl RicePlate {
                 &self.recipe,
             );
         });
+        let now = Instant::now();
+        if tip.fade.active(now) {
+            let max_px = (10 * plan.scale120 / 120) as usize;
+            anim::slide_up_fade(
+                canvas,
+                pw as usize,
+                ph as usize,
+                max_px,
+                tip.fade.progress(now),
+            );
+        }
         let surface = tip.surface.wl_surface();
         self.surface_scales.apply(surface, (w, h), plan);
         surface.damage_buffer(0, 0, pw as i32, ph as i32);
@@ -6627,12 +6742,33 @@ impl RicePlate {
                 return;
             }
             if *button == BTN_LEFT {
+                if win10_start_menu::hit_hamburger(size, position) {
+                    self.win10_start.rail_open = !self.win10_start.rail_open;
+                    self.win10_rail_slide.retarget(
+                        Instant::now(),
+                        if self.win10_start.rail_open { 1.0 } else { 0.0 },
+                        self.recipe.look.reduce_motion,
+                    );
+                    return self.redraw_menu(qh);
+                }
+                if self.win10_start.rail_open
+                    && position.0 >= f64::from(win10_start_menu::RAIL_EXPANDED_WIDTH)
+                {
+                    self.win10_start.rail_open = false;
+                    self.win10_rail_slide
+                        .retarget(Instant::now(), 0.0, self.recipe.look.reduce_motion);
+                }
                 let letter = self.with_win10_start(|start, apps, searching| {
                     start
                         .letter_at(apps, searching, size, position)
                         .filter(|_| start.open_letter_grid(apps, searching))
                 });
                 if letter.is_some() {
+                    self.win10_letter_fade = anim::Tween::new(
+                        Instant::now(),
+                        Duration::from_millis(140),
+                        self.recipe.look.reduce_motion,
+                    );
                     return self.redraw_menu(qh);
                 }
             }
@@ -7135,7 +7271,18 @@ impl RicePlate {
         raster::with_paint_scale(plan.scale120, || {
             paint_task_menu(canvas, &self.recipe, rows, selected, hovered)
         });
-        anim::scale_alpha(canvas, menu.fade.fade(Instant::now()));
+        if self.recipe.has(Feature::Win10Taskbar) {
+            let max_px = (14 * plan.scale120 / 120) as usize;
+            anim::slide_up_fade(
+                canvas,
+                plan.buffer.0 as usize,
+                plan.buffer.1 as usize,
+                max_px,
+                menu.fade.progress(Instant::now()),
+            );
+        } else {
+            anim::scale_alpha(canvas, menu.fade.fade(Instant::now()));
+        }
         let surface = menu.surface.wl_surface();
         self.surface_scales.apply(surface, (w, h), plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
@@ -8162,7 +8309,14 @@ impl RicePlate {
         raster::with_paint_scale(plan.scale120, || {
             meridian_dock::paint_menu(canvas, width, height, &menu.rows, highlighted, &self.recipe);
         });
-        anim::scale_alpha(canvas, menu.fade.fade(Instant::now()));
+        let max_px = (10 * plan.scale120 / 120) as usize;
+        anim::slide_up_fade(
+            canvas,
+            plan.buffer.0 as usize,
+            plan.buffer.1 as usize,
+            max_px,
+            menu.fade.progress(Instant::now()),
+        );
         self.surface_scales.apply(surface, (width, height), plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if buffer.attach_to(surface).is_ok() {
@@ -8416,6 +8570,7 @@ impl RicePlate {
         bar_width: u32,
         qh: &QueueHandle<Self>,
     ) {
+        let switching = self.menubar_dropdown.is_some();
         self.close_panel_flyouts(qh);
         let ctx = self.meridian_active_app_context();
         let rows = match kind {
@@ -8489,8 +8644,8 @@ impl RicePlate {
             opened_by_hover: false,
             fade: anim::Tween::new(
                 Instant::now(),
-                anim::FADE_IN,
-                self.recipe.look.reduce_motion,
+                anim::MACOS_MENU_POP,
+                self.recipe.look.reduce_motion || switching,
             ),
         });
         self.menubar_dropdown_focused = false;
@@ -8600,12 +8755,12 @@ impl RicePlate {
             );
         });
         if self.recipe.has(Feature::MeridianDock) {
-            let max_px = (10 * plan.scale120 / 120) as usize;
-            anim::slide_down_fade(
+            anim::scale_in_fade(
                 canvas,
                 plan.buffer.0 as usize,
                 plan.buffer.1 as usize,
-                max_px,
+                0.96,
+                (0.5, 0.0),
                 menu.fade.progress(Instant::now()),
             );
         } else {
@@ -8653,6 +8808,11 @@ impl RicePlate {
             pool: None,
             configured: false,
             modal,
+            fade: anim::Tween::new(
+                Instant::now(),
+                anim::MACOS_MENU_POP,
+                self.recipe.look.reduce_motion,
+            ),
         });
         self.meridian_modal_focused = false;
     }
@@ -8686,6 +8846,14 @@ impl RicePlate {
         raster::with_paint_scale(plan.scale120, || {
             meridian_menubar::paint_modal(canvas, &layer.modal, &self.recipe);
         });
+        anim::scale_in_fade(
+            canvas,
+            plan.buffer.0 as usize,
+            plan.buffer.1 as usize,
+            0.94,
+            (0.5, 0.5),
+            layer.fade.progress(Instant::now()),
+        );
         self.surface_scales.apply(surface, (width, height), plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if buffer.attach_to(surface).is_ok() {
@@ -8960,9 +9128,21 @@ impl RicePlate {
             .collect()
     }
 
+    fn sync_app_switcher_slide(&mut self) {
+        if let Some(layer) = self.app_switcher.as_mut() {
+            let idx = layer.state.hovered.unwrap_or(layer.state.selected);
+            layer.sel_slide.retarget(
+                Instant::now(),
+                layer.state.tile_x(idx) as f32,
+                self.recipe.look.reduce_motion,
+            );
+        }
+    }
+
     fn open_or_step_app_switcher(&mut self, qh: &QueueHandle<Self>) {
         if let Some(layer) = self.app_switcher.as_mut() {
             layer.state.step(1);
+            self.sync_app_switcher_slide();
             self.redraw_app_switcher();
             return;
         }
@@ -9045,6 +9225,7 @@ impl RicePlate {
         surface.set_exclusive_zone(-1);
         surface.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
         surface.commit();
+        let sel_init = state.tile_x(state.hovered.unwrap_or(state.selected)) as f32;
         self.app_switcher = Some(MeridianAppSwitcherLayer {
             surface,
             pool: None,
@@ -9053,9 +9234,10 @@ impl RicePlate {
             phantom_size,
             fade: anim::Tween::new(
                 Instant::now(),
-                Duration::from_millis(120),
+                anim::MACOS_MENU_POP,
                 self.recipe.look.reduce_motion,
             ),
+            sel_slide: anim::Slide::with_duration(sel_init, anim::MACOS_SWITCHER_SLIDE),
         });
         self.app_switcher_focused = false;
     }
@@ -9069,6 +9251,7 @@ impl RicePlate {
             if let Some(layer) = self.app_switcher.as_mut() {
                 layer.state.step(if back { -1 } else { 1 });
             }
+            self.sync_app_switcher_slide();
             self.redraw_app_switcher();
             return;
         }
@@ -9083,6 +9266,8 @@ impl RicePlate {
             if back {
                 layer.state.selected = 0;
                 layer.state.step(-1);
+                let idx = layer.state.hovered.unwrap_or(layer.state.selected);
+                layer.sel_slide.snap(layer.state.tile_x(idx) as f32);
             }
             self.app_switcher_hold_alt = true;
         }
@@ -9115,6 +9300,8 @@ impl RicePlate {
         ) else {
             return;
         };
+        let now = Instant::now();
+        let sel_x = layer.sel_slide.value(now);
         raster::with_paint_scale(plan.scale120, || {
             if self.recipe.has(Feature::PhantomTopbar) {
                 phantom_chrome::paint_app_switcher(
@@ -9124,10 +9311,31 @@ impl RicePlate {
                     &self.recipe,
                 );
             } else {
-                meridian_windows::paint_app_switcher(canvas, &layer.state, &self.recipe);
+                meridian_windows::paint_app_switcher_animated(
+                    canvas,
+                    &layer.state,
+                    &self.recipe,
+                    Some(sel_x),
+                );
             }
         });
-        anim::scale_alpha(canvas, layer.fade.fade(Instant::now()));
+        if self.recipe.has(Feature::PhantomTopbar) {
+            anim::scale_alpha(canvas, layer.fade.fade(now));
+        } else {
+            let start_scale = if layer.state.pictures.is_some() {
+                0.96
+            } else {
+                0.94
+            };
+            anim::scale_in_fade(
+                canvas,
+                plan.buffer.0 as usize,
+                plan.buffer.1 as usize,
+                start_scale,
+                (0.5, 0.5),
+                layer.fade.progress(now),
+            );
+        }
         self.surface_scales.apply(surface, (width, height), plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if buffer.attach_to(surface).is_ok() {
@@ -9178,7 +9386,7 @@ impl RicePlate {
 
     fn toggle_mission_control(&mut self, qh: &QueueHandle<Self>) {
         if self.mission_control.is_some() {
-            self.close_mission_control();
+            self.begin_close_mission_control(None);
             return;
         }
         self.close_meridian_menubar_dropdown(qh);
@@ -9225,11 +9433,31 @@ impl RicePlate {
             state,
             fade: anim::Tween::new(
                 Instant::now(),
-                anim::FADE_IN,
+                anim::MACOS_EXPOSE,
                 self.recipe.look.reduce_motion,
             ),
+            closing: None,
         });
         self.mission_control_focused = false;
+    }
+
+    fn begin_close_mission_control(&mut self, target: Option<usize>) {
+        let should_instant = self.recipe.look.reduce_motion
+            || self
+                .mission_control
+                .as_ref()
+                .is_none_or(|l| l.state.ten || l.closing.is_some());
+        if should_instant {
+            self.close_mission_control();
+            return;
+        }
+        if let Some(layer) = self.mission_control.as_mut() {
+            layer.closing = Some((
+                anim::Tween::new(Instant::now(), anim::MACOS_EXPOSE_CLOSE, false),
+                target,
+            ));
+        }
+        self.redraw_mission_control();
     }
 
     fn close_mission_control(&mut self) {
@@ -9274,19 +9502,35 @@ impl RicePlate {
             } else {
                 Vec::new()
             };
+        let now = Instant::now();
+        let (progress, closing_target) = match layer.closing {
+            Some((tween, target)) => (1.0 - tween.progress(now), target),
+            None => (layer.fade.progress(now), None),
+        };
         raster::with_paint_scale(plan.scale120, || {
             if layer.state.ten {
                 win10_task_view::paint_with_previews(canvas, &layer.state, &self.recipe, &previews);
             } else {
-                meridian_windows::paint_mission_control_with_previews(
+                meridian_windows::paint_mission_control_animated(
                     canvas,
                     &layer.state,
                     &self.recipe,
                     &previews,
+                    progress,
+                    closing_target,
                 );
             }
         });
-        anim::scale_alpha(canvas, layer.fade.fade(Instant::now()));
+        if layer.state.ten {
+            anim::scale_in_fade(
+                canvas,
+                plan.buffer.0 as usize,
+                plan.buffer.1 as usize,
+                0.96,
+                (0.5, 0.5),
+                progress,
+            );
+        }
         self.surface_scales.apply(surface, (width, height), plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if buffer.attach_to(surface).is_ok() {
@@ -9300,18 +9544,17 @@ impl RicePlate {
             .as_ref()
             .and_then(|l| l.state.cards.get(card_idx))
             .map(|c| c.window_index);
-        self.close_mission_control();
-        let Some(win_idx) = win_idx else {
-            return;
-        };
-        if let Some(task) = self.tasks.get(win_idx) {
-            if task.minimized {
-                task.handle.unset_minimized();
-            }
-            if let Some(seat) = self.seat_assignments.activation_seat_for(source) {
-                task.handle.activate(seat);
+        if let Some(win_idx) = win_idx {
+            if let Some(task) = self.tasks.get(win_idx) {
+                if task.minimized {
+                    task.handle.unset_minimized();
+                }
+                if let Some(seat) = self.seat_assignments.activation_seat_for(source) {
+                    task.handle.activate(seat);
+                }
             }
         }
+        self.begin_close_mission_control(Some(card_idx));
     }
 
     fn sync_hot_corners(&mut self, qh: &QueueHandle<Self>) {
@@ -9452,7 +9695,7 @@ impl RicePlate {
             source_surface: source.clone(),
             fade: anim::Tween::new(
                 Instant::now(),
-                anim::FADE_IN,
+                anim::MACOS_CONTROL_CENTER,
                 self.recipe.look.reduce_motion || self.recipe.has(Feature::PhantomTopbar),
             ),
         });
@@ -9562,12 +9805,12 @@ impl RicePlate {
         if is_phantom_cc {
             anim::scale_alpha(canvas, cc.fade.fade(Instant::now()));
         } else {
-            let max_px = (12 * plan.scale120 / 120) as usize;
-            anim::slide_down_fade(
+            anim::scale_in_fade(
                 canvas,
                 plan.buffer.0 as usize,
                 plan.buffer.1 as usize,
-                max_px,
+                0.94,
+                (1.0, 0.0),
                 cc.fade.progress(Instant::now()),
             );
         }
@@ -10034,7 +10277,11 @@ impl RicePlate {
             height,
             fade: anim::Tween::new(
                 Instant::now(),
-                anim::FADE_IN,
+                if ten {
+                    anim::WIN10_SLIDE
+                } else {
+                    anim::MACOS_MENU_POP
+                },
                 self.recipe.look.reduce_motion,
             ),
         });
@@ -10089,7 +10336,7 @@ impl RicePlate {
             win10_search::paint(canvas, height, &sp.state, view, &prefs, &self.recipe);
         });
         if sp.ten.is_some() {
-            let max_px = (18 * plan.scale120 / 120) as usize;
+            let max_px = (24 * plan.scale120 / 120) as usize;
             anim::slide_up_fade(
                 canvas,
                 plan.buffer.0 as usize,
@@ -10098,12 +10345,12 @@ impl RicePlate {
                 sp.fade.progress(Instant::now()),
             );
         } else {
-            let max_px = (12 * plan.scale120 / 120) as usize;
-            anim::slide_down_fade(
+            anim::scale_in_fade(
                 canvas,
                 plan.buffer.0 as usize,
                 plan.buffer.1 as usize,
-                max_px,
+                0.94,
+                (0.5, 0.4),
                 sp.fade.progress(Instant::now()),
             );
         }
@@ -10220,7 +10467,7 @@ impl RicePlate {
             state,
             fade: anim::Tween::new(
                 Instant::now(),
-                anim::FADE_IN,
+                anim::MACOS_EXPOSE,
                 self.recipe.look.reduce_motion,
             ),
         });
@@ -10241,7 +10488,7 @@ impl RicePlate {
             || self
                 .mission_control
                 .as_ref()
-                .is_some_and(|l| l.fade.active(now))
+                .is_some_and(|l| l.fade.active(now) || l.closing.is_some())
             || self
                 .menubar_dropdown
                 .as_ref()
@@ -10257,11 +10504,26 @@ impl RicePlate {
             || self
                 .app_switcher
                 .as_ref()
-                .is_some_and(|l| l.fade.active(now))
+                .is_some_and(|l| l.fade.active(now) || l.sel_slide.active(now))
             || self.dock_menu.as_ref().is_some_and(|l| l.fade.active(now))
             || self.task_menu.as_ref().is_some_and(|l| l.fade.active(now))
             || self
                 .luna_dialog
+                .as_ref()
+                .is_some_and(|l| l.fade.active(now))
+            || (self.menu_state.visible
+                && (self.menu_fade.active(now)
+                    || self.win10_rail_slide.active(now)
+                    || self.win10_letter_fade.active(now)))
+            || (self.calendar_state.visible && self.calendar_fade.active(now))
+            || (self.tray_popup_open() && self.tray_popup_fade.active(now))
+            || self.tooltip.as_ref().is_some_and(|l| l.fade.active(now))
+            || self
+                .meridian_modal
+                .as_ref()
+                .is_some_and(|l| l.fade.active(now))
+            || self
+                .meridian_info_sheet
                 .as_ref()
                 .is_some_and(|l| l.fade.active(now))
     }
@@ -10386,7 +10648,24 @@ impl RicePlate {
                 );
             }
         }
-        anim::scale_alpha(canvas, lp.fade.fade(now));
+        if lp.fade.active(now)
+            && lp.page_slide.is_none()
+            && lp.cached_pixels.len() == canvas.len()
+        {
+            let p = lp.fade.progress(now);
+            let scale = 1.07 - 0.07 * anim::ease_out_quint(p);
+            anim::zoom_from_source(
+                canvas,
+                &lp.cached_pixels,
+                plan.buffer.0 as usize,
+                plan.buffer.1 as usize,
+                scale,
+                (0.5, 0.5),
+                anim::ease_out_cubic(p),
+            );
+        } else {
+            anim::scale_alpha(canvas, lp.fade.fade(now));
+        }
         self.surface_scales.apply(surface, (width, height), plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if buffer.attach_to(surface).is_ok() {
@@ -10460,7 +10739,11 @@ impl RicePlate {
             state,
             fade: anim::Tween::new(
                 Instant::now(),
-                anim::FADE_IN,
+                if self.recipe.has(Feature::Win10ActionCenter) {
+                    anim::WIN10_DRAWER
+                } else {
+                    anim::MACOS_DRAWER
+                },
                 self.recipe.look.reduce_motion,
             ),
         });
@@ -10788,7 +11071,28 @@ impl RicePlate {
             }
             None => meridian_desktop::paint_menu(canvas, &menu.state, &self.recipe),
         });
-        anim::scale_alpha(canvas, menu.fade.fade(Instant::now()));
+        let now = Instant::now();
+        if menu.state.ten.is_some() {
+            let max_px = (8 * plan.scale120 / 120) as usize;
+            anim::slide_down_fade(
+                canvas,
+                plan.buffer.0 as usize,
+                plan.buffer.1 as usize,
+                max_px,
+                menu.fade.progress(now),
+            );
+        } else if self.recipe.has(Feature::MeridianDesktop) {
+            anim::scale_in_fade(
+                canvas,
+                plan.buffer.0 as usize,
+                plan.buffer.1 as usize,
+                0.96,
+                (0.5, 0.0),
+                menu.fade.progress(now),
+            );
+        } else {
+            anim::scale_alpha(canvas, menu.fade.fade(now));
+        }
         self.surface_scales.apply(surface, (width, height), plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if buffer.attach_to(surface).is_ok() {
@@ -10831,6 +11135,11 @@ impl RicePlate {
             pool: None,
             configured: false,
             state,
+            fade: anim::Tween::new(
+                Instant::now(),
+                anim::MACOS_MENU_POP,
+                self.recipe.look.reduce_motion,
+            ),
         });
         self.meridian_info_sheet_focused = false;
     }
@@ -10864,6 +11173,14 @@ impl RicePlate {
         raster::with_paint_scale(plan.scale120, || {
             meridian_desktop::paint_info_sheet(canvas, &sheet.state, &self.recipe);
         });
+        anim::scale_in_fade(
+            canvas,
+            plan.buffer.0 as usize,
+            plan.buffer.1 as usize,
+            0.94,
+            (0.5, 0.5),
+            sheet.fade.progress(Instant::now()),
+        );
         self.surface_scales.apply(surface, (width, height), plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
         if buffer.attach_to(surface).is_ok() {
@@ -11177,7 +11494,11 @@ impl RicePlate {
             }
         });
         if self.recipe.has(Feature::Win10Taskbar) || self.recipe.has(Feature::MeridianDock) {
-            let max_px = (96 * plan.scale120 / 120) as usize;
+            let max_px = if self.recipe.has(Feature::Win10Taskbar) {
+                (140 * plan.scale120 / 120) as usize
+            } else {
+                (180 * plan.scale120 / 120) as usize
+            };
             anim::slide_from_right_fade(
                 canvas,
                 plan.buffer.0 as usize,
@@ -12806,7 +13127,18 @@ impl RicePlate {
         raster::with_paint_scale(plan.scale120, || {
             paint_luna_dialog(canvas, &self.recipe, &dialog.state)
         });
-        anim::scale_alpha(canvas, dialog.fade.fade(Instant::now()));
+        if self.recipe.has(Feature::Win10Taskbar) || self.recipe.has(Feature::MeridianMenubar) {
+            anim::scale_in_fade(
+                canvas,
+                plan.buffer.0 as usize,
+                plan.buffer.1 as usize,
+                0.95,
+                (0.5, 0.5),
+                dialog.fade.progress(Instant::now()),
+            );
+        } else {
+            anim::scale_alpha(canvas, dialog.fade.fade(Instant::now()));
+        }
         let surface = dialog.surface.wl_surface();
         let logical = dialog.size;
         self.surface_scales.apply(surface, logical, plan);
@@ -17458,6 +17790,13 @@ impl RicePlate {
             self.sync_win10_recents();
             self.win10_start.tiles = win10_start_menu::resolve_tiles(&prefs, &self.menu_state.apps);
             self.win10_start_requested = None;
+            self.menu_fade = anim::Tween::new(
+                Instant::now(),
+                anim::WIN10_START_SLIDE,
+                self.recipe.look.reduce_motion,
+            );
+            self.win10_rail_slide.snap(0.0);
+            self.win10_letter_fade = anim::Tween::new(Instant::now(), Duration::ZERO, true);
         }
         self.menu_state.open();
         if self.recipe.has(Feature::PhantomTopbar) {
@@ -18386,6 +18725,11 @@ impl RicePlate {
         if let Some(size) = win10_start {
             self.with_win10_start(|start, apps, searching| start.clamp(apps, searching, size));
         }
+        let now = Instant::now();
+        let rail_progress = self.win10_rail_slide.value(now);
+        let letter_progress = self.win10_letter_fade.progress(now);
+        let win10_menu_progress = self.menu_fade.progress(now);
+        let win10_menu_fading = self.menu_fade.active(now);
         let Some(active) = self.active_menu.as_ref() else {
             return;
         };
@@ -18500,8 +18844,20 @@ impl RicePlate {
                     &self.menu_state,
                     &self.win10_start,
                     &win10_taskbar::Win10Prefs::load_default(),
+                    rail_progress,
+                    letter_progress,
                 )
             });
+            if win10_menu_fading {
+                let max_px = (32 * plan.scale120 / 120) as usize;
+                anim::slide_up_fade(
+                    canvas,
+                    width as usize,
+                    height as usize,
+                    max_px,
+                    win10_menu_progress,
+                );
+            }
         } else if native_start {
             // LX4: XP Start painted at output resolution (luna_start).
             if let Some(fonts) = self.start_fonts.as_ref() {
@@ -18644,6 +19000,11 @@ impl RicePlate {
         self.close_app_switcher();
         self.calendar_state.open(Local::now().date_naive());
         self.calendar_state.month_row = self.recipe.has(Feature::Win10Taskbar);
+        self.calendar_fade = anim::Tween::new(
+            Instant::now(),
+            anim::WIN10_SLIDE,
+            self.recipe.look.reduce_motion,
+        );
         self.calendar_focused = false;
         self.close_notif_drawer();
         let gap = if self.calendar_state.month_row { 0 } else { 8 };
@@ -18759,6 +19120,30 @@ impl RicePlate {
                 paint_calendar(canvas, &self.recipe, &self.calendar_state)
             }
         });
+        let now = Instant::now();
+        if self.calendar_fade.active(now) {
+            if self.recipe.has(Feature::Win10Taskbar) {
+                let max_px = (24 * plan.scale120 / 120) as usize;
+                anim::slide_up_fade(
+                    canvas,
+                    plan.buffer.0 as usize,
+                    plan.buffer.1 as usize,
+                    max_px,
+                    self.calendar_fade.progress(now),
+                );
+            } else if self.recipe.top {
+                let max_px = (12 * plan.scale120 / 120) as usize;
+                anim::slide_down_fade(
+                    canvas,
+                    plan.buffer.0 as usize,
+                    plan.buffer.1 as usize,
+                    max_px,
+                    self.calendar_fade.progress(now),
+                );
+            } else {
+                anim::scale_alpha(canvas, self.calendar_fade.fade(now));
+            }
+        }
         self.surface_scales
             .apply(surface, (calendar::WIDTH, calendar::HEIGHT), plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
@@ -21807,6 +22192,15 @@ impl RicePlate {
         self.close_task_menu();
         self.close_app_switcher();
         self.tray_popup_focused = false;
+        self.tray_popup_fade = anim::Tween::new(
+            Instant::now(),
+            if self.recipe.has(Feature::Win10Taskbar) {
+                anim::WIN10_SLIDE
+            } else {
+                anim::MACOS_MENU_POP
+            },
+            self.recipe.look.reduce_motion,
+        );
         // Windows 10 flyouts touch the taskbar and the screen edge.
         let gap = if self.recipe.has(Feature::Win10Taskbar) {
             0
@@ -22044,6 +22438,28 @@ impl RicePlate {
                     &self.tray_popup_state,
                 )
             });
+        }
+        let now = Instant::now();
+        if self.tray_popup_fade.active(now) {
+            if self.recipe.has(Feature::Win10Taskbar) {
+                let max_px = (22 * plan.scale120 / 120) as usize;
+                anim::slide_up_fade(
+                    canvas,
+                    plan.buffer.0 as usize,
+                    plan.buffer.1 as usize,
+                    max_px,
+                    self.tray_popup_fade.progress(now),
+                );
+            } else if self.recipe.has(Feature::MeridianMenubar) || self.recipe.top {
+                let max_px = (12 * plan.scale120 / 120) as usize;
+                anim::slide_down_fade(
+                    canvas,
+                    plan.buffer.0 as usize,
+                    plan.buffer.1 as usize,
+                    max_px,
+                    self.tray_popup_fade.progress(now),
+                );
+            }
         }
         let surface = layer.surface.wl_surface();
         let logical = (tray::POPUP_WIDTH, tray::POPUP_HEIGHT);
@@ -22382,7 +22798,16 @@ impl RicePlate {
                         bounce_phase,
                     );
                 } else {
-                    meridian_dock::paint_dock(
+                    let now = Instant::now();
+                    let pulses: std::collections::HashMap<String, i32> = self
+                        .dock_window_pulse
+                        .iter()
+                        .filter_map(|(id, (started, dir))| {
+                            meridian_dock::window_pulse_offset(*started, *dir, now)
+                                .map(|off| (id.clone(), off))
+                        })
+                        .collect();
+                    meridian_dock::paint_dock_with_pulses(
                         canvas,
                         width,
                         height,
@@ -22392,6 +22817,7 @@ impl RicePlate {
                         self.dock_focused_entry,
                         drag_out,
                         bounce_phase,
+                        &pulses,
                     );
                 }
             });
@@ -25545,10 +25971,13 @@ fn paint_win10_start(
     menu: &MenuState,
     state: &win10_start_menu::State,
     prefs: &win10_taskbar::Win10Prefs,
+    rail_progress: f32,
+    letter_progress: f32,
 ) {
     let apps = win10_start_menu::filter_apps(&menu.apps, &menu.search);
     let editing = menu.view == native_menu::View::Search;
-    win10_start_menu::paint(
+    let avatar = load_start_menu_avatar(26);
+    win10_start_menu::paint_with_motion(
         canvas,
         size,
         &win10_start_menu::Inputs {
@@ -25558,8 +25987,9 @@ fn paint_win10_start(
             apps: &apps,
             searching: !menu.search.trim().is_empty(),
             heading: !editing,
-            avatar: load_start_menu_avatar(26).as_deref(),
+            avatar: avatar.as_deref(),
         },
+        letter_progress,
     );
     let ink = if prefs.dark_mode {
         0xffff_ffff
@@ -25571,6 +26001,18 @@ fn paint_win10_start(
         let query = format!("{}{}", menu_query_prefix(menu.view), menu.search);
         let query = text_render::fit_rice_text(&query, size.0.saturating_sub(x + 16), style);
         draw_rice_text(canvas, size.0, size.1, x, y, &query, ink, style);
+    }
+    if rail_progress > 0.001 {
+        win10_start_menu::paint_expanded_rail(
+            canvas,
+            size,
+            style,
+            prefs,
+            state,
+            avatar.as_deref(),
+            &start_user_name(),
+            rail_progress,
+        );
     }
 }
 
@@ -30972,7 +31414,7 @@ impl KeyboardHandler for RicePlate {
         }
         if self.mission_control_focused {
             match event.keysym {
-                Keysym::Escape => self.close_mission_control(),
+                Keysym::Escape => self.begin_close_mission_control(None),
                 Keysym::Left | Keysym::Up | Keysym::ISO_Left_Tab => {
                     if let Some(mc) = self.mission_control.as_mut() {
                         mc.state.step(-1);
@@ -31001,18 +31443,21 @@ impl KeyboardHandler for RicePlate {
                     if let Some(sw) = self.app_switcher.as_mut() {
                         sw.state.step(-1);
                     }
+                    self.sync_app_switcher_slide();
                     self.redraw_app_switcher();
                 }
                 Keysym::Right | Keysym::Tab => {
                     if let Some(sw) = self.app_switcher.as_mut() {
                         sw.state.step(1);
                     }
+                    self.sync_app_switcher_slide();
                     self.redraw_app_switcher();
                 }
                 Keysym::Up | Keysym::Down => {
                     if let Some(sw) = self.app_switcher.as_mut() {
                         sw.state.step_row(event.keysym == Keysym::Down);
                     }
+                    self.sync_app_switcher_slide();
                     self.redraw_app_switcher();
                 }
                 Keysym::Return | Keysym::KP_Enter | Keysym::space => {
@@ -32611,6 +33056,7 @@ impl RicePlate {
                                 if let Some(idx) = hit {
                                     sw.state.selected = idx;
                                 }
+                                self.sync_app_switcher_slide();
                                 self.redraw_app_switcher();
                             }
                         }
@@ -32689,7 +33135,7 @@ impl RicePlate {
                                     self.redraw_mission_control();
                                 }
                             }
-                            None => self.close_mission_control(),
+                            None => self.begin_close_mission_control(None),
                         }
                     }
                     _ => {}
@@ -36340,6 +36786,8 @@ impl Dispatch<ZwlrForeignToplevelHandleV1, ()> for RicePlate {
                         task.used = state.activations;
                         settles = true;
                     }
+                    let was_minimized = task.minimized;
+                    let was_ready = task.ready;
                     newly_activated = window_state.active && !task.active;
                     task.fullscreen = fullscreen;
                     task.active = window_state.active;
@@ -36350,9 +36798,37 @@ impl Dispatch<ZwlrForeignToplevelHandleV1, ()> for RicePlate {
                     if window_state.active && !window_state.minimized {
                         state.last_active_toplevel = Some(proxy.clone());
                     }
+                    if was_ready
+                        && state.recipe.has(Feature::MeridianDock)
+                        && !state.recipe.look.reduce_motion
+                        && !task.app_id.is_empty()
+                    {
+                        if !was_minimized && window_state.minimized {
+                            state
+                                .dock_window_pulse
+                                .insert(task.app_id.to_ascii_lowercase(), (Instant::now(), -1));
+                        } else if was_minimized && !window_state.minimized {
+                            state
+                                .dock_window_pulse
+                                .insert(task.app_id.to_ascii_lowercase(), (Instant::now(), 1));
+                        }
+                    }
                 }
                 zwlr_foreign_toplevel_handle_v1::Event::Done => {
+                    let was_ready = task.ready;
                     task.ready = true;
+                    if !was_ready
+                        && state.recipe.has(Feature::MeridianDock)
+                        && !state.recipe.look.reduce_motion
+                        && !task.app_id.is_empty()
+                        && !state
+                            .dock_launching
+                            .contains_key(&task.app_id.to_ascii_lowercase())
+                    {
+                        state
+                            .dock_window_pulse
+                            .insert(task.app_id.to_ascii_lowercase(), (Instant::now(), 1));
+                    }
                     if task.state_seen {
                         state.taskbar_actions.confirmed(proxy, task.minimized);
                         task.state_seen = false;
@@ -36545,7 +37021,7 @@ mod tests {
         let start = win10_start_menu::State::default();
         let render = |menu: &MenuState| {
             let mut frame = vec![0; (size.0 * size.1 * 4) as usize];
-            paint_win10_start(&mut frame, size, &style, menu, &start, &prefs);
+            paint_win10_start(&mut frame, size, &style, menu, &start, &prefs, 0.0, 1.0);
             frame
         };
         let heading = render(&menu);

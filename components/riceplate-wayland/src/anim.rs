@@ -11,14 +11,37 @@ use std::time::{Duration, Instant};
 pub const FADE_IN: Duration = Duration::from_millis(140);
 /// Entrance duration for Windows 10 Fluent flyouts (Start, Search, Calendar, Tray).
 pub const WIN10_SLIDE: Duration = Duration::from_millis(160);
+/// Entrance duration for the Windows 10 Start menu.
+pub const WIN10_START_SLIDE: Duration = Duration::from_millis(190);
+/// Expand/collapse duration for the Windows 10 Start menu left navigation rail.
+pub const WIN10_RAIL_SLIDE: Duration = Duration::from_millis(170);
 /// Entrance duration for the Windows 10 Action Center drawer.
 pub const WIN10_DRAWER: Duration = Duration::from_millis(190);
+/// Entrance duration for macOS menu bar dropdowns, Spotlight, dialogs, and tray menus.
+pub const MACOS_MENU_POP: Duration = Duration::from_millis(145);
+/// Entrance duration for the macOS Control Center panel.
+pub const MACOS_CONTROL_CENTER: Duration = Duration::from_millis(175);
+/// Entrance duration for the macOS Notification Center drawer.
+pub const MACOS_DRAWER: Duration = Duration::from_millis(220);
+/// Entrance duration for macOS Mission Control and Launchpad.
+pub const MACOS_EXPOSE: Duration = Duration::from_millis(230);
+/// Close zoom duration for macOS Mission Control.
+pub const MACOS_EXPOSE_CLOSE: Duration = Duration::from_millis(140);
+/// Sliding selection highlight duration for the macOS App Switcher.
+pub const MACOS_SWITCHER_SLIDE: Duration = Duration::from_millis(125);
+/// Dock icon reaction duration for window minimize, restore, and open.
+pub const MACOS_WINDOW_PULSE: Duration = Duration::from_millis(260);
 /// One animation frame at 60 Hz, the wake-up spacing while a tween runs.
 pub const FRAME: Duration = Duration::from_millis(16);
 
 pub fn ease_out_cubic(t: f32) -> f32 {
     let t = t.clamp(0.0, 1.0);
     1.0 - (1.0 - t).powi(3)
+}
+
+pub fn ease_out_quint(t: f32) -> f32 {
+    let t = t.clamp(0.0, 1.0);
+    1.0 - (1.0 - t).powi(5)
 }
 
 pub fn ease_in_out(t: f32) -> f32 {
@@ -84,7 +107,7 @@ pub fn scale_alpha(canvas: &mut [u8], alpha: f32) {
 /// Windows 10 upward entrance (Start, Search, flyouts): shifts pixels downward
 /// by `(1 - eased) * max_px` rows (clearing the top edge) and fades in smoothly.
 pub fn slide_up_fade(canvas: &mut [u8], width: usize, height: usize, max_px: usize, p: f32) {
-    let eased = ease_out_cubic(p);
+    let eased = ease_out_quint(p);
     if eased >= 1.0 {
         return;
     }
@@ -110,7 +133,7 @@ pub fn slide_from_right_fade(
     max_px: usize,
     p: f32,
 ) {
-    let eased = ease_out_cubic(p);
+    let eased = ease_out_quint(p);
     if eased >= 1.0 {
         return;
     }
@@ -130,7 +153,7 @@ pub fn slide_from_right_fade(
 /// Downward entrance for top-anchored popups: shifts pixels upward by
 /// `(1 - eased) * max_px` rows (clearing the bottom edge) and fades in.
 pub fn slide_down_fade(canvas: &mut [u8], width: usize, height: usize, max_px: usize, p: f32) {
-    let eased = ease_out_cubic(p);
+    let eased = ease_out_quint(p);
     if eased >= 1.0 {
         return;
     }
@@ -162,16 +185,21 @@ pub const SLIDE: Duration = Duration::from_millis(220);
 
 impl Slide {
     pub fn at(value: f32) -> Self {
+        Self::with_duration(value, SLIDE)
+    }
+
+    pub fn with_duration(value: f32, duration: Duration) -> Self {
         Self {
             from: value,
             to: value,
             start: Instant::now(),
-            duration: SLIDE,
+            duration,
         }
     }
 
     pub fn snap(&mut self, value: f32) {
-        *self = Self::at(value);
+        let duration = self.duration;
+        *self = Self::with_duration(value, duration);
     }
 
     pub fn retarget(&mut self, now: Instant, to: f32, reduce_motion: bool) {
@@ -281,6 +309,98 @@ pub fn slide_canvas(canvas: &mut [u8], width: usize, height: usize, edge: u8, of
             }
         }
     }
+}
+
+/// Write scaled premultiplied ARGB8888 pixels from `src` into `canvas` around normalized
+/// `anchor` `(ax, ay)` in `0.0..=1.0`, scaling all 4 channels by `alpha`.
+pub fn zoom_from_source(
+    canvas: &mut [u8],
+    src: &[u8],
+    width: usize,
+    height: usize,
+    scale: f32,
+    anchor: (f32, f32),
+    alpha: f32,
+) {
+    let needed = width.saturating_mul(height).saturating_mul(4);
+    if width == 0
+        || height == 0
+        || !scale.is_finite()
+        || scale <= 0.01
+        || canvas.len() < needed
+        || src.len() < needed
+    {
+        return;
+    }
+    if (scale - 1.0).abs() < 1e-4 {
+        canvas[..needed].copy_from_slice(&src[..needed]);
+        scale_alpha(&mut canvas[..needed], alpha);
+        return;
+    }
+    let ax = anchor.0.clamp(0.0, 1.0) * width as f32;
+    let ay = anchor.1.clamp(0.0, 1.0) * height as f32;
+    let inv = 1.0 / scale;
+    let step_fp = (inv * 65536.0).round() as i64;
+    let start_x_fp = ((ax + (0.5 - ax) * inv) * 65536.0).round() as i64;
+    let start_y_fp = ((ay + (0.5 - ay) * inv) * 65536.0).round() as i64;
+    let a = (alpha.clamp(0.0, 1.0) * 256.0) as u32;
+    let stride = width * 4;
+    let w_i = width as i64;
+    let h_i = height as i64;
+    let mut sy_fp = start_y_fp;
+    for y in 0..height {
+        let row_dst = &mut canvas[y * stride..(y + 1) * stride];
+        let sy = sy_fp >> 16;
+        if sy < 0 || sy >= h_i {
+            row_dst.fill(0);
+        } else {
+            let row_src = &src[(sy as usize) * stride..((sy as usize) + 1) * stride];
+            let mut sx_fp = start_x_fp;
+            for x in 0..width {
+                let sx = sx_fp >> 16;
+                let di = x * 4;
+                if sx < 0 || sx >= w_i {
+                    row_dst[di] = 0;
+                    row_dst[di + 1] = 0;
+                    row_dst[di + 2] = 0;
+                    row_dst[di + 3] = 0;
+                } else {
+                    let si = (sx as usize) * 4;
+                    row_dst[di] = ((u32::from(row_src[si]) * a) >> 8) as u8;
+                    row_dst[di + 1] = ((u32::from(row_src[si + 1]) * a) >> 8) as u8;
+                    row_dst[di + 2] = ((u32::from(row_src[si + 2]) * a) >> 8) as u8;
+                    row_dst[di + 3] = ((u32::from(row_src[si + 3]) * a) >> 8) as u8;
+                }
+                sx_fp += step_fp;
+            }
+        }
+        sy_fp += step_fp;
+    }
+}
+
+/// Scale and fade a premultiplied ARGB8888 canvas around normalized `anchor` from
+/// `start_scale` to `1.0` using fast-launch quint deceleration.
+pub fn scale_in_fade(
+    canvas: &mut [u8],
+    width: usize,
+    height: usize,
+    start_scale: f32,
+    anchor: (f32, f32),
+    p: f32,
+) {
+    let needed = width.saturating_mul(height).saturating_mul(4);
+    if p >= 1.0 || width == 0 || height == 0 || canvas.len() < needed {
+        return;
+    }
+    let eased = ease_out_quint(p);
+    let scale = start_scale + (1.0 - start_scale) * eased;
+    let alpha = if start_scale < 1.0 {
+        0.20 + 0.80 * ease_out_cubic(p)
+    } else {
+        ease_out_cubic(p)
+    };
+    let src = canvas[..needed].to_vec();
+    zoom_from_source(canvas, &src, width, height, scale, anchor, alpha);
 }
 
 #[cfg(test)]
@@ -416,5 +536,35 @@ mod tests {
         let mut down = vec![255u8; 4 * 4 * 4];
         slide_down_fade(&mut down, 4, 4, 2, 0.0);
         assert!(down[4 * 2 * 4..].iter().all(|b| *b == 0));
+    }
+
+    #[test]
+    fn quint_curve_slide_duration_and_zoom_helpers_behave_cleanly() {
+        assert_eq!(ease_out_quint(0.0), 0.0);
+        assert_eq!(ease_out_quint(1.0), 1.0);
+        assert!(ease_out_quint(0.5) > ease_out_cubic(0.5));
+
+        let mut s = Slide::with_duration(0.0, WIN10_RAIL_SLIDE);
+        let t0 = Instant::now();
+        s.retarget(t0, 1.0, false);
+        assert!(s.active(t0 + Duration::from_millis(80)));
+        assert!(!s.active(t0 + WIN10_RAIL_SLIDE));
+        s.snap(0.0);
+        assert_eq!(s.duration, WIN10_RAIL_SLIDE);
+
+        let src = vec![200u8; 8 * 8 * 4];
+        let mut dst = vec![0u8; 8 * 8 * 4];
+        zoom_from_source(&mut dst, &src, 8, 8, 1.0, (0.5, 0.5), 1.0);
+        assert_eq!(dst, src);
+
+        let mut scaled = vec![200u8; 8 * 8 * 4];
+        scale_in_fade(&mut scaled, 8, 8, 0.5, (0.5, 0.5), 0.0);
+        assert_eq!(scaled[..4], [0, 0, 0, 0]);
+        let center_idx = (4 * 8 + 4) * 4;
+        assert!(scaled[center_idx] > 0 && scaled[center_idx] < 200);
+
+        let mut finished = vec![123u8; 8 * 8 * 4];
+        scale_in_fade(&mut finished, 8, 8, 0.5, (0.5, 0.5), 1.0);
+        assert!(finished.iter().all(|b| *b == 123));
     }
 }

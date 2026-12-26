@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 pub const WIDTH: u32 = 640;
 pub const HEIGHT: u32 = 560;
 pub const RAIL_WIDTH: u32 = 48;
+pub const RAIL_EXPANDED_WIDTH: u32 = 224;
 const RAIL_ROW: u32 = 48;
 pub const APPS_COLUMN_WIDTH: u32 = 260;
 pub const APPS_TOP: u32 = 44;
@@ -129,6 +130,8 @@ pub struct State {
     pub recents: Vec<String>,
     /// Selected cell of the open letter grid; `None` while it is closed.
     pub letter_grid: Option<usize>,
+    /// Whether the left navigation rail is expanded to show labels.
+    pub rail_open: bool,
 }
 
 impl Default for State {
@@ -141,6 +144,7 @@ impl Default for State {
             wheel: 0.0,
             recents: Vec::new(),
             letter_grid: None,
+            rail_open: false,
         }
     }
 }
@@ -256,6 +260,14 @@ fn rail_top(size: (u32, u32)) -> u32 {
     size.1.saturating_sub(RAIL.len() as u32 * RAIL_ROW)
 }
 
+/// True when `position` falls inside the top-left hamburger toggle button.
+pub fn hit_hamburger(size: (u32, u32), (x, y): (f64, f64)) -> bool {
+    x.is_finite()
+        && y.is_finite()
+        && (0.0..f64::from(RAIL_WIDTH.min(size.0))).contains(&x)
+        && (0.0..f64::from(RAIL_ROW.min(size.1))).contains(&y)
+}
+
 impl State {
     pub fn open(&mut self) {
         self.focus = Focus::App(0);
@@ -263,6 +275,7 @@ impl State {
         self.tile_scroll = 0;
         self.wheel = 0.0;
         self.letter_grid = None;
+        self.rail_open = false;
     }
 
     /// Indexes of the most used applications that are installed. Search
@@ -489,7 +502,12 @@ impl State {
             return None;
         }
         let (x, y) = (x as u32, y as u32);
-        if x < RAIL_WIDTH {
+        let rail_w = if self.rail_open {
+            RAIL_EXPANDED_WIDTH
+        } else {
+            RAIL_WIDTH
+        };
+        if x < rail_w {
             let row = y.checked_sub(rail_top(size))? / RAIL_ROW;
             return Some(Focus::Rail(row as usize)).filter(|_| (row as usize) < RAIL.len());
         }
@@ -797,6 +815,15 @@ pub struct Inputs<'a> {
 /// Everything except the typed query, which the caller draws at
 /// `QUERY_ORIGIN` together with the input method's preedit.
 pub fn paint(canvas: &mut [u8], size: (u32, u32), inputs: &Inputs<'_>) {
+    paint_with_motion(canvas, size, inputs, 1.0);
+}
+
+pub fn paint_with_motion(
+    canvas: &mut [u8],
+    size: (u32, u32),
+    inputs: &Inputs<'_>,
+    letter_progress: f32,
+) {
     let Inputs { style, state, .. } = *inputs;
     let (w, h) = size;
     let colors = Colors::new(inputs.prefs.dark_mode);
@@ -888,14 +915,18 @@ pub fn paint(canvas: &mut [u8], size: (u32, u32), inputs: &Inputs<'_>) {
             h.saturating_sub(APPS_TOP),
             colors.body,
         );
+        let letter_eased = crate::anim::ease_out_quint(letter_progress.clamp(0.0, 1.0));
+        let cell_scale = 0.82 + 0.18 * letter_eased;
         for (cell, letter) in letters.iter().enumerate() {
             let (x, y) = State::grid_cell_origin(cell);
+            let cell_sz = ((GRID_CELL as f32) * cell_scale).round().max(1.0) as u32;
+            let pad = GRID_CELL.saturating_sub(cell_sz) / 2;
             let face = if cell == selected {
                 accent
             } else {
                 colors.hover
             };
-            raster::fill_rect(canvas, w, h, x, y, GRID_CELL, GRID_CELL, face);
+            raster::fill_rect(canvas, w, h, x + pad, y + pad, cell_sz, cell_sz, face);
             let text = letter.to_string();
             let ty = y + GRID_CELL.saturating_sub(line) / 2;
             draw_rice_text(canvas, w, h, x + 14, ty, &text, colors.ink, style);
@@ -941,6 +972,102 @@ pub fn paint(canvas: &mut [u8], size: (u32, u32), inputs: &Inputs<'_>) {
             0xffff_ffff
         };
         draw_rice_text(canvas, w, h, rect.x + 8, y, &label, ink, style);
+    }
+}
+
+/// Overlay the expanded left navigation rail (hamburger toggle) across `progress` (`0.0..=1.0`).
+#[allow(clippy::too_many_arguments)]
+pub fn paint_expanded_rail(
+    canvas: &mut [u8],
+    size: (u32, u32),
+    style: &PanelStyle,
+    prefs: &Win10Prefs,
+    state: &State,
+    avatar: Option<&[u8]>,
+    user_name: &str,
+    progress: f32,
+) {
+    let p = progress.clamp(0.0, 1.0);
+    if p <= 0.001 {
+        return;
+    }
+    let (w, h) = size;
+    let rw = (RAIL_WIDTH + ((RAIL_EXPANDED_WIDTH - RAIL_WIDTH) as f32 * p).round() as u32).min(w);
+    let colors = Colors::new(prefs.dark_mode);
+    let outer_border = if prefs.dark_mode {
+        0xff4f_4f4f
+    } else {
+        0xffb8_b8b8
+    };
+    let line = crate::win10_taskbar::text_line(style);
+
+    // Soft 6 px drop shadow to the right of the expanded rail.
+    let scale120 = raster::paint_scale();
+    let buf_w = raster::scale_len(w, scale120) as usize;
+    let buf_h = raster::scale_len(h, scale120) as usize;
+    let stride = buf_w * 4;
+    if stride > 0 && canvas.len() >= stride * buf_h {
+        let shadow_start = raster::scale_len(rw, scale120) as usize;
+        let shadow_w = raster::scale_len(6, scale120).max(1) as usize;
+        for dx in 0..shadow_w {
+            let x = shadow_start + dx;
+            if x >= buf_w {
+                break;
+            }
+            let frac = 1.0 - (dx as f32 / shadow_w as f32);
+            let k = (256.0 * (1.0 - 0.25 * p * frac)).round().clamp(0.0, 256.0) as u32;
+            for y in 0..buf_h {
+                let i = y * stride + x * 4;
+                canvas[i] = ((u32::from(canvas[i]) * k) >> 8) as u8;
+                canvas[i + 1] = ((u32::from(canvas[i + 1]) * k) >> 8) as u8;
+                canvas[i + 2] = ((u32::from(canvas[i + 2]) * k) >> 8) as u8;
+            }
+        }
+    }
+
+    raster::fill_rect(canvas, w, h, 0, 1, rw, h.saturating_sub(1), colors.rail);
+    raster::fill_rect(canvas, w, h, rw.saturating_sub(1), 1, 1, h.saturating_sub(1), outer_border);
+    for dy in [17u32, 22, 27] {
+        raster::fill_rect(canvas, w, h, 16, dy, 16, 1, colors.ink);
+    }
+    let show_labels = rw > RAIL_WIDTH + 20;
+    if show_labels {
+        let max_label = rw.saturating_sub(RAIL_WIDTH + 12);
+        let heading = t("start").to_uppercase();
+        let fitted = fit_rice_text(&heading, max_label, style);
+        draw_rice_text(canvas, w, h, RAIL_WIDTH + 4, 16, &fitted, colors.ink, style);
+    }
+    for index in 0..RAIL.len() {
+        let y = rail_top(size) + index as u32 * RAIL_ROW;
+        if state.focus == Focus::Rail(index) {
+            raster::fill_rect(
+                canvas,
+                w,
+                h,
+                0,
+                y,
+                rw.saturating_sub(1),
+                RAIL_ROW,
+                colors.hover,
+            );
+        }
+        match avatar.filter(|_| index == 0) {
+            Some(rgba) => paint_avatar(canvas, size, (11, y + 11), rgba),
+            None => paint_rail_glyph(canvas, size, (16, y + 16), index, colors.ink),
+        }
+        if show_labels {
+            let max_label = rw.saturating_sub(RAIL_WIDTH + 12);
+            let label = if index == 0 && !user_name.is_empty() {
+                user_name
+            } else if RAIL[index].0 == "turn-off" {
+                t("Power")
+            } else {
+                t(RAIL[index].1)
+            };
+            let fitted = fit_rice_text(label, max_label, style);
+            let ly = y + RAIL_ROW.saturating_sub(line) / 2;
+            draw_rice_text(canvas, w, h, RAIL_WIDTH + 4, ly, &fitted, colors.ink, style);
+        }
     }
 }
 
@@ -1455,6 +1582,47 @@ mod tests {
                 },
             );
             assert!(canvas.chunks_exact(4).all(|pixel| pixel[3] == 255));
+        }
+    }
+
+    #[test]
+    fn expanded_rail_hits_and_paints_cleanly() {
+        let style = crate::recipe::load("win10").unwrap();
+        let apps = many(4);
+        let list: Vec<_> = apps.iter().collect();
+        let mut state = State::default();
+        assert!(hit_hamburger(SIZE, (20.0, 20.0)));
+        assert!(!hit_hamburger(SIZE, (80.0, 20.0)));
+
+        state.rail_open = true;
+        let top = rail_top(SIZE);
+        // Inside expanded label area hits rail instead of app list behind it.
+        assert_eq!(
+            state.hit(&list, false, SIZE, (150.0, f64::from(top + 10))),
+            Some(Focus::Rail(0))
+        );
+        // Above rail rows inside expanded rail does not leak through to apps.
+        assert_eq!(state.hit(&list, false, SIZE, (150.0, 120.0)), None);
+
+        for dark in [true, false] {
+            let prefs = Win10Prefs {
+                dark_mode: dark,
+                ..Win10Prefs::default()
+            };
+            for progress in [0.5, 1.0] {
+                let mut canvas = vec![0xffu8; (WIDTH * HEIGHT * 4) as usize];
+                paint_expanded_rail(
+                    &mut canvas,
+                    SIZE,
+                    &style,
+                    &prefs,
+                    &state,
+                    None,
+                    "Simon",
+                    progress,
+                );
+                assert!(canvas.chunks_exact(4).all(|pixel| pixel[3] == 255));
+            }
         }
     }
 }

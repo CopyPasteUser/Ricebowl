@@ -1444,6 +1444,26 @@ pub fn paint_menu(
     }
 }
 
+/// Cross-axis pixel offset for a Dock icon reacting to a window minimize (`dir < 0`)
+/// or restore/open (`dir > 0`). Positive pushes toward the screen edge (dip into Dock);
+/// negative lifts away from the screen edge (pop out of Dock). Returns `None` once done.
+pub fn window_pulse_offset(started: Instant, dir: i8, now: Instant) -> Option<i32> {
+    let elapsed = now.saturating_duration_since(started);
+    if elapsed >= crate::anim::MACOS_WINDOW_PULSE {
+        return None;
+    }
+    let dur = crate::anim::MACOS_WINDOW_PULSE.as_secs_f32();
+    let t = (elapsed.as_secs_f32() / dur).clamp(0.0, 1.0);
+    let offset = if dir < 0 {
+        let dip = (std::f32::consts::PI * 2.0 * t).sin() * (-3.2 * t).exp();
+        (dip * 11.0).round() as i32
+    } else {
+        let hop = (std::f32::consts::PI * t).sin() * (-1.4 * t).exp();
+        -((hop * 12.0).round() as i32)
+    };
+    Some(offset)
+}
+
 /// Paint the complete Meridian Dock onto `canvas` (premultiplied ARGB8888, inside `with_paint_scale`).
 #[allow(clippy::too_many_arguments)]
 pub fn paint_dock(
@@ -1456,6 +1476,34 @@ pub fn paint_dock(
     focused_entry: Option<usize>,
     dragging_out_pin: Option<(usize, u8)>,
     bounce_phase: f64,
+) {
+    let empty = HashMap::new();
+    paint_dock_with_pulses(
+        canvas,
+        width,
+        height,
+        style,
+        layout,
+        entries,
+        focused_entry,
+        dragging_out_pin,
+        bounce_phase,
+        &empty,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn paint_dock_with_pulses(
+    canvas: &mut [u8],
+    width: u32,
+    height: u32,
+    style: &PanelStyle,
+    layout: &DockLayout,
+    entries: &[DockEntry],
+    focused_entry: Option<usize>,
+    dragging_out_pin: Option<(usize, u8)>,
+    bounce_phase: f64,
+    window_pulses: &HashMap<String, i32>,
 ) {
     canvas.fill(0);
     let palette = style.active_palette();
@@ -1583,6 +1631,23 @@ pub fn paint_dock(
                         DockPosition::Bottom => rect.y = rect.y.saturating_sub(lift).max(2),
                         DockPosition::Left => rect.x = rect.x.saturating_add(lift),
                         DockPosition::Right => rect.x = rect.x.saturating_sub(lift).max(2),
+                    }
+                } else if let Some(&offset) =
+                    window_pulses.get(&app.app_id.to_ascii_lowercase())
+                {
+                    match layout.position {
+                        DockPosition::Bottom => {
+                            let max_y = height.saturating_sub(rect.h + 2) as i32;
+                            rect.y = (rect.y as i32 + offset).clamp(2, max_y.max(2)) as u32;
+                        }
+                        DockPosition::Left => {
+                            let max_x = width.saturating_sub(rect.w + 2) as i32;
+                            rect.x = (rect.x as i32 - offset).clamp(2, max_x.max(2)) as u32;
+                        }
+                        DockPosition::Right => {
+                            let max_x = width.saturating_sub(rect.w + 2) as i32;
+                            rect.x = (rect.x as i32 + offset).clamp(2, max_x.max(2)) as u32;
+                        }
                     }
                 }
                 let faded =
@@ -2181,5 +2246,18 @@ mod tests {
         // Drag far above the bottom dock pill marks out_of_dock removal.
         assert!(drag.update((r1.x as f64 + 10.0, -30.0), &layout, &entries, &mut pins));
         assert!(drag.out_of_dock);
+    }
+
+    #[test]
+    fn window_pulse_dips_on_minimize_hops_on_restore_and_expires() {
+        let start = Instant::now();
+        let dip = window_pulse_offset(start, -1, start + Duration::from_millis(55)).unwrap();
+        assert!(dip > 0, "minimize dips toward dock edge, got {dip}");
+        let hop = window_pulse_offset(start, 1, start + Duration::from_millis(100)).unwrap();
+        assert!(hop < 0, "restore hops away from dock edge, got {hop}");
+        assert_eq!(
+            window_pulse_offset(start, 1, start + crate::anim::MACOS_WINDOW_PULSE),
+            None
+        );
     }
 }
