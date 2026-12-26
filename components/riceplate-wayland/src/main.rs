@@ -1707,7 +1707,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         hovered_panel: None,
         pressed_panel: None,
         icon_drag: None,
-        glide: None,
+        glides: Vec::new(),
         desktop_canvases,
         rubber_band: None,
         icon_position_dirty: false,
@@ -3048,6 +3048,22 @@ struct RubberBand {
     before_files: Vec<desktop_layout::inventory::Key>,
 }
 
+#[derive(Clone)]
+struct DragFollowerIcon {
+    index: usize,
+    started: (u32, u32),
+    offset: (i32, i32),
+    hover: (u32, u32),
+}
+
+#[derive(Clone)]
+struct DragFollowerFile {
+    key: desktop_layout::inventory::Key,
+    started: (u32, u32),
+    offset: (i32, i32),
+    hover: (u32, u32),
+}
+
 struct IconDrag {
     index: usize,
     anchor: (f64, f64),
@@ -3057,7 +3073,12 @@ struct IconDrag {
     hover: (u32, u32),
     moved: bool,
     frame_pending: bool,
+    deferred_replace: bool,
+    pending_pointer: Option<(f64, f64)>,
+    follower_icons: Vec<DragFollowerIcon>,
+    follower_files: Vec<DragFollowerFile>,
     original_positions: icon_positions::OutputPositions,
+    original_file_positions: desktop_layout::file_state::FilePositions,
 }
 
 /// An actual XDG file-icon move changes only presentation coordinates, never
@@ -3077,7 +3098,12 @@ struct FileIconDrag {
     press_serial: u32,
     moved: bool,
     frame_pending: bool,
+    deferred_replace: bool,
+    pending_pointer: Option<(f64, f64)>,
+    follower_icons: Vec<DragFollowerIcon>,
+    follower_files: Vec<DragFollowerFile>,
     original_positions: desktop_layout::file_state::FilePositions,
+    original_icon_positions: icon_positions::OutputPositions,
 }
 
 /// P0-4: one close-all-windows request from `ricebowl de power`; the helper
@@ -3821,7 +3847,7 @@ struct RicePlate {
     hovered_panel: Option<(wl_surface::WlSurface, Hit)>,
     pressed_panel: Option<(wl_surface::WlSurface, Hit)>,
     icon_drag: Option<IconDrag>,
-    glide: Option<desktop_glide::Glide>,
+    glides: Vec<desktop_glide::Glide>,
     desktop_canvases: Vec<DesktopCanvasLayer>,
     rubber_band: Option<RubberBand>,
     icon_position_dirty: bool,
@@ -5118,10 +5144,7 @@ impl RicePlate {
     /// explicit, separate user decision.
     fn trash_shortcut_under_drag(&self, drag: &FileIconDrag, pointer: (f64, f64)) -> bool {
         let mirrored = self.recipe.has(Feature::MeridianDesktop);
-        if !(mirrored || self.recipe.has(Feature::Win10Taskbar))
-            || !pointer.0.is_finite()
-            || !pointer.1.is_finite()
-        {
+        if !self.desktop_uses_grid() || !pointer.0.is_finite() || !pointer.1.is_finite() {
             return false;
         }
         let Some(source) = self
@@ -5210,7 +5233,9 @@ impl RicePlate {
     fn restore_file_drag(&mut self, qh: &QueueHandle<Self>) {
         if let Some(drag) = self.file_drag.take() {
             self.file_positions = drag.original_positions;
+            self.icon_outputs = drag.original_icon_positions;
             self.sync_file_layers(qh);
+            self.reflow_icons();
             self.reflow_file_layers();
         }
         self.file_pressed = None;
@@ -12455,6 +12480,12 @@ impl RicePlate {
         }
     }
 
+    fn clear_file_selection_and_redraw(&mut self) {
+        for changed in self.file_selection.set_exact(&[]) {
+            self.redraw_file_by_key(&changed);
+        }
+    }
+
     fn clear_luna_selection(&mut self) {
         if !self.desktop_uses_grid() {
             return;
@@ -12462,6 +12493,478 @@ impl RicePlate {
         for changed in self.desktop_selection.clear_all() {
             self.redraw_icon(changed);
         }
+    }
+
+    fn collect_selected_followers(
+        &self,
+        output: Option<&wl_output::WlOutput>,
+        leader_start: (u32, u32),
+        exclude_icon: Option<usize>,
+        exclude_file: Option<&desktop_layout::inventory::Key>,
+    ) -> (Vec<DragFollowerIcon>, Vec<DragFollowerFile>) {
+        let mut follower_icons = Vec::new();
+        for idx in self.desktop_selection.indices() {
+            if Some(idx) == exclude_icon {
+                continue;
+            }
+            let Some(layer) = self.icon_layers.get(idx) else {
+                continue;
+            };
+            let Some(started) = layer.placed else {
+                continue;
+            };
+            if shortcut_focus::focus_output_matches(
+                output,
+                layer.bound_output.as_ref(),
+                layer.output.as_ref(),
+                self.primary_output.as_ref(),
+                true,
+            ) {
+                follower_icons.push(DragFollowerIcon {
+                    index: idx,
+                    started,
+                    offset: (
+                        started.0 as i32 - leader_start.0 as i32,
+                        started.1 as i32 - leader_start.1 as i32,
+                    ),
+                    hover: started,
+                });
+            }
+        }
+        let mut follower_files = Vec::new();
+        for key in self.file_selection.keys() {
+            if exclude_file == Some(&key) {
+                continue;
+            }
+            let Some(layer) = self.file_layers.iter().find(|l| l.entry.key == key) else {
+                continue;
+            };
+            let Some(started) = layer.placed else {
+                continue;
+            };
+            if shortcut_focus::focus_output_matches(
+                output,
+                layer.bound_output.as_ref(),
+                layer.output.as_ref(),
+                self.primary_output.as_ref(),
+                true,
+            ) {
+                follower_files.push(DragFollowerFile {
+                    key,
+                    started,
+                    offset: (
+                        started.0 as i32 - leader_start.0 as i32,
+                        started.1 as i32 - leader_start.1 as i32,
+                    ),
+                    hover: started,
+                });
+            }
+        }
+        (follower_icons, follower_files)
+    }
+
+    fn step_icon_drag(&mut self, index: usize, pointer: (f64, f64), qh: &QueueHandle<Self>) {
+        let Some((anchor, started, was_moved, offsets, output_opt)) = self
+            .icon_drag
+            .as_ref()
+            .filter(|d| d.index == index)
+            .and_then(|d| {
+                let layer = self.icon_layers.get(index)?;
+                let mut offsets: Vec<(i32, i32)> =
+                    d.follower_icons.iter().map(|f| f.offset).collect();
+                offsets.extend(d.follower_files.iter().map(|f| f.offset));
+                let out = layer
+                    .bound_output
+                    .clone()
+                    .or_else(|| layer.output.clone())
+                    .or_else(|| self.primary_output.clone());
+                Some((d.anchor, d.started, d.moved, offsets, out))
+            })
+        else {
+            return;
+        };
+        let Some(current) = self.icon_layers.get(index).and_then(|l| l.placed) else {
+            return;
+        };
+        let desired = if self.recipe.has(Feature::MeridianDesktop) {
+            desktop_layout::dragged_to_mirrored(current, anchor, pointer)
+        } else {
+            desktop_layout::dragged_to(current, anchor, pointer)
+        };
+        let moved = was_moved
+            || desired.0.abs_diff(started.0) + desired.1.abs_diff(started.1) >= 6;
+        if !moved {
+            return;
+        }
+        let first_move = !was_moved;
+        if let Some(drag) = self.icon_drag.as_mut() {
+            drag.moved = true;
+        }
+        if first_move {
+            let layer = &self.icon_layers[index];
+            let surface = layer.surface.wl_surface().clone();
+            let output = layer.bound_output.clone().or_else(|| layer.output.clone());
+            self.open_gesture_keyboard_focus(surface, output, qh);
+            if self.desktop_uses_grid() {
+                self.luna_materialize_for_drag(index);
+                self.freeze_file_cells();
+            }
+        }
+        let usable = output_opt
+            .as_ref()
+            .and_then(|o| self.logical_output_size(o))
+            .map(|sz| self.desktop_usable_size(sz));
+        let (leader_hover, follower_hovers) = match usable {
+            Some(u) => desktop_pointer::group_hover_positions(started, desired, &offsets, u),
+            None => (
+                desired,
+                offsets
+                    .iter()
+                    .map(|&(ox, oy)| {
+                        (
+                            (desired.0 as i32 + ox).max(0) as u32,
+                            (desired.1 as i32 + oy).max(0) as u32,
+                        )
+                    })
+                    .collect(),
+            ),
+        };
+        if !first_move && leader_hover == current {
+            return;
+        }
+        let mut icon_moves = Vec::new();
+        let mut file_moves = Vec::new();
+        if let Some(drag) = self.icon_drag.as_mut() {
+            drag.hover = leader_hover;
+            drag.frame_pending = true;
+            let n_icons = drag.follower_icons.len();
+            for (i, f) in drag.follower_icons.iter_mut().enumerate() {
+                if let Some(&pos) = follower_hovers.get(i) {
+                    f.hover = pos;
+                    icon_moves.push((f.index, pos));
+                }
+            }
+            for (i, f) in drag.follower_files.iter_mut().enumerate() {
+                if let Some(&pos) = follower_hovers.get(n_icons + i) {
+                    f.hover = pos;
+                    file_moves.push((f.key.clone(), pos));
+                }
+            }
+        }
+        for (fidx, pos) in icon_moves {
+            if let Some(layer) = self.icon_layers.get_mut(fidx) {
+                layer.placed = Some(pos);
+            }
+            if let Some(layer) = self.icon_layers.get(fidx) {
+                let s = layer.surface.clone();
+                self.place_icon_layer(&s, pos);
+                s.commit();
+            }
+        }
+        for (fkey, pos) in file_moves {
+            if let Some(fidx) = self.file_layers.iter().position(|l| l.entry.key == fkey) {
+                self.file_layers[fidx].placed = Some(pos);
+                let s = self.file_layers[fidx].surface.clone();
+                self.place_icon_layer(&s, pos);
+                s.commit();
+            }
+        }
+        if let Some(layer) = self.icon_layers.get_mut(index) {
+            layer.placed = Some(leader_hover);
+        }
+        let leader_surface = self.icon_layers[index].surface.clone();
+        self.place_icon_layer(&leader_surface, leader_hover);
+        leader_surface.wl_surface().frame(qh, DesktopDragFrame);
+        leader_surface.commit();
+    }
+
+    fn step_file_drag(&mut self, index: usize, pointer: (f64, f64), qh: &QueueHandle<Self>) {
+        let Some((key, anchor, started, was_moved, offsets, output_opt, is_single)) = self
+            .file_layers
+            .get(index)
+            .map(|l| l.entry.key.clone())
+            .and_then(|key| {
+                let d = self.file_drag.as_ref().filter(|d| d.key == key)?;
+                let mut offsets: Vec<(i32, i32)> =
+                    d.follower_icons.iter().map(|f| f.offset).collect();
+                offsets.extend(d.follower_files.iter().map(|f| f.offset));
+                let is_single = d.follower_icons.is_empty() && d.follower_files.is_empty();
+                let out = self.file_layers[index]
+                    .bound_output
+                    .clone()
+                    .or_else(|| self.primary_output.clone())
+                    .or_else(|| self.file_layers[index].output.clone());
+                Some((key, d.anchor, d.started, d.moved, offsets, out, is_single))
+            })
+        else {
+            return;
+        };
+        let Some(current) = self.file_layers.get(index).and_then(|l| l.placed) else {
+            return;
+        };
+        let desired = if self.recipe.has(Feature::MeridianDesktop) {
+            desktop_layout::dragged_to_mirrored(current, anchor, pointer)
+        } else {
+            desktop_layout::dragged_to(current, anchor, pointer)
+        };
+        let moved = was_moved
+            || desired.0.abs_diff(started.0) + desired.1.abs_diff(started.1) >= 6;
+        if !moved {
+            return;
+        }
+        let first_move = !was_moved;
+        if let Some(drag) = self.file_drag.as_mut() {
+            drag.moved = true;
+        }
+        if first_move {
+            let layer = &self.file_layers[index];
+            let surface = layer.surface.wl_surface().clone();
+            let output = layer.bound_output.clone().or_else(|| layer.output.clone());
+            self.open_gesture_keyboard_focus(surface, output, qh);
+            self.freeze_file_cells();
+            if self.desktop_uses_grid() {
+                if let Some(name) = output_opt
+                    .as_ref()
+                    .and_then(|o| self.outputs.info(o))
+                    .and_then(|info| info.name)
+                {
+                    let mut outputs = self.icon_outputs.clone();
+                    self.luna_materialize_layout(&mut outputs, &name);
+                    if outputs != self.icon_outputs {
+                        self.icon_outputs = outputs;
+                        self.icon_position_dirty = true;
+                    }
+                }
+            }
+        }
+        let usable = output_opt
+            .as_ref()
+            .and_then(|o| self.logical_output_size(o))
+            .map(|sz| self.desktop_usable_size(sz));
+        if !self.desktop_uses_grid() && is_single {
+            if desired != current {
+                let output_name = output_opt
+                    .as_ref()
+                    .and_then(|o| self.outputs.info(o))
+                    .and_then(|info| info.name);
+                let result = output_name
+                    .ok_or(std::io::ErrorKind::InvalidInput.into())
+                    .and_then(|name: String| {
+                        self.file_positions.set(
+                            &key,
+                            &name,
+                            icon_positions::Coordinates {
+                                x: desired.0,
+                                y: desired.1,
+                            },
+                        )
+                    });
+                match result {
+                    Ok(()) => {
+                        self.reflow_file_layers();
+                        if let Some(layer) =
+                            self.file_layers.iter().find(|layer| layer.entry.key == key)
+                        {
+                            layer.surface.wl_surface().frame(qh, DesktopDragFrame);
+                            layer.surface.commit();
+                            if let Some(drag) = self.file_drag.as_mut() {
+                                drag.frame_pending = true;
+                            }
+                        }
+                    }
+                    Err(error) => {
+                        eprintln!("RicePlate: XDG file move refused: {error}");
+                        self.restore_file_drag(qh);
+                        return;
+                    }
+                }
+            }
+            self.maybe_begin_drag_out(index, desired, qh);
+            return;
+        }
+        let (leader_hover, follower_hovers) = match usable {
+            Some(u) => desktop_pointer::group_hover_positions(started, desired, &offsets, u),
+            None => (
+                desired,
+                offsets
+                    .iter()
+                    .map(|&(ox, oy)| {
+                        (
+                            (desired.0 as i32 + ox).max(0) as u32,
+                            (desired.1 as i32 + oy).max(0) as u32,
+                        )
+                    })
+                    .collect(),
+            ),
+        };
+        if first_move || leader_hover != current {
+            let mut icon_moves = Vec::new();
+            let mut file_moves = Vec::new();
+            if let Some(drag) = self.file_drag.as_mut() {
+                drag.hover = leader_hover;
+                drag.frame_pending = true;
+                let n_icons = drag.follower_icons.len();
+                for (i, f) in drag.follower_icons.iter_mut().enumerate() {
+                    if let Some(&pos) = follower_hovers.get(i) {
+                        f.hover = pos;
+                        icon_moves.push((f.index, pos));
+                    }
+                }
+                for (i, f) in drag.follower_files.iter_mut().enumerate() {
+                    if let Some(&pos) = follower_hovers.get(n_icons + i) {
+                        f.hover = pos;
+                        file_moves.push((f.key.clone(), pos));
+                    }
+                }
+            }
+            for (fidx, pos) in icon_moves {
+                if let Some(layer) = self.icon_layers.get_mut(fidx) {
+                    layer.placed = Some(pos);
+                }
+                if let Some(layer) = self.icon_layers.get(fidx) {
+                    let s = layer.surface.clone();
+                    self.place_icon_layer(&s, pos);
+                    s.commit();
+                }
+            }
+            for (fkey, pos) in file_moves {
+                if let Some(fidx) = self.file_layers.iter().position(|l| l.entry.key == fkey) {
+                    self.file_layers[fidx].placed = Some(pos);
+                    let s = self.file_layers[fidx].surface.clone();
+                    self.place_icon_layer(&s, pos);
+                    s.commit();
+                }
+            }
+            if let Some(layer) = self.file_layers.get_mut(index) {
+                layer.placed = Some(leader_hover);
+            }
+            let leader_surface = self.file_layers[index].surface.clone();
+            self.place_icon_layer(&leader_surface, leader_hover);
+            leader_surface.wl_surface().frame(qh, DesktopDragFrame);
+            leader_surface.commit();
+        }
+        if is_single {
+            self.maybe_begin_drag_out(index, desired, qh);
+        }
+    }
+
+    fn commit_group_drop(
+        &mut self,
+        output: &wl_output::WlOutput,
+        icons: &[(usize, (u32, u32))],
+        files: &[(desktop_layout::inventory::Key, (u32, u32))],
+        qh: &QueueHandle<Self>,
+    ) {
+        if !self.desktop_uses_grid() {
+            return;
+        }
+        let Some(logical_size) = self.logical_output_size(output) else {
+            self.reflow_icons();
+            self.reflow_file_layers();
+            return;
+        };
+        let Some(name) = self.outputs.info(output).and_then(|info| info.name) else {
+            self.reflow_icons();
+            self.reflow_file_layers();
+            return;
+        };
+        let usable = self.desktop_usable_size(logical_size);
+        let grid = desktop_pointer::Grid::luna(self.recipe.top, self.recipe.height);
+        let mut occupied = Vec::new();
+        for (idx, layer) in self.icon_layers.iter().enumerate() {
+            if icons.iter().any(|(i, _)| *i == idx) {
+                continue;
+            }
+            let on_output = shortcut_focus::focus_output_matches(
+                Some(output),
+                layer.bound_output.as_ref(),
+                layer.output.as_ref(),
+                self.primary_output.as_ref(),
+                layer.placed.is_some(),
+            );
+            if on_output {
+                if let Some(cell) = layer.placed {
+                    occupied.push(cell);
+                }
+            }
+        }
+        for layer in &self.file_layers {
+            if files.iter().any(|(k, _)| *k == layer.entry.key) {
+                continue;
+            }
+            let on_output = shortcut_focus::focus_output_matches(
+                Some(output),
+                layer.bound_output.as_ref(),
+                layer.output.as_ref(),
+                self.primary_output.as_ref(),
+                layer.placed.is_some(),
+            );
+            if on_output {
+                if let Some(cell) = layer.placed {
+                    occupied.push(cell);
+                }
+            }
+        }
+        if self.recipe.has(Feature::MeridianDesktop) {
+            for drive in &self.meridian_drive_layers {
+                occupied.push((8, drive.placed_y));
+            }
+        }
+        let mut targets: Vec<(u32, u32)> = Vec::with_capacity(icons.len() + files.len());
+        targets.extend(icons.iter().map(|(_, pos)| *pos));
+        targets.extend(files.iter().map(|(_, pos)| *pos));
+        let snapped = desktop_pointer::snap_group(
+            grid,
+            &targets,
+            usable,
+            self.recipe.top,
+            self.recipe.height,
+            &occupied,
+        );
+        let mut glides = Vec::with_capacity(icons.len() + files.len());
+        for (i, &(idx, from_hover)) in icons.iter().enumerate() {
+            if let Some(cell) = snapped.get(i).copied().flatten() {
+                if let Some(slot) = self.icon_layers.get(idx).map(|l| l.recipe_index) {
+                    let coords = icon_positions::Coordinates {
+                        x: cell.0,
+                        y: cell.1,
+                    };
+                    if self
+                        .icon_outputs
+                        .set(&name, &self.recipe.desktop_icons, slot, coords)
+                        .is_ok()
+                    {
+                        self.icon_position_dirty = true;
+                    }
+                    if let Some(layer) = self.icon_layers.get_mut(idx) {
+                        layer.placed = Some(cell);
+                        glides.push((layer.surface.wl_surface().clone(), from_hover));
+                    }
+                }
+            }
+        }
+        let offset = icons.len();
+        for (i, (key, from_hover)) in files.iter().enumerate() {
+            if let Some(cell) = snapped.get(offset + i).copied().flatten() {
+                let coords = icon_positions::Coordinates {
+                    x: cell.0,
+                    y: cell.1,
+                };
+                if self.file_positions.set(key, &name, coords).is_ok() {
+                    self.file_positions_dirty = true;
+                }
+                if let Some(layer) = self.file_layers.iter_mut().find(|l| &l.entry.key == key) {
+                    layer.placed = Some(cell);
+                    glides.push((layer.surface.wl_surface().clone(), *from_hover));
+                }
+            }
+        }
+        self.reflow_icons();
+        self.reflow_file_layers();
+        self.begin_glides(glides, qh);
+        self.save_icon_positions();
+        self.save_file_positions();
+        self.maybe_auto_arrange(qh);
     }
 
     fn deactivate_ime(&mut self) {
@@ -13563,13 +14066,25 @@ impl RicePlate {
                 if drag.index < self.icon_layers.len() {
                     trace_desktop(format_args!("icon drag cancelled"));
                     if self.desktop_uses_grid() {
-                        // Nothing was saved while held: the saved cell is drawn.
+                        self.icon_outputs = drag.original_positions;
+                        self.file_positions = drag.original_file_positions;
                         self.reflow_icons();
+                        self.reflow_file_layers();
                     } else {
                         self.move_icon(drag.index, drag.started);
                     }
                     self.save_icon_positions();
                 }
+                active = true;
+            }
+        }
+        if self.file_drag.as_ref().is_some_and(|drag| drag.moved) {
+            if let Some(drag) = self.file_drag.take() {
+                trace_desktop(format_args!("file drag cancelled"));
+                self.file_positions = drag.original_positions;
+                self.icon_outputs = drag.original_icon_positions;
+                self.reflow_icons();
+                self.reflow_file_layers();
                 active = true;
             }
         }
@@ -14172,7 +14687,10 @@ impl RicePlate {
 
     fn open_desktop_context(&mut self, index: usize, pointer: (f64, f64), qh: &QueueHandle<Self>) {
         if self.recipe.has(Feature::PhantomDesktop) {
-            self.select_luna_icon(index);
+            if !self.desktop_selection.is_selected(index) {
+                self.clear_file_selection_and_redraw();
+                self.select_luna_icon(index);
+            }
             if let Some(icon) = self.icon_layers.get(index) {
                 if let Some((rx, ry)) = icon.placed {
                     let output = shortcut_focus::resolved_output(
@@ -34553,36 +35071,47 @@ impl RicePlate {
                         } else {
                             desktop_layout::file_state::ChooseMode::Replace
                         };
-                        if let Some(snapshot) = self.file_snapshot.as_ref() {
-                            // Restrict Shift/Ctrl to icons genuinely placed on
-                            // this wl_output. The inventory contains files
-                            // assigned to *all* outputs and is not a visible
-                            // keyboard/pointer peer list.
-                            let clicked_output = self.file_layers[index]
-                                .bound_output
-                                .as_ref()
-                                .or(self.primary_output.as_ref())
-                                .or(self.file_layers[index].output.as_ref());
-                            let peers: Vec<_> = snapshot
-                                .entries
-                                .iter()
-                                .filter(|entry| {
-                                    self.file_layers.iter().any(|layer| {
-                                        layer.placed.is_some()
-                                            && layer.entry.key == entry.key
-                                            && layer
-                                                .bound_output
-                                                .as_ref()
-                                                .or(self.primary_output.as_ref())
-                                                .or(layer.output.as_ref())
-                                                == clicked_output
+                        let total_selected =
+                            self.desktop_selection.count() + self.file_selection.count();
+                        let already_in_multi = mode
+                            == desktop_layout::file_state::ChooseMode::Replace
+                            && total_selected > 1
+                            && self.file_selection.contains(&key);
+                        if !already_in_multi {
+                            if mode == desktop_layout::file_state::ChooseMode::Replace {
+                                self.clear_luna_selection();
+                            }
+                            if let Some(snapshot) = self.file_snapshot.as_ref() {
+                                // Restrict Shift/Ctrl to icons genuinely placed on
+                                // this wl_output. The inventory contains files
+                                // assigned to *all* outputs and is not a visible
+                                // keyboard/pointer peer list.
+                                let clicked_output = self.file_layers[index]
+                                    .bound_output
+                                    .as_ref()
+                                    .or(self.primary_output.as_ref())
+                                    .or(self.file_layers[index].output.as_ref());
+                                let peers: Vec<_> = snapshot
+                                    .entries
+                                    .iter()
+                                    .filter(|entry| {
+                                        self.file_layers.iter().any(|layer| {
+                                            layer.placed.is_some()
+                                                && layer.entry.key == entry.key
+                                                && layer
+                                                    .bound_output
+                                                    .as_ref()
+                                                    .or(self.primary_output.as_ref())
+                                                    .or(layer.output.as_ref())
+                                                    == clicked_output
+                                        })
                                     })
-                                })
-                                .cloned()
-                                .collect();
-                            self.file_selection.choose(&key, mode, &peers);
-                            for i in 0..self.file_layers.len() {
-                                self.redraw_file_icon(i);
+                                    .cloned()
+                                    .collect();
+                                self.file_selection.choose(&key, mode, &peers);
+                                for i in 0..self.file_layers.len() {
+                                    self.redraw_file_icon(i);
+                                }
                             }
                         }
                         self.file_drag = if mode == desktop_layout::file_state::ChooseMode::Replace
@@ -34594,6 +35123,16 @@ impl RicePlate {
                                     .or(self.primary_output.as_ref())
                                     .or(self.file_layers[index].output.as_ref())?
                                     .clone();
+                                let (follower_icons, follower_files) = if already_in_multi {
+                                    self.collect_selected_followers(
+                                        Some(&output),
+                                        started,
+                                        None,
+                                        Some(&key),
+                                    )
+                                } else {
+                                    (Vec::new(), Vec::new())
+                                };
                                 Some(FileIconDrag {
                                     key: key.clone(),
                                     source_output: output,
@@ -34603,7 +35142,12 @@ impl RicePlate {
                                     press_serial,
                                     moved: false,
                                     frame_pending: false,
+                                    deferred_replace: already_in_multi,
+                                    pending_pointer: None,
+                                    follower_icons,
+                                    follower_files,
                                     original_positions: self.file_positions.clone(),
+                                    original_icon_positions: self.icon_outputs.clone(),
                                 })
                             })
                         } else {
@@ -34618,14 +35162,17 @@ impl RicePlate {
                             self.restore_file_drag(qh);
                         }
                         self.close_desktop_keyboard_focus();
-                        if let Some(snapshot) = self.file_snapshot.as_ref() {
-                            self.file_selection.choose(
-                                &key,
-                                desktop_layout::file_state::ChooseMode::Replace,
-                                &snapshot.entries,
-                            );
-                            for i in 0..self.file_layers.len() {
-                                self.redraw_file_icon(i);
+                        if !self.file_selection.contains(&key) {
+                            self.clear_luna_selection();
+                            if let Some(snapshot) = self.file_snapshot.as_ref() {
+                                self.file_selection.choose(
+                                    &key,
+                                    desktop_layout::file_state::ChooseMode::Replace,
+                                    &snapshot.entries,
+                                );
+                                for i in 0..self.file_layers.len() {
+                                    self.redraw_file_icon(i);
+                                }
                             }
                         }
                         // A real file has a separate, typed context menu; never
@@ -34636,113 +35183,34 @@ impl RicePlate {
                         self.file_last_click = None;
                     }
                     PointerEventKind::Motion { .. } => {
-                        let Some(drag) = self.file_drag.as_mut().filter(|drag| drag.key == key)
-                        else {
-                            continue;
-                        };
-                        if drag.frame_pending {
-                            continue;
-                        }
-                        let Some(current) = self.file_layers[index].placed else {
-                            continue;
-                        };
-                        // Meridian keeps desktop icons right-aligned: x is a right-edge margin.
-                        let desired = if self.recipe.has(Feature::MeridianDesktop) {
-                            desktop_layout::dragged_to_mirrored(
-                                current,
-                                drag.anchor,
-                                event.position,
-                            )
-                        } else {
-                            desktop_layout::dragged_to(current, drag.anchor, event.position)
-                        };
-                        let mut newly_moved = false;
-                        if desired.0.abs_diff(drag.started.0) + desired.1.abs_diff(drag.started.1)
-                            >= 6
+                        let pending = if let Some(drag) =
+                            self.file_drag.as_mut().filter(|drag| drag.key == key)
                         {
-                            newly_moved = !drag.moved;
-                            drag.moved = true;
-                        }
-                        let moved = drag.moved;
-                        if newly_moved {
-                            // Freeze every file at the cell it shows, so
-                            // nothing slides into the cell this one leaves.
-                            self.freeze_file_cells();
-                        }
-                        if moved && self.desktop_uses_grid() {
-                            let size = self.file_layers[index]
-                                .bound_output
-                                .as_ref()
-                                .or(self.primary_output.as_ref())
-                                .or(self.file_layers[index].output.as_ref())
-                                .and_then(|output| self.logical_output_size(output));
-                            let hover =
-                                size.map_or(current, |size| desktop_glide::hover(desired, size));
-                            if hover != current {
-                                if let Some(drag) = self.file_drag.as_mut() {
-                                    drag.hover = hover;
-                                    drag.frame_pending = true;
-                                }
-                                self.reflow_file_layers();
-                                let surface = &self.file_layers[index].surface;
-                                surface.wl_surface().frame(qh, DesktopDragFrame);
-                                surface.commit();
+                            if drag.frame_pending {
+                                drag.pending_pointer = Some(event.position);
+                                true
+                            } else {
+                                false
                             }
-                        } else if moved && desired != current {
-                            let output = self.file_layers[index]
-                                .bound_output
-                                .as_ref()
-                                .or(self.primary_output.as_ref())
-                                .or(self.file_layers[index].output.as_ref())
-                                .and_then(|output| self.outputs.info(output))
-                                .and_then(|info| info.name);
-                            let result = output
-                                .ok_or(std::io::ErrorKind::InvalidInput.into())
-                                .and_then(|name: String| {
-                                    self.file_positions.set(
-                                        &key,
-                                        &name,
-                                        icon_positions::Coordinates {
-                                            x: desired.0,
-                                            y: desired.1,
-                                        },
-                                    )
-                                });
-                            match result {
-                                Ok(()) => {
-                                    self.reflow_file_layers();
-                                    if let Some(layer) =
-                                        self.file_layers.iter().find(|layer| layer.entry.key == key)
-                                    {
-                                        layer.surface.wl_surface().frame(qh, DesktopDragFrame);
-                                        layer.surface.commit();
-                                        if let Some(drag) = self.file_drag.as_mut() {
-                                            drag.frame_pending = true;
-                                        }
-                                    }
-                                }
-                                Err(error) => {
-                                    eprintln!("RicePlate: XDG file move refused: {error}");
-                                    self.restore_file_drag(qh);
-                                }
-                            }
-                        }
-                        if moved {
-                            // Into the taskbar band the reorder becomes a drag
-                            // out of the desktop (no-op everywhere else).
-                            self.maybe_begin_drag_out(index, desired, qh);
+                        } else {
+                            continue;
+                        };
+                        if !pending {
+                            self.step_file_drag(index, event.position, qh);
                         }
                     }
                     PointerEventKind::Release {
                         button: BTN_LEFT, ..
                     } => {
-                        if let Some(drag) = self.file_drag.take() {
+                        if let Some(mut drag) = self.file_drag.take() {
                             if drag.key != key {
                                 // Defensive multi-pointer/seat mismatch: an
                                 // unrelated release must never commit a drag
                                 // owned by a different real file surface.
                                 self.file_positions = drag.original_positions;
+                                self.icon_outputs = drag.original_icon_positions;
                                 self.sync_file_layers(qh);
+                                self.reflow_icons();
                                 self.reflow_file_layers();
                                 self.file_pressed = None;
                                 self.file_last_click = None;
@@ -34751,10 +35219,93 @@ impl RicePlate {
                             if drag.moved {
                                 self.file_pressed = None;
                                 self.file_last_click = None;
+                                // Flush final pointer position so a fast release never drops behind.
+                                if let Some(current) = self.file_layers[index].placed {
+                                    let desired = if self.recipe.has(Feature::MeridianDesktop) {
+                                        desktop_layout::dragged_to_mirrored(
+                                            current,
+                                            drag.anchor,
+                                            event.position,
+                                        )
+                                    } else {
+                                        desktop_layout::dragged_to(
+                                            current,
+                                            drag.anchor,
+                                            event.position,
+                                        )
+                                    };
+                                    let mut offsets: Vec<(i32, i32)> =
+                                        drag.follower_icons.iter().map(|f| f.offset).collect();
+                                    offsets.extend(drag.follower_files.iter().map(|f| f.offset));
+                                    if let Some(usable) = self
+                                        .logical_output_size(&drag.source_output)
+                                        .map(|sz| self.desktop_usable_size(sz))
+                                    {
+                                        let (lh, fh) = desktop_pointer::group_hover_positions(
+                                            drag.started,
+                                            desired,
+                                            &offsets,
+                                            usable,
+                                        );
+                                        drag.hover = lh;
+                                        let n_icons = drag.follower_icons.len();
+                                        for (i, f) in drag.follower_icons.iter_mut().enumerate() {
+                                            if let Some(&pos) = fh.get(i) {
+                                                f.hover = pos;
+                                            }
+                                        }
+                                        for (i, f) in drag.follower_files.iter_mut().enumerate() {
+                                            if let Some(&pos) = fh.get(n_icons + i) {
+                                                f.hover = pos;
+                                            }
+                                        }
+                                    }
+                                }
+                                let is_single = drag.follower_icons.is_empty()
+                                    && drag.follower_files.is_empty();
                                 if let Some(folder) =
                                     self.file_folder_under_drag(&drag, event.position)
                                 {
-                                    self.drop_dragged_file_on_folder(&drag, &folder, qh);
+                                    self.file_positions = drag.original_positions.clone();
+                                    self.icon_outputs = drag.original_icon_positions.clone();
+                                    self.sync_file_layers(qh);
+                                    self.reflow_icons();
+                                    self.reflow_file_layers();
+                                    if is_single {
+                                        self.drop_dragged_file_on_folder(&drag, &folder, qh);
+                                    } else {
+                                        let mut keys = vec![drag.key.clone()];
+                                        keys.extend(drag.follower_files.iter().map(|f| f.key.clone()));
+                                        let paths: Vec<_> = (|| {
+                                            let desktop = self.file_desktop.as_deref()?;
+                                            let snapshot = self.file_snapshot.as_ref()?;
+                                            Some(
+                                                keys.iter()
+                                                    .filter(|k| *k != &folder)
+                                                    .filter_map(|k| {
+                                                        let entry = snapshot
+                                                            .entries
+                                                            .iter()
+                                                            .find(|e| &e.key == k)?;
+                                                        desktop_layout::actions::verified_drag_source(
+                                                            snapshot, desktop, entry,
+                                                        )
+                                                        .ok()
+                                                    })
+                                                    .collect::<Vec<_>>(),
+                                            )
+                                        })()
+                                        .unwrap_or_default();
+                                        if !paths.is_empty() {
+                                            if let Err((failure, why)) =
+                                                self.drop_on_folder(dnd::Action::Move, &folder, &paths)
+                                            {
+                                                eprintln!("RicePlate: move into folder refused: {why}");
+                                                self.show_failure(failure);
+                                            }
+                                        }
+                                    }
+                                    self.close_desktop_keyboard_focus();
                                     continue;
                                 }
                                 if self.trash_shortcut_under_drag(&drag, event.position) {
@@ -34762,35 +35313,90 @@ impl RicePlate {
                                         "file dropped on Trash: asking to confirm"
                                     ));
                                     self.file_positions = drag.original_positions.clone();
+                                    self.icon_outputs = drag.original_icon_positions.clone();
                                     self.sync_file_layers(qh);
+                                    self.reflow_icons();
                                     self.reflow_file_layers();
-                                    self.open_file_modal(
-                                        &drag.key,
-                                        luna_dialog::Kind::FileTrash,
-                                        qh,
-                                    );
+                                    if is_single {
+                                        self.open_file_modal(
+                                            &drag.key,
+                                            luna_dialog::Kind::FileTrash,
+                                            qh,
+                                        );
+                                    } else {
+                                        let mut keys = vec![drag.key.clone()];
+                                        keys.extend(drag.follower_files.iter().map(|f| f.key.clone()));
+                                        let paths: Vec<_> = (|| {
+                                            let desktop = self.file_desktop.as_deref()?;
+                                            let snapshot = self.file_snapshot.as_ref()?;
+                                            Some(
+                                                keys.iter()
+                                                    .filter_map(|k| {
+                                                        let entry = snapshot
+                                                            .entries
+                                                            .iter()
+                                                            .find(|e| &e.key == k)?;
+                                                        desktop_layout::actions::verified_drag_source(
+                                                            snapshot, desktop, entry,
+                                                        )
+                                                        .ok()
+                                                    })
+                                                    .collect::<Vec<_>>(),
+                                            )
+                                        })()
+                                        .unwrap_or_default();
+                                        if !paths.is_empty() {
+                                            self.open_drop_trash_dialog(paths, qh);
+                                        }
+                                    }
+                                    self.close_desktop_keyboard_focus();
                                     continue;
                                 }
-                                if !self.transfer_file_drag(&drag, event.position, qh) {
-                                    self.drop_file_at(&drag.key, drag.hover);
-                                    self.settle_file_on_cell(&drag.key);
-                                    self.maybe_auto_arrange(qh);
-                                    let surface = self
-                                        .file_layers
-                                        .iter()
-                                        .find(|layer| layer.entry.key == drag.key)
-                                        .map(|layer| layer.surface.wl_surface().clone());
-                                    if let Some(surface) =
-                                        surface.filter(|_| self.desktop_uses_grid())
-                                    {
-                                        self.begin_glide(surface, drag.hover, qh);
+                                if !is_single || !self.transfer_file_drag(&drag, event.position, qh)
+                                {
+                                    if self.desktop_uses_grid() {
+                                        let icons: Vec<(usize, (u32, u32))> = drag
+                                            .follower_icons
+                                            .iter()
+                                            .map(|f| (f.index, f.hover))
+                                            .collect();
+                                        let mut files = vec![(drag.key.clone(), drag.hover)];
+                                        files.extend(
+                                            drag.follower_files
+                                                .iter()
+                                                .map(|f| (f.key.clone(), f.hover)),
+                                        );
+                                        self.commit_group_drop(
+                                            &drag.source_output,
+                                            &icons,
+                                            &files,
+                                            qh,
+                                        );
+                                    } else {
+                                        self.drop_file_at(&drag.key, drag.hover);
+                                        self.settle_file_on_cell(&drag.key);
+                                        self.maybe_auto_arrange(qh);
                                     }
                                 }
                                 self.persist_file_drag(&drag.original_positions, qh);
+                                self.close_desktop_keyboard_focus();
                                 if std::env::var("RICEBOWL_DE_TRACE_FILES").as_deref() == Ok("1") {
                                     eprintln!("RicePlate: XDG file icon drop committed");
                                 }
                                 continue;
+                            }
+                            if drag.deferred_replace {
+                                self.clear_luna_selection();
+                                if let Some(snapshot) = self.file_snapshot.as_ref() {
+                                    self.file_selection.choose(
+                                        &key,
+                                        desktop_layout::file_state::ChooseMode::Replace,
+                                        &snapshot.entries,
+                                    );
+                                    for i in 0..self.file_layers.len() {
+                                        self.redraw_file_icon(i);
+                                    }
+                                }
                             }
                         }
                         if self.file_pressed.take().as_ref() == Some(&key) {
@@ -34869,12 +35475,38 @@ impl RicePlate {
                         {
                             self.close_desktop_keyboard_focus();
                         }
-                        self.select_luna_icon_mode(index, mode);
+                        let total_selected =
+                            self.desktop_selection.count() + self.file_selection.count();
+                        let already_in_multi = mode == desktop_selection::Mode::Replace
+                            && self.desktop_uses_grid()
+                            && total_selected > 1
+                            && self.desktop_selection.is_selected(index);
+                        if !already_in_multi {
+                            if mode == desktop_selection::Mode::Replace {
+                                self.clear_file_selection_and_redraw();
+                            }
+                            self.select_luna_icon_mode(index, mode);
+                        }
                         // Modified selections are not draggable and never
                         // count toward the plain double-click launch sequence.
                         self.icon_drag = None;
                         if mode == desktop_selection::Mode::Replace {
                             if let Some(position) = self.icon_layers[index].placed {
+                                let out = self.icon_layers[index]
+                                    .bound_output
+                                    .clone()
+                                    .or_else(|| self.icon_layers[index].output.clone())
+                                    .or_else(|| self.primary_output.clone());
+                                let (follower_icons, follower_files) = if already_in_multi {
+                                    self.collect_selected_followers(
+                                        out.as_ref(),
+                                        position,
+                                        Some(index),
+                                        None,
+                                    )
+                                } else {
+                                    (Vec::new(), Vec::new())
+                                };
                                 self.icon_drag = Some(IconDrag {
                                     index,
                                     anchor: event.position,
@@ -34882,72 +35514,45 @@ impl RicePlate {
                                     hover: position,
                                     moved: false,
                                     frame_pending: false,
+                                    deferred_replace: already_in_multi,
+                                    pending_pointer: None,
+                                    follower_icons,
+                                    follower_files,
                                     original_positions: self.icon_outputs.clone(),
+                                    original_file_positions: self.file_positions.clone(),
                                 });
                             }
                         }
                     }
                     PointerEventKind::Motion { .. } => {
-                        if let Some(drag) = self.icon_drag.as_mut().filter(|d| d.index == index) {
+                        let pending = if let Some(drag) =
+                            self.icon_drag.as_mut().filter(|d| d.index == index)
+                        {
                             if drag.frame_pending {
-                                continue;
-                            }
-                            let current = self.icon_layers[index].placed.unwrap();
-                            // Meridian keeps desktop icons right-aligned: x is a right-edge margin.
-                            let desired = if self.recipe.has(Feature::MeridianDesktop) {
-                                desktop_layout::dragged_to_mirrored(
-                                    current,
-                                    drag.anchor,
-                                    event.position,
-                                )
+                                drag.pending_pointer = Some(event.position);
+                                true
                             } else {
-                                desktop_layout::dragged_to(current, drag.anchor, event.position)
-                            };
-                            let mut first_move = false;
-                            if desired.0.abs_diff(drag.started.0)
-                                + desired.1.abs_diff(drag.started.1)
-                                >= 6
-                            {
-                                first_move = !drag.moved;
-                                drag.moved = true;
+                                false
                             }
-                            let moved = drag.moved;
-                            if first_move {
-                                // A bounded 8x8 keyboard witness lets Escape
-                                // reach us while the icon is held; it is
-                                // released at the drop.
-                                let layer = &self.icon_layers[index];
-                                let surface = layer.surface.wl_surface().clone();
-                                let output = layer.bound_output.clone().or(layer.output.clone());
-                                self.open_gesture_keyboard_focus(surface, output, qh);
-                            }
-                            if moved && self.desktop_uses_grid() {
-                                if first_move {
-                                    self.luna_materialize_for_drag(index);
-                                    self.freeze_file_cells();
-                                }
-                                if desired != current || first_move {
-                                    if let Some(drag) = self.icon_drag.as_mut() {
-                                        drag.hover = desired;
-                                        drag.frame_pending = true;
-                                    }
-                                    self.reflow_icons();
-                                    self.icon_layers[index]
-                                        .surface
-                                        .wl_surface()
-                                        .frame(qh, DesktopDragFrame);
-                                    self.icon_layers[index].surface.commit();
-                                }
-                            } else if moved && desired != current {
-                                self.move_icon(index, desired);
-                            }
+                        } else {
+                            continue;
+                        };
+                        if !pending {
+                            self.step_icon_drag(index, event.position, qh);
                         }
                     }
                     PointerEventKind::Release {
                         button: BTN_LEFT, ..
                     } => {
-                        if let Some(drag) = self.icon_drag.take() {
+                        if let Some(mut drag) = self.icon_drag.take() {
                             if drag.index == index && !drag.moved {
+                                if drag.deferred_replace {
+                                    self.clear_file_selection_and_redraw();
+                                    self.select_luna_icon_mode(
+                                        index,
+                                        desktop_selection::Mode::Replace,
+                                    );
+                                }
                                 // XP native-only: a first click selects, a
                                 // second short click opens. Keyboard/AT-SPI
                                 // activation remains immediate.
@@ -34975,67 +35580,86 @@ impl RicePlate {
                                 }
                             } else if drag.index == index {
                                 self.desktop_selection.cancel();
-                                if !self.finish_cross_output_drag(&drag, event.position) {
-                                    let outside =
-                                        self.icon_layers[index].placed.is_some_and(|placed| {
-                                            self.icon_layers[index]
-                                                .bound_output
-                                                .as_ref()
-                                                .or(self.icon_layers[index].output.as_ref())
-                                                .or(self.primary_output.as_ref())
-                                                .and_then(|output| self.logical_output_size(output))
-                                                .is_some_and(|size| {
-                                                    // A release is reported relative to the
-                                                    // surface as the compositor last saw it,
-                                                    // which lags a moved icon. The held icon
-                                                    // and its grab offset are authoritative.
-                                                    let at = if self
-                                                        .recipe
-                                                        .has(Feature::MeridianDesktop)
-                                                    {
-                                                        let left = size
-                                                            .0
-                                                            .saturating_sub(drag.hover.0)
-                                                            .saturating_sub(recipe::ICON_WIDTH);
-                                                        (
-                                                            f64::from(left) + drag.anchor.0,
-                                                            f64::from(drag.hover.1) + drag.anchor.1,
-                                                        )
-                                                    } else if self.desktop_uses_grid() {
-                                                        (
-                                                            f64::from(drag.hover.0) + drag.anchor.0,
-                                                            f64::from(drag.hover.1) + drag.anchor.1,
-                                                        )
-                                                    } else {
-                                                        (
-                                                            f64::from(placed.0) + event.position.0,
-                                                            f64::from(placed.1) + event.position.1,
-                                                        )
-                                                    };
-                                                    desktop_pointer::outside_output(at, size)
-                                                })
-                                        });
-                                    if outside {
-                                        // Released beyond the output: cancel the move.
-                                        trace_desktop(format_args!("icon drag cancelled"));
-                                        if self.desktop_uses_grid() {
-                                            // Nothing was saved while held.
-                                            self.reflow_icons();
-                                        } else {
-                                            self.move_icon(index, drag.started);
-                                        }
+                                let out_opt = self.icon_layers[index]
+                                    .bound_output
+                                    .clone()
+                                    .or_else(|| self.icon_layers[index].output.clone())
+                                    .or_else(|| self.primary_output.clone());
+                                // Flush final pointer position so a fast release never drops behind.
+                                if let Some(current) = self.icon_layers[index].placed {
+                                    let desired = if self.recipe.has(Feature::MeridianDesktop) {
+                                        desktop_layout::dragged_to_mirrored(
+                                            current,
+                                            drag.anchor,
+                                            event.position,
+                                        )
                                     } else {
-                                        self.snap_icon_to_grid(index, drag.hover);
-                                        if self.desktop_uses_grid() {
-                                            let surface = self.icon_layers[index]
-                                                .surface
-                                                .wl_surface()
-                                                .clone();
-                                            self.begin_glide(surface, drag.hover, qh);
+                                        desktop_layout::dragged_to(
+                                            current,
+                                            drag.anchor,
+                                            event.position,
+                                        )
+                                    };
+                                    let mut offsets: Vec<(i32, i32)> =
+                                        drag.follower_icons.iter().map(|f| f.offset).collect();
+                                    offsets.extend(drag.follower_files.iter().map(|f| f.offset));
+                                    if let Some(usable) = out_opt
+                                        .as_ref()
+                                        .and_then(|o| self.logical_output_size(o))
+                                        .map(|sz| self.desktop_usable_size(sz))
+                                    {
+                                        let (lh, fh) = desktop_pointer::group_hover_positions(
+                                            drag.started,
+                                            desired,
+                                            &offsets,
+                                            usable,
+                                        );
+                                        drag.hover = lh;
+                                        let n_icons = drag.follower_icons.len();
+                                        for (i, f) in drag.follower_icons.iter_mut().enumerate() {
+                                            if let Some(&pos) = fh.get(i) {
+                                                f.hover = pos;
+                                            }
+                                        }
+                                        for (i, f) in drag.follower_files.iter_mut().enumerate() {
+                                            if let Some(&pos) = fh.get(n_icons + i) {
+                                                f.hover = pos;
+                                            }
                                         }
                                     }
-                                    self.save_icon_positions();
-                                    self.maybe_auto_arrange(qh);
+                                }
+                                let is_single = drag.follower_icons.is_empty()
+                                    && drag.follower_files.is_empty();
+                                if !is_single
+                                    || !self.finish_cross_output_drag(&drag, event.position)
+                                {
+                                    if self.desktop_uses_grid() {
+                                        if let Some(out) = out_opt.as_ref() {
+                                            let mut icons = vec![(index, drag.hover)];
+                                            icons.extend(
+                                                drag.follower_icons
+                                                    .iter()
+                                                    .map(|f| (f.index, f.hover)),
+                                            );
+                                            let files: Vec<(
+                                                desktop_layout::inventory::Key,
+                                                (u32, u32),
+                                            )> = drag
+                                                .follower_files
+                                                .iter()
+                                                .map(|f| (f.key.clone(), f.hover))
+                                                .collect();
+                                            self.commit_group_drop(out, &icons, &files, qh);
+                                        } else {
+                                            self.icon_outputs = drag.original_positions;
+                                            self.file_positions = drag.original_file_positions;
+                                            self.reflow_icons();
+                                            self.reflow_file_layers();
+                                        }
+                                    } else {
+                                        self.move_icon(index, drag.hover);
+                                        self.save_icon_positions();
+                                    }
                                 }
                                 self.close_desktop_keyboard_focus();
                             }
@@ -36892,14 +37516,32 @@ impl Dispatch<wl_callback::WlCallback, DesktopDragFrame> for RicePlate {
         qh: &QueueHandle<Self>,
     ) {
         if matches!(event, wl_callback::Event::Done { .. }) {
-            if let Some(drag) = state.icon_drag.as_mut() {
+            let icon_pending = if let Some(drag) = state.icon_drag.as_mut() {
                 drag.frame_pending = false;
-            }
-            if let Some(drag) = state.file_drag.as_mut() {
+                drag.pending_pointer.take().map(|pos| (drag.index, pos))
+            } else {
+                None
+            };
+            let file_pending = if let Some(drag) = state.file_drag.as_mut() {
                 drag.frame_pending = false;
-            }
+                drag.pending_pointer.take().and_then(|pos| {
+                    let idx = state
+                        .file_layers
+                        .iter()
+                        .position(|l| l.entry.key == drag.key)?;
+                    Some((idx, pos))
+                })
+            } else {
+                None
+            };
             if let Some(drag) = state.widget_drag.as_mut() {
                 drag.frame_pending = false;
+            }
+            if let Some((idx, pos)) = icon_pending {
+                state.step_icon_drag(idx, pos, qh);
+            }
+            if let Some((idx, pos)) = file_pending {
+                state.step_file_drag(idx, pos, qh);
             }
             state.step_glide(qh);
         }

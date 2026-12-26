@@ -329,6 +329,85 @@ pub fn drop_cell(
     snap(grid, drop, output, panel_top, panel_height, &occupied)
 }
 
+/// Signed offsets of each follower from the dragged leader's starting position.
+#[allow(dead_code)]
+pub fn group_offsets(leader: (u32, u32), members: &[(u32, u32)]) -> Vec<(i32, i32)> {
+    members
+        .iter()
+        .map(|m| (m.0 as i32 - leader.0 as i32, m.1 as i32 - leader.1 as i32))
+        .collect()
+}
+
+/// Clamp a group drag delta so that the leader AND every follower stay inside
+/// `usable` while preserving exact formation against screen edges.
+pub fn group_hover_positions(
+    leader_start: (u32, u32),
+    leader_desired: (u32, u32),
+    offsets: &[(i32, i32)],
+    usable: (u32, u32),
+) -> ((u32, u32), Vec<(u32, u32)>) {
+    let max_x = usable.0.saturating_sub(ICON_WIDTH) as i32;
+    let max_y = usable.1.saturating_sub(ICON_HEIGHT) as i32;
+    let mut dx = leader_desired.0 as i32 - leader_start.0 as i32;
+    let mut dy = leader_desired.1 as i32 - leader_start.1 as i32;
+    let mut clamp_member = |start: (u32, u32)| {
+        let lo_x = -(start.0 as i32);
+        let hi_x = max_x - start.0 as i32;
+        let lo_y = -(start.1 as i32);
+        let hi_y = max_y - start.1 as i32;
+        if lo_x <= hi_x {
+            dx = dx.clamp(lo_x, hi_x);
+        }
+        if lo_y <= hi_y {
+            dy = dy.clamp(lo_y, hi_y);
+        }
+    };
+    clamp_member(leader_start);
+    for &(ox, oy) in offsets {
+        let member = (
+            (leader_start.0 as i32 + ox).max(0) as u32,
+            (leader_start.1 as i32 + oy).max(0) as u32,
+        );
+        clamp_member(member);
+    }
+    let leader = (
+        (leader_start.0 as i32 + dx).clamp(0, max_x.max(0)) as u32,
+        (leader_start.1 as i32 + dy).clamp(0, max_y.max(0)) as u32,
+    );
+    let followers = offsets
+        .iter()
+        .map(|&(ox, oy)| {
+            (
+                (leader.0 as i32 + ox).clamp(0, max_x.max(0)) as u32,
+                (leader.1 as i32 + oy).clamp(0, max_y.max(0)) as u32,
+            )
+        })
+        .collect();
+    (leader, followers)
+}
+
+/// Snap multiple dragged items onto distinct free grid cells without colliding
+/// with each other or with any already-occupied unselected cell.
+pub fn snap_group(
+    grid: Grid,
+    targets: &[(u32, u32)],
+    output: (u32, u32),
+    panel_top: bool,
+    panel_height: u32,
+    occupied: &[(u32, u32)],
+) -> Vec<Option<(u32, u32)>> {
+    let mut taken = occupied.to_vec();
+    let mut out = Vec::with_capacity(targets.len());
+    for &target in targets {
+        let cell = snap(grid, target, output, panel_top, panel_height, &taken);
+        if let Some(pos) = cell {
+            taken.push(pos);
+        }
+        out.push(cell);
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -639,5 +718,36 @@ mod tests {
         // A blocked position (a file icon) is never taken either.
         let blocked = drop_cell(&store, 0, (8, 8), &[(8, 8)], grid, out, false, 30).unwrap();
         assert_ne!(blocked, (8, 8));
+    }
+
+    #[test]
+    fn group_hover_preserves_formation_and_clamps_group_inside_screen() {
+        let leader = (100, 100);
+        let follower = (212, 100);
+        let offsets = group_offsets(leader, &[follower]);
+        assert_eq!(offsets, vec![(112, 0)]);
+        let usable = (400, 300);
+        let max_x = usable.0 - ICON_WIDTH;
+        let (l, fs) = group_hover_positions(leader, (350, 100), &offsets, usable);
+        assert_eq!(fs[0].0, max_x, "follower stops at right edge");
+        assert_eq!(fs[0].0 - l.0, 112, "exact horizontal formation preserved");
+    }
+
+    #[test]
+    fn snap_group_places_multiple_icons_without_collisions_or_displacing_settled_icons() {
+        let grid = Grid::luna(false, 30);
+        let out = (1024, 768);
+        let settled = vec![(8, 8)];
+        let cells = snap_group(grid, &[(8, 8), (8, 8), (12, 10)], out, false, 30, &settled);
+        let resolved: Vec<(u32, u32)> = cells.into_iter().map(Option::unwrap).collect();
+        assert_eq!(resolved.len(), 3);
+        for (i, &c) in resolved.iter().enumerate() {
+            assert!(grid.on_grid(c));
+            assert!(!settled.contains(&c), "must not overwrite settled icon");
+            assert!(
+                !resolved[..i].contains(&c),
+                "group items must not collide: {resolved:?}"
+            );
+        }
     }
 }

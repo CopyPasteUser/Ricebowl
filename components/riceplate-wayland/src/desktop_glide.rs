@@ -45,27 +45,42 @@ pub(crate) fn hover(at: (u32, u32), size: (u32, u32)) -> (u32, u32) {
 
 impl RicePlate {
     /// The icon of `surface` was let go at `from`; the layout has placed it.
+    #[allow(dead_code)]
     pub(crate) fn begin_glide(
         &mut self,
         surface: WlSurface,
         from: (u32, u32),
         qh: &QueueHandle<Self>,
     ) {
+        self.begin_glides(vec![(surface, from)], qh);
+    }
+
+    /// Animate multiple dropped icons simultaneously into their resolved cells.
+    pub(crate) fn begin_glides(
+        &mut self,
+        items: Vec<(WlSurface, (u32, u32))>,
+        qh: &QueueHandle<Self>,
+    ) {
         self.finish_glide();
-        if crate::luna_dim::reduced_motion() || self.recipe.look.reduce_motion {
+        if items.is_empty() || crate::luna_dim::reduced_motion() || self.recipe.look.reduce_motion {
             return;
         }
-        self.glide = Some(Glide {
-            surface,
-            from,
-            started: Instant::now(),
-        });
+        let started = Instant::now();
+        self.glides = items
+            .into_iter()
+            .map(|(surface, from)| Glide {
+                surface,
+                from,
+                started,
+            })
+            .collect();
         self.step_glide(qh);
     }
 
-    /// Put a sliding icon straight into its cell (a new drag, or no frames).
+    /// Put all sliding icons straight into their cells (a new drag, or no frames).
     pub(crate) fn finish_glide(&mut self) {
-        if let Some(glide) = self.glide.take() {
+        let active = std::mem::take(&mut self.glides);
+        for glide in active {
             if let Some((layer, cell)) = self.glide_target(&glide.surface) {
                 self.place_icon_layer(&layer, cell);
                 layer.commit();
@@ -74,21 +89,28 @@ impl RicePlate {
     }
 
     pub(crate) fn step_glide(&mut self, qh: &QueueHandle<Self>) {
-        let Some(glide) = self.glide.as_ref() else {
+        if self.glides.is_empty() {
             return;
-        };
-        let Some((layer, cell)) = self.glide_target(&glide.surface) else {
-            self.glide = None;
-            return;
-        };
-        let (at, arrived) = step(glide.from, cell, glide.started.elapsed());
-        self.place_icon_layer(&layer, at);
-        if arrived {
-            self.glide = None;
-        } else {
-            layer.wl_surface().frame(qh, DesktopDragFrame);
         }
-        layer.commit();
+        let active = std::mem::take(&mut self.glides);
+        let mut remaining = Vec::with_capacity(active.len());
+        let mut callback_surface: Option<LayerSurface> = None;
+        for glide in active {
+            let Some((layer, cell)) = self.glide_target(&glide.surface) else {
+                continue;
+            };
+            let (at, arrived) = step(glide.from, cell, glide.started.elapsed());
+            self.place_icon_layer(&layer, at);
+            if !arrived {
+                if callback_surface.is_none() {
+                    layer.wl_surface().frame(qh, DesktopDragFrame);
+                    callback_surface = Some(layer.clone());
+                }
+                remaining.push(glide);
+            }
+            layer.commit();
+        }
+        self.glides = remaining;
     }
 
     fn glide_target(&self, surface: &WlSurface) -> Option<(LayerSurface, (u32, u32))> {
@@ -106,7 +128,7 @@ impl RicePlate {
             .and_then(|(layer, placed)| Some((layer.clone(), placed?)))
     }
 
-    fn place_icon_layer(&self, layer: &LayerSurface, (x, y): (u32, u32)) {
+    pub(crate) fn place_icon_layer(&self, layer: &LayerSurface, (x, y): (u32, u32)) {
         if self.recipe.has(Feature::MeridianDesktop) {
             layer.set_margin(y as i32, x as i32, 0, 0);
         } else {
