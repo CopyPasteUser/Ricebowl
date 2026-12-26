@@ -1131,6 +1131,11 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         GLib.set_prgname("ricebowl-settings")
         self.window = Gtk.Window(title=win_title)
         self.window.set_icon_name("ricebowl-settings")
+        try:
+            from . import window_anim
+            window_anim.attach(self.window)
+        except Exception:  # noqa: BLE001 - animation must never block settings
+            pass
         self.window.set_default_size(
             960 if luna else (920 if meridian else (1000 if win10 else (1080 if self.phantom else 810))),
             660 if (luna or meridian or win10) else (760 if self.phantom else 580),
@@ -8511,9 +8516,9 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         self._meridian_row(card, "Window buttons", btn_side_row, subtitle=btn_side_sub)
         for flag, label, subtitle in (
             ("reduce_motion", "Reduce motion",
-             "Menus, the Dock and Launchpad change at once instead of animating. Applies "
-             "immediately to the desktop shell; windows are moved by the compositor, which "
-             "RiceBowl does not animate."),
+             "Shell menus, the Dock, Launchpad, RiceBowl window fades and GTK app animations "
+             "change at once instead of animating. Third-party window movement remains owned "
+             "by the compositor."),
             ("reduce_transparency", "Reduce transparency",
              "Menu bar, Dock, menus and panels use solid colours instead of the tinted "
              "wallpaper. This is a pre-tinted look, not live blur, and windows behind a panel "
@@ -9098,6 +9103,11 @@ def launch_display_confirmation(token: str) -> None:
         raise backend.SettingsError("Cannot show the monitor confirmation window")
     window = Gtk.Window(title="RiceBowl · Confirm monitor layout")
     window.set_default_size(470, 180)
+    try:
+        from . import window_anim
+        window_anim.attach(window)
+    except Exception:  # noqa: BLE001 - animation must never block confirmation
+        pass
     window.set_position(Gtk.WindowPosition.CENTER)
     window.set_keep_above(True)
     window.connect("destroy", lambda _widget: Gtk.main_quit())

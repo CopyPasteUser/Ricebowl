@@ -86,10 +86,11 @@ def _install_private_icon_theme(config: Path) -> str | None:
 
 
 def _settings_ini(*, theme_name: str | None, icon_theme_name: str | None,
-                  cursor_theme: str | None) -> str:
+                  cursor_theme: str | None, animations: bool = True) -> str:
     lines = [
         "[Settings]",
         "gtk-application-prefer-dark-theme=1",
+        f"gtk-enable-animations={'1' if animations else '0'}",
         "gtk-decoration-layout=:minimize,maximize,close",
     ]
     if theme_name:
@@ -118,10 +119,12 @@ def prepare(config: Path, recipe: object, env: Mapping[str, str],
         if theme_name:
             values["GTK_THEME"] = theme_name
         gtk_cfg = _private_dir(config / "phantom-gtk")
+        from . import meridian_appearance
         ini = _settings_ini(
             theme_name=theme_name,
             icon_theme_name=icon_theme_name,
             cursor_theme=cursor_theme,
+            animations=not meridian_appearance.prefers_reduce_motion(env),
         )
         for ver in ("gtk-3.0", "gtk-4.0"):
             _write(_private_dir(gtk_cfg / ver) / "settings.ini", ini)

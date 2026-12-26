@@ -303,6 +303,11 @@ scrolledwindow, viewport {{ background: transparent; border: none; }}
             self._refresh_drafts()
             self.connect("delete-event", self._close)
             self.connect("key-press-event", self._template_key_navigation)
+            try:
+                from .de import window_anim
+                window_anim.attach(self)
+            except Exception:  # noqa: BLE001 - animation must never block creator
+                pass
 
         def _template_key_navigation(self, _window, event):
             """Route genuine compositor keyboard actions to focused templates.

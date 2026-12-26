@@ -166,6 +166,12 @@ def prefers_meridian_cursor(env: Mapping[str, str] | None = None) -> bool:
     return not (data is not None and data.get("cursor_theme") is False)
 
 
+def prefers_reduce_motion(env: Mapping[str, str] | None = None) -> bool:
+    """Return True when the user enabled ``reduce_motion`` in ``meridian-appearance.json``."""
+    data = _read_appearance_json(env)
+    return bool(data is not None and data.get("reduce_motion") is True)
+
+
 def prefers_dark(recipe: object | None, env: Mapping[str, str] | None = None) -> bool:
     """Resolve Meridian light/dark preference for session config generation."""
     override = _read_appearance_override(env)
@@ -219,12 +225,14 @@ def environment(env: Mapping[str, str], values: Mapping[str, str]) -> dict[str, 
 def gtk_settings_ini(*, dark: bool = False, theme_name: str | None = None,
                      icon_theme_name: str | None = None,
                      inter_font: bool = True, cursor_theme: str | None = None,
-                     decoration_layout: str = DECORATION_LAYOUT) -> str:
+                     decoration_layout: str = DECORATION_LAYOUT,
+                     animations: bool = True) -> str:
     lines = [
         "# RiceBowl Meridian: session-only GTK appearance; never writes ~/.config/gtk-*.",
         "[Settings]",
         f"gtk-decoration-layout={decoration_layout}",
         f"gtk-application-prefer-dark-theme={'1' if dark else '0'}",
+        f"gtk-enable-animations={'1' if animations else '0'}",
     ]
     if theme_name:
         lines.append(f"gtk-theme-name={theme_name}")
@@ -306,6 +314,7 @@ def _write_dconf(config: Path, *, dark: bool, theme_name: str | None,
                  env: Mapping[str, str], dconf: str,
                  cursor_theme: str | None = None,
                  decoration_layout: str = DECORATION_LAYOUT,
+                 animations: bool = True,
                  run: Callable[..., subprocess.CompletedProcess]) -> Path | None:
     share = window_chrome.private_data_dir(config)
     lines = luna_appearance.base_profile(env, share)
@@ -319,8 +328,17 @@ def _write_dconf(config: Path, *, dark: bool, theme_name: str | None,
     source = _private_dir(directory / "ricebowl-meridian.d")
     locks = _private_dir(source / "locks")
     scheme = "'prefer-dark'" if dark else "'prefer-light'"
-    iface_lines = [f"[{INTERFACE}]", f"color-scheme={scheme}"]
-    lock_lines = [f"/{WM_PREFS}/button-layout", f"/{INTERFACE}/color-scheme"]
+    anim_val = "true" if animations else "false"
+    iface_lines = [
+        f"[{INTERFACE}]",
+        f"color-scheme={scheme}",
+        f"enable-animations={anim_val}",
+    ]
+    lock_lines = [
+        f"/{WM_PREFS}/button-layout",
+        f"/{INTERFACE}/color-scheme",
+        f"/{INTERFACE}/enable-animations",
+    ]
     if theme_name:
         iface_lines.append(f"gtk-theme='{theme_name}'")
         lock_lines.append(f"/{INTERFACE}/gtk-theme")
@@ -511,6 +529,105 @@ def refresh_session_button_layout(
     return updated
 
 
+def refresh_session_animations(
+    reduce_motion: bool,
+    env: Mapping[str, str],
+    *,
+    which: Callable[[str], str | None] = shutil.which,
+    run: Callable[..., subprocess.CompletedProcess] = subprocess.run,
+) -> bool:
+    """Update existing session-private GTK ``gtk-enable-animations`` and dconf ``enable-animations``.
+
+    Never touches the user's global ``~/.config/dconf/user`` or ``~/.config/gtk-*``.
+    Returns ``True`` if at least one session file was updated.
+    """
+    raw = env.get("RICEBOWL_DE_SESSION_CONFIG")
+    if not raw:
+        return False
+    config = Path(raw)
+    if not config.is_dir():
+        return False
+    updated = False
+    ini_val = "0" if reduce_motion else "1"
+    for dir_name in ("meridian-gtk", "ten-gtk", "phantom-gtk"):
+        for sub in ("gtk-3.0", "gtk-4.0"):
+            ini = config / dir_name / sub / "settings.ini"
+            if not ini.is_file() or ini.is_symlink():
+                continue
+            try:
+                old = ini.read_text(encoding="utf-8")
+                if re.search(r"^gtk-enable-animations=[01]$", old, flags=re.MULTILINE):
+                    new = re.sub(
+                        r"^gtk-enable-animations=[01]$",
+                        f"gtk-enable-animations={ini_val}",
+                        old,
+                        flags=re.MULTILINE,
+                    )
+                elif "[Settings]" in old:
+                    new = old.replace("[Settings]\n", f"[Settings]\ngtk-enable-animations={ini_val}\n", 1)
+                else:
+                    sep = "" if old.endswith("\n") or not old else "\n"
+                    new = f"{old}{sep}[Settings]\ngtk-enable-animations={ini_val}\n"
+                if new != old:
+                    _write(ini, new)
+                    updated = True
+            except OSError as error:
+                _warn(f"session GTK animations unchanged: {error}")
+
+    directory = config / "meridian-dconf"
+    source = directory / "ricebowl-meridian.d"
+    conf = source / "00-ricebowl-meridian"
+    lock_file = source / "locks" / "00-ricebowl-meridian"
+    database = directory / "ricebowl-meridian"
+    dconf = which("dconf")
+    if conf.is_file() and not conf.is_symlink() and dconf:
+        dconf_val = "false" if reduce_motion else "true"
+        try:
+            old = conf.read_text(encoding="utf-8")
+            header = f"[{INTERFACE}]"
+            if re.search(r"^enable-animations=(?:true|false)$", old, flags=re.MULTILINE):
+                new = re.sub(
+                    r"^enable-animations=(?:true|false)$",
+                    f"enable-animations={dconf_val}",
+                    old,
+                    flags=re.MULTILINE,
+                )
+            elif header in old:
+                new = old.replace(f"{header}\n", f"{header}\nenable-animations={dconf_val}\n", 1)
+            else:
+                sep = "" if old.endswith("\n") or not old else "\n"
+                new = f"{old}{sep}\n{header}\nenable-animations={dconf_val}\n"
+            lock_changed = False
+            if lock_file.is_file() and not lock_file.is_symlink():
+                lock_entry = f"/{INTERFACE}/enable-animations"
+                old_lock = lock_file.read_text(encoding="utf-8")
+                if lock_entry not in old_lock.splitlines():
+                    sep = "" if old_lock.endswith("\n") or not old_lock else "\n"
+                    _write(lock_file, f"{old_lock}{sep}{lock_entry}\n")
+                    lock_changed = True
+            if new != old or lock_changed:
+                if new != old:
+                    _write(conf, new)
+                temporary = directory / ".ricebowl-meridian.tmp"
+                temporary.unlink(missing_ok=True)
+                run(
+                    [dconf, "compile", str(temporary), str(source)],
+                    check=True,
+                    timeout=10,
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.PIPE,
+                    env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"},
+                )
+                if temporary.is_file() and not temporary.is_symlink():
+                    os.chmod(temporary, 0o600)
+                    os.replace(temporary, database)
+                    updated = True
+        except (OSError, subprocess.SubprocessError) as error:
+            _warn(f"session dconf enable-animations unchanged: {error}")
+    return updated
+
+
 def prepare(config: Path, recipe: object | None, env: Mapping[str, str], *,
             dark: bool | None = None,
             which: Callable[[str], str | None] = shutil.which,
@@ -532,6 +649,7 @@ def prepare(config: Path, recipe: object | None, env: Mapping[str, str], *,
     high_contrast = base.get("GTK_THEME") in luna_appearance.HIGH_CONTRAST_THEMES
     inter_font = prefers_inter_app_font(base)
     layout = decoration_layout(base)
+    animations = not prefers_reduce_motion(base)
     values: dict[str, str] = {}
 
     theme_name: str | None = None
@@ -558,6 +676,7 @@ def prepare(config: Path, recipe: object | None, env: Mapping[str, str], *,
             dark=use_dark, theme_name=theme_name,
             icon_theme_name=icon_theme_name, inter_font=inter_font,
             cursor_theme=cursor_theme, decoration_layout=layout,
+            animations=animations,
         )
         for subdir in ("gtk-3.0", "gtk-4.0"):
             target = _private_dir(gtk_root / subdir)
@@ -578,7 +697,7 @@ def prepare(config: Path, recipe: object | None, env: Mapping[str, str], *,
                 config, dark=use_dark, theme_name=theme_name,
                 icon_theme_name=icon_theme_name, inter_font=inter_font,
                 env=base, dconf=host.dconf, run=run, cursor_theme=cursor_theme,
-                decoration_layout=layout,
+                decoration_layout=layout, animations=animations,
             )
         except (OSError, subprocess.SubprocessError) as error:
             _warn(f"session dconf profile unavailable: {error}")

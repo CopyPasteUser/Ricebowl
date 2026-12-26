@@ -27,6 +27,14 @@ pub const MACOS_DRAWER: Duration = Duration::from_millis(220);
 pub const MACOS_EXPOSE: Duration = Duration::from_millis(230);
 /// Close zoom duration for macOS Mission Control.
 pub const MACOS_EXPOSE_CLOSE: Duration = Duration::from_millis(140);
+/// Close scale/fade duration for macOS Spotlight, Control Center, App Switcher, modals, and sheets.
+pub const MACOS_OVERLAY_CLOSE: Duration = Duration::from_millis(120);
+/// Close zoom/fade duration for macOS Launchpad.
+pub const MACOS_LAUNCHPAD_CLOSE: Duration = Duration::from_millis(145);
+/// Close slide-out duration for macOS Notification Center / Win10 Action Center.
+pub const MACOS_DRAWER_CLOSE: Duration = Duration::from_millis(165);
+/// Close slide-down duration for Windows 10 Fluent flyouts (Search).
+pub const WIN10_FLYOUT_CLOSE: Duration = Duration::from_millis(125);
 /// Sliding selection highlight duration for the macOS App Switcher.
 pub const MACOS_SWITCHER_SLIDE: Duration = Duration::from_millis(125);
 /// Dock icon reaction duration for window minimize, restore, and open.

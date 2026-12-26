@@ -844,6 +844,11 @@ def setup_window(
         _apply_window_classes(window, str(theme.get("base_theme", "windows10")), str(theme.get("color_mode", "dark")))
     except Exception:  # noqa: BLE001 - theming must never block opening a tool
         return theme
+    try:
+        from . import window_anim
+        window_anim.attach(window, env=env)
+    except Exception:  # noqa: BLE001 - animation must never block opening a tool
+        pass
     return theme
 
 

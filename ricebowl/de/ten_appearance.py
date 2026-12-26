@@ -269,6 +269,7 @@ def prepare(config: Path, env: Mapping[str, str], *,
     prefs = ten_settings.load_win10_prefs(base)
     dark = bool(prefs.get("dark_mode", True))
     font = meridian_appearance.prefers_inter_app_font(base)
+    animations = not meridian_appearance.prefers_reduce_motion(base)
     values: dict[str, str] = meridian_appearance.cursor_values(config, "win10", base)
     cursor = values.get("XCURSOR_THEME")
     theme: str | None = None
@@ -287,7 +288,8 @@ def prepare(config: Path, env: Mapping[str, str], *,
         root = meridian_appearance._private_dir(config / "ten-gtk")
         ini = meridian_appearance.gtk_settings_ini(dark=dark, theme_name=theme,
                                                    icon_theme_name=icon_theme_name,
-                                                   inter_font=font, cursor_theme=cursor)
+                                                   inter_font=font, cursor_theme=cursor,
+                                                   animations=animations)
         for name in ("gtk-3.0", "gtk-4.0"):
             meridian_appearance._write(
                 meridian_appearance._private_dir(root / name) / "settings.ini", ini)
@@ -301,7 +303,8 @@ def prepare(config: Path, env: Mapping[str, str], *,
         try:
             profile = meridian_appearance._write_dconf(
                 config, dark=dark, theme_name=theme, icon_theme_name=icon_theme_name,
-                inter_font=font, env=base, dconf=host.dconf, run=run, cursor_theme=cursor)
+                inter_font=font, env=base, dconf=host.dconf, run=run, cursor_theme=cursor,
+                animations=animations)
         except (OSError, subprocess.SubprocessError) as error:
             meridian_appearance._warn(f"session dconf profile unavailable: {error}")
             profile = None

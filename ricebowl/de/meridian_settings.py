@@ -907,6 +907,14 @@ def save_appearance_flag(name: str, value: bool, env: Mapping[str, str] | None =
         body["window_buttons"] = data["window_buttons"]
     body[name] = bool(value)
     _write_private_json(cfg / "meridian-appearance.json", body)
+    if name == "reduce_motion":
+        try:
+            from . import meridian_appearance
+            meridian_appearance.refresh_session_animations(
+                bool(value), os.environ if env is None else env
+            )
+        except Exception:  # noqa: BLE001 - saving must never fail because of optional live hooks
+            pass
     return bool(value)
 
 

@@ -124,3 +124,56 @@ def test_save_window_buttons_preserves_appearance_fields(tmp_path):
     meridian_settings.save_appearance_flag("reduce_motion", True, env=env)
     meridian_settings.save_appearance_mode("light", env=env)
     assert meridian_settings.load_window_buttons(env=env) == "left"
+
+
+def test_refresh_session_animations_updates_ini_and_dconf(tmp_path):
+    for gtk_dir in ("meridian-gtk", "ten-gtk", "phantom-gtk"):
+        for sub in ("gtk-3.0", "gtk-4.0"):
+            d = tmp_path / gtk_dir / sub
+            d.mkdir(parents=True)
+            (d / "settings.ini").write_text(
+                "[Settings]\ngtk-enable-animations=1\n",
+                encoding="utf-8",
+            )
+    src = tmp_path / "meridian-dconf" / "ricebowl-meridian.d"
+    locks = src / "locks"
+    locks.mkdir(parents=True)
+    (src / "00-ricebowl-meridian").write_text(
+        "[org/gnome/desktop/interface]\ncolor-scheme='prefer-dark'\n",
+        encoding="utf-8",
+    )
+    (locks / "00-ricebowl-meridian").write_text(
+        "/org/gnome/desktop/interface/color-scheme\n",
+        encoding="utf-8",
+    )
+    calls = []
+
+    def fake_run(argv, **_kw):
+        calls.append(argv)
+        Path(argv[2]).write_bytes(b"compiled")
+        return SimpleNamespace(returncode=0)
+
+    ok = meridian_appearance.refresh_session_animations(
+        True,
+        {"RICEBOWL_DE_SESSION_CONFIG": str(tmp_path)},
+        which=lambda name: "/usr/bin/dconf" if name == "dconf" else None,
+        run=fake_run,
+    )
+    assert ok is True
+    for gtk_dir in ("meridian-gtk", "ten-gtk", "phantom-gtk"):
+        ini = (tmp_path / gtk_dir / "gtk-3.0/settings.ini").read_text(encoding="utf-8")
+        assert "gtk-enable-animations=0" in ini
+    assert "enable-animations=false" in (
+        tmp_path / "meridian-dconf/ricebowl-meridian.d/00-ricebowl-meridian"
+    ).read_text(encoding="utf-8")
+    assert "/org/gnome/desktop/interface/enable-animations" in (
+        locks / "00-ricebowl-meridian"
+    ).read_text(encoding="utf-8")
+    assert calls and calls[0][0] == "/usr/bin/dconf" and calls[0][1] == "compile"
+
+
+def test_gtk_settings_ini_includes_animations():
+    on = meridian_appearance.gtk_settings_ini(animations=True)
+    off = meridian_appearance.gtk_settings_ini(animations=False)
+    assert "gtk-enable-animations=1" in on
+    assert "gtk-enable-animations=0" in off

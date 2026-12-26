@@ -290,6 +290,11 @@ def launch(desktop_file: Path) -> int:
     else:
         working = Gtk.Window(title=_("Uninstalling…"), modal=True)
         working.set_default_size(360, 0)
+        try:
+            from . import window_anim
+            window_anim.attach(working, fade_out=False)
+        except Exception:  # noqa: BLE001 - animation must never block uninstall
+            pass
         working.set_border_width(14)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         status = Gtk.Label(label=_("Waiting for authorisation…"), xalign=0)

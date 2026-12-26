@@ -2549,20 +2549,41 @@ fn main() -> Result<(), Box<dyn Error>> {
             }) {
                 app.close_mission_control();
             }
-            if app.spotlight.as_ref().is_some_and(|l| l.fade.active(now)) {
+            if app.spotlight.as_ref().is_some_and(|l| l.closing.is_some_and(|t| !t.active(now))) {
+                app.close_spotlight();
+            }
+            if app.launchpad.as_ref().is_some_and(|l| l.closing.is_some_and(|t| !t.active(now))) {
+                app.close_launchpad();
+            }
+            if app.control_center.as_ref().is_some_and(|l| l.closing.is_some_and(|t| !t.active(now))) {
+                app.close_control_center();
+            }
+            if app.notif_drawer.as_ref().is_some_and(|l| l.closing.is_some_and(|t| !t.active(now))) {
+                app.close_notif_drawer();
+            }
+            if app.app_switcher.as_ref().is_some_and(|l| l.closing.is_some_and(|t| !t.active(now))) {
+                app.close_app_switcher();
+            }
+            if app.meridian_modal.as_ref().is_some_and(|l| l.closing.is_some_and(|t| !t.active(now))) {
+                app.close_meridian_modal();
+            }
+            if app.meridian_info_sheet.as_ref().is_some_and(|l| l.closing.is_some_and(|t| !t.active(now))) {
+                app.close_meridian_info_sheet();
+            }
+            if app.spotlight.as_ref().is_some_and(|l| l.fade.active(now) || l.closing.is_some()) {
                 app.redraw_spotlight();
             }
             if app
                 .launchpad
                 .as_ref()
-                .is_some_and(|l| l.fade.active(now) || l.page_slide.is_some())
+                .is_some_and(|l| l.fade.active(now) || l.closing.is_some() || l.page_slide.is_some())
             {
                 app.redraw_launchpad();
             }
             if app
                 .control_center
                 .as_ref()
-                .is_some_and(|l| l.fade.active(now))
+                .is_some_and(|l| l.fade.active(now) || l.closing.is_some())
             {
                 app.redraw_control_center();
             }
@@ -2590,14 +2611,14 @@ fn main() -> Result<(), Box<dyn Error>> {
             if app
                 .notif_drawer
                 .as_ref()
-                .is_some_and(|l| l.fade.active(now))
+                .is_some_and(|l| l.fade.active(now) || l.closing.is_some())
             {
                 app.redraw_notif_drawer();
             }
             if app
                 .app_switcher
                 .as_ref()
-                .is_some_and(|l| l.fade.active(now) || l.sel_slide.active(now))
+                .is_some_and(|l| l.fade.active(now) || l.closing.is_some() || l.sel_slide.active(now))
             {
                 app.redraw_app_switcher();
             }
@@ -2633,14 +2654,14 @@ fn main() -> Result<(), Box<dyn Error>> {
             if app
                 .meridian_modal
                 .as_ref()
-                .is_some_and(|l| l.fade.active(now))
+                .is_some_and(|l| l.fade.active(now) || l.closing.is_some())
             {
                 app.redraw_meridian_modal();
             }
             if app
                 .meridian_info_sheet
                 .as_ref()
-                .is_some_and(|l| l.fade.active(now))
+                .is_some_and(|l| l.fade.active(now) || l.closing.is_some())
             {
                 app.redraw_meridian_info_sheet();
             }
@@ -3469,6 +3490,7 @@ struct MeridianModalLayer {
     configured: bool,
     modal: meridian_menubar::MeridianModal,
     fade: anim::Tween,
+    closing: Option<anim::Tween>,
 }
 
 struct MeridianAppSwitcherLayer {
@@ -3479,6 +3501,7 @@ struct MeridianAppSwitcherLayer {
     phantom_size: Option<(u32, u32)>,
     fade: anim::Tween,
     sel_slide: anim::Slide,
+    closing: Option<anim::Tween>,
 }
 
 struct MeridianMissionControlLayer {
@@ -3505,6 +3528,7 @@ struct MeridianControlCenterLayer {
     height: u32,
     source_surface: wl_surface::WlSurface,
     fade: anim::Tween,
+    closing: Option<anim::Tween>,
 }
 
 struct MeridianSpotlightLayer {
@@ -3517,6 +3541,7 @@ struct MeridianSpotlightLayer {
     ten: Option<win10_search::View>,
     height: u32,
     fade: anim::Tween,
+    closing: Option<anim::Tween>,
 }
 
 impl MeridianSpotlightLayer {
@@ -3535,6 +3560,7 @@ struct MeridianLaunchpadLayer {
     configured: bool,
     state: meridian_spotlight::LaunchpadState,
     fade: anim::Tween,
+    closing: Option<anim::Tween>,
     /// Page last painted, and the page-turn slide in flight (previous page, direction, tween).
     shown_page: usize,
     page_slide: Option<(usize, i8, anim::Tween)>,
@@ -3551,6 +3577,7 @@ struct MeridianNotifDrawerLayer {
     configured: bool,
     state: meridian_notif_center::NotifCenterState,
     fade: anim::Tween,
+    closing: Option<anim::Tween>,
 }
 
 struct MeridianDesktopMenuLayer {
@@ -3567,6 +3594,7 @@ struct MeridianInfoSheetLayer {
     configured: bool,
     state: meridian_desktop::InfoSheetState,
     fade: anim::Tween,
+    closing: Option<anim::Tween>,
 }
 
 struct MeridianDriveLayer {
@@ -8838,13 +8866,49 @@ impl RicePlate {
                 anim::MACOS_MENU_POP,
                 self.recipe.look.reduce_motion,
             ),
+            closing: None,
         });
         self.meridian_modal_focused = false;
+    }
+
+    fn make_layer_click_through(&self, surface: &LayerSurface) {
+        surface.set_keyboard_interactivity(KeyboardInteractivity::None);
+        if let Ok(empty) = Region::new(&self.compositor) {
+            surface
+                .wl_surface()
+                .set_input_region(Some(empty.wl_region()));
+        }
+        surface.commit();
     }
 
     fn close_meridian_modal(&mut self) {
         self.meridian_modal = None;
         self.meridian_modal_focused = false;
+    }
+
+    fn begin_close_meridian_modal(&mut self) {
+        let should_instant = self.recipe.look.reduce_motion
+            || self
+                .meridian_modal
+                .as_ref()
+                .is_none_or(|l| l.closing.is_some());
+        if should_instant {
+            self.close_meridian_modal();
+            return;
+        }
+        let surface = self.meridian_modal.as_ref().map(|l| l.surface.clone());
+        if let Some(layer) = self.meridian_modal.as_mut() {
+            layer.closing = Some(anim::Tween::new(
+                Instant::now(),
+                anim::MACOS_OVERLAY_CLOSE,
+                false,
+            ));
+        }
+        self.meridian_modal_focused = false;
+        if let Some(surface) = surface {
+            self.make_layer_click_through(&surface);
+        }
+        self.redraw_meridian_modal();
     }
 
     fn redraw_meridian_modal(&mut self) {
@@ -8871,13 +8935,18 @@ impl RicePlate {
         raster::with_paint_scale(plan.scale120, || {
             meridian_menubar::paint_modal(canvas, &layer.modal, &self.recipe);
         });
+        let now = Instant::now();
+        let progress = match layer.closing {
+            Some(t) => 1.0 - t.progress(now),
+            None => layer.fade.progress(now),
+        };
         anim::scale_in_fade(
             canvas,
             plan.buffer.0 as usize,
             plan.buffer.1 as usize,
             0.94,
             (0.5, 0.5),
-            layer.fade.progress(Instant::now()),
+            progress,
         );
         self.surface_scales.apply(surface, (width, height), plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
@@ -9263,6 +9332,7 @@ impl RicePlate {
                 self.recipe.look.reduce_motion,
             ),
             sel_slide: anim::Slide::with_duration(sel_init, anim::MACOS_SWITCHER_SLIDE),
+            closing: None,
         });
         self.app_switcher_focused = false;
     }
@@ -9302,6 +9372,32 @@ impl RicePlate {
         self.app_switcher = None;
         self.app_switcher_focused = false;
         self.app_switcher_hold_alt = false;
+    }
+
+    fn begin_close_app_switcher(&mut self) {
+        let should_instant = self.recipe.look.reduce_motion
+            || self
+                .app_switcher
+                .as_ref()
+                .is_none_or(|l| l.closing.is_some());
+        if should_instant {
+            self.close_app_switcher();
+            return;
+        }
+        let surface = self.app_switcher.as_ref().map(|l| l.surface.clone());
+        if let Some(layer) = self.app_switcher.as_mut() {
+            layer.closing = Some(anim::Tween::new(
+                Instant::now(),
+                anim::MACOS_OVERLAY_CLOSE,
+                false,
+            ));
+        }
+        self.app_switcher_focused = false;
+        self.app_switcher_hold_alt = false;
+        if let Some(surface) = surface {
+            self.make_layer_click_through(&surface);
+        }
+        self.redraw_app_switcher();
     }
 
     fn redraw_app_switcher(&mut self) {
@@ -9344,8 +9440,12 @@ impl RicePlate {
                 );
             }
         });
+        let progress = match layer.closing {
+            Some(t) => 1.0 - t.progress(now),
+            None => layer.fade.progress(now),
+        };
         if self.recipe.has(Feature::PhantomTopbar) {
-            anim::scale_alpha(canvas, layer.fade.fade(now));
+            anim::scale_alpha(canvas, anim::ease_out_cubic(progress));
         } else {
             let start_scale = if layer.state.pictures.is_some() {
                 0.96
@@ -9358,7 +9458,7 @@ impl RicePlate {
                 plan.buffer.1 as usize,
                 start_scale,
                 (0.5, 0.5),
-                layer.fade.progress(now),
+                progress,
             );
         }
         self.surface_scales.apply(surface, (width, height), plan);
@@ -9374,8 +9474,8 @@ impl RicePlate {
             .as_ref()
             .and_then(|l| l.state.selected_app())
             .map(|a| a.window_indices.clone());
-        self.close_app_switcher();
         let Some(indices) = indices else {
+            self.begin_close_app_switcher();
             return;
         };
         let seat = self.seat_assignments.activation_seat_for(source).cloned();
@@ -9389,6 +9489,7 @@ impl RicePlate {
                 }
             }
         }
+        self.begin_close_app_switcher();
     }
 
     fn cycle_same_app_window(&mut self) {
@@ -9476,11 +9577,16 @@ impl RicePlate {
             self.close_mission_control();
             return;
         }
+        let surface = self.mission_control.as_ref().map(|l| l.surface.clone());
         if let Some(layer) = self.mission_control.as_mut() {
             layer.closing = Some((
                 anim::Tween::new(Instant::now(), anim::MACOS_EXPOSE_CLOSE, false),
                 target,
             ));
+        }
+        self.mission_control_focused = false;
+        if let Some(surface) = surface {
+            self.make_layer_click_through(&surface);
         }
         self.redraw_mission_control();
     }
@@ -9648,8 +9754,16 @@ impl RicePlate {
         qh: &QueueHandle<Self>,
     ) {
         if self.control_center.is_some() {
-            self.close_control_center();
-            return;
+            if self
+                .control_center
+                .as_ref()
+                .is_some_and(|l| l.closing.is_some())
+            {
+                self.close_control_center();
+            } else {
+                self.begin_close_control_center();
+                return;
+            }
         }
         if input_core::press_ends_focus_dismissal(
             self.control_center_focus_dismissed_at.take(),
@@ -9723,6 +9837,7 @@ impl RicePlate {
                 anim::MACOS_CONTROL_CENTER,
                 self.recipe.look.reduce_motion || self.recipe.has(Feature::PhantomTopbar),
             ),
+            closing: None,
         });
         self.control_center_focused = false;
         // One-shot async reads on open (no idle polling timers).
@@ -9758,6 +9873,32 @@ impl RicePlate {
             trim_glibc_heap();
         }
         self.control_center_focused = false;
+    }
+
+    fn begin_close_control_center(&mut self) {
+        let should_instant = self.recipe.look.reduce_motion
+            || self.recipe.has(Feature::PhantomTopbar)
+            || self
+                .control_center
+                .as_ref()
+                .is_none_or(|l| l.closing.is_some());
+        if should_instant {
+            self.close_control_center();
+            return;
+        }
+        let surface = self.control_center.as_ref().map(|l| l.surface.clone());
+        if let Some(layer) = self.control_center.as_mut() {
+            layer.closing = Some(anim::Tween::new(
+                Instant::now(),
+                anim::MACOS_OVERLAY_CLOSE,
+                false,
+            ));
+        }
+        self.control_center_focused = false;
+        if let Some(surface) = surface {
+            self.make_layer_click_through(&surface);
+        }
+        self.redraw_control_center();
     }
 
     fn sync_control_center_height(&mut self) {
@@ -9827,8 +9968,13 @@ impl RicePlate {
                 );
             }
         });
+        let now = Instant::now();
+        let progress = match cc.closing {
+            Some(t) => 1.0 - t.progress(now),
+            None => cc.fade.progress(now),
+        };
         if is_phantom_cc {
-            anim::scale_alpha(canvas, cc.fade.fade(Instant::now()));
+            anim::scale_alpha(canvas, anim::ease_out_cubic(progress));
         } else {
             anim::scale_in_fade(
                 canvas,
@@ -9836,7 +9982,7 @@ impl RicePlate {
                 plan.buffer.1 as usize,
                 0.94,
                 (1.0, 0.0),
-                cc.fade.progress(Instant::now()),
+                progress,
             );
         }
         self.surface_scales.apply(surface, (width, height), plan);
@@ -10213,8 +10359,12 @@ impl RicePlate {
 
     fn toggle_spotlight(&mut self, qh: &QueueHandle<Self>) {
         if self.spotlight.is_some() {
-            self.close_spotlight();
-            return;
+            if self.spotlight.as_ref().is_some_and(|l| l.closing.is_some()) {
+                self.close_spotlight();
+            } else {
+                self.begin_close_spotlight();
+                return;
+            }
         }
         if input_core::press_ends_focus_dismissal(
             self.search_focus_dismissed_at.take(),
@@ -10309,6 +10459,7 @@ impl RicePlate {
                 },
                 self.recipe.look.reduce_motion,
             ),
+            closing: None,
         });
         self.spotlight_focused = false;
     }
@@ -10325,6 +10476,38 @@ impl RicePlate {
             trim_glibc_heap();
         }
         self.spotlight_focused = false;
+    }
+
+    fn begin_close_spotlight(&mut self) {
+        let should_instant = self.recipe.look.reduce_motion
+            || self.spotlight.as_ref().is_none_or(|l| l.closing.is_some());
+        if should_instant {
+            self.close_spotlight();
+            return;
+        }
+        self.app_press = None;
+        if self.spotlight.as_ref().is_some_and(|sp| sp.ten.is_some())
+            && self.task_menu.as_ref().is_some_and(|menu| menu.over_start)
+        {
+            self.close_task_menu();
+        }
+        if self.dock_menu.as_ref().is_some_and(|menu| menu.over_finder) {
+            self.close_meridian_dock_menu();
+        }
+        let surface = self.spotlight.as_ref().map(|l| l.surface.clone());
+        let dur = if self.spotlight.as_ref().is_some_and(|sp| sp.ten.is_some()) {
+            anim::WIN10_FLYOUT_CLOSE
+        } else {
+            anim::MACOS_OVERLAY_CLOSE
+        };
+        if let Some(layer) = self.spotlight.as_mut() {
+            layer.closing = Some(anim::Tween::new(Instant::now(), dur, false));
+        }
+        self.spotlight_focused = false;
+        if let Some(surface) = surface {
+            self.make_layer_click_through(&surface);
+        }
+        self.redraw_spotlight();
     }
 
     fn sync_spotlight_height(&mut self) {
@@ -10360,6 +10543,11 @@ impl RicePlate {
             let prefs = win10_taskbar::Win10Prefs::load_default();
             win10_search::paint(canvas, height, &sp.state, view, &prefs, &self.recipe);
         });
+        let now = Instant::now();
+        let progress = match sp.closing {
+            Some(t) => 1.0 - t.progress(now),
+            None => sp.fade.progress(now),
+        };
         if sp.ten.is_some() {
             let max_px = (24 * plan.scale120 / 120) as usize;
             anim::slide_up_fade(
@@ -10367,7 +10555,7 @@ impl RicePlate {
                 plan.buffer.0 as usize,
                 plan.buffer.1 as usize,
                 max_px,
-                sp.fade.progress(Instant::now()),
+                progress,
             );
         } else {
             anim::scale_in_fade(
@@ -10376,7 +10564,7 @@ impl RicePlate {
                 plan.buffer.1 as usize,
                 0.94,
                 (0.5, 0.4),
-                sp.fade.progress(Instant::now()),
+                progress,
             );
         }
         self.surface_scales.apply(surface, (width, height), plan);
@@ -10392,8 +10580,8 @@ impl RicePlate {
             .as_ref()
             .and_then(|sp| sp.state.results.get(sp.state.selected))
             .cloned();
-        self.close_spotlight();
         let Some(item) = item else {
+            self.begin_close_spotlight();
             return;
         };
         use meridian_spotlight::SpotlightKind;
@@ -10438,6 +10626,7 @@ impl RicePlate {
                 }
             }
         }
+        self.begin_close_spotlight();
     }
 
     /// Pin an app to the Dock (no duplicates, bounded), persisting the list.
@@ -10450,8 +10639,12 @@ impl RicePlate {
 
     fn toggle_launchpad(&mut self, qh: &QueueHandle<Self>) {
         if self.launchpad.is_some() {
-            self.close_launchpad();
-            return;
+            if self.launchpad.as_ref().is_some_and(|l| l.closing.is_some()) {
+                self.close_launchpad();
+            } else {
+                self.begin_close_launchpad();
+                return;
+            }
         }
         self.close_meridian_menubar_dropdown(qh);
         self.close_control_center();
@@ -10495,21 +10688,24 @@ impl RicePlate {
                 anim::MACOS_EXPOSE,
                 self.recipe.look.reduce_motion,
             ),
+            closing: None,
         });
         self.launchpad_focused = false;
     }
 
     /// Whether Spotlight or Launchpad is still fading in (the only reason to wake per frame).
     fn overlay_fading(&self, now: Instant) -> bool {
-        self.spotlight.as_ref().is_some_and(|l| l.fade.active(now))
+        self.spotlight
+            .as_ref()
+            .is_some_and(|l| l.fade.active(now) || l.closing.is_some())
             || self
                 .launchpad
                 .as_ref()
-                .is_some_and(|l| l.fade.active(now) || l.page_slide.is_some())
+                .is_some_and(|l| l.fade.active(now) || l.closing.is_some() || l.page_slide.is_some())
             || self
                 .control_center
                 .as_ref()
-                .is_some_and(|l| l.fade.active(now))
+                .is_some_and(|l| l.fade.active(now) || l.closing.is_some())
             || self
                 .mission_control
                 .as_ref()
@@ -10525,11 +10721,11 @@ impl RicePlate {
             || self
                 .notif_drawer
                 .as_ref()
-                .is_some_and(|l| l.fade.active(now))
+                .is_some_and(|l| l.fade.active(now) || l.closing.is_some())
             || self
                 .app_switcher
                 .as_ref()
-                .is_some_and(|l| l.fade.active(now) || l.sel_slide.active(now))
+                .is_some_and(|l| l.fade.active(now) || l.closing.is_some() || l.sel_slide.active(now))
             || self.dock_menu.as_ref().is_some_and(|l| l.fade.active(now))
             || self.task_menu.as_ref().is_some_and(|l| l.fade.active(now))
             || self
@@ -10546,11 +10742,11 @@ impl RicePlate {
             || self
                 .meridian_modal
                 .as_ref()
-                .is_some_and(|l| l.fade.active(now))
+                .is_some_and(|l| l.fade.active(now) || l.closing.is_some())
             || self
                 .meridian_info_sheet
                 .as_ref()
-                .is_some_and(|l| l.fade.active(now))
+                .is_some_and(|l| l.fade.active(now) || l.closing.is_some())
     }
 
     fn close_launchpad(&mut self) {
@@ -10560,6 +10756,32 @@ impl RicePlate {
         self.launchpad = None;
         self.launchpad_focused = false;
         trim_process_heap();
+    }
+
+    fn begin_close_launchpad(&mut self) {
+        let should_instant = self.recipe.look.reduce_motion
+            || self.launchpad.as_ref().is_none_or(|l| l.closing.is_some());
+        if should_instant {
+            self.close_launchpad();
+            return;
+        }
+        if self.dock_menu.as_ref().is_some_and(|menu| menu.over_finder) {
+            self.close_meridian_dock_menu();
+        }
+        let surface = self.launchpad.as_ref().map(|l| l.surface.clone());
+        if let Some(layer) = self.launchpad.as_mut() {
+            layer.page_slide = None;
+            layer.closing = Some(anim::Tween::new(
+                Instant::now(),
+                anim::MACOS_LAUNCHPAD_CLOSE,
+                false,
+            ));
+        }
+        self.launchpad_focused = false;
+        if let Some(surface) = surface {
+            self.make_layer_click_through(&surface);
+        }
+        self.redraw_launchpad();
     }
 
     fn redraw_launchpad(&mut self) {
@@ -10673,7 +10895,23 @@ impl RicePlate {
                 );
             }
         }
-        if lp.fade.active(now)
+        if let Some(closing) = lp.closing {
+            let p = 1.0 - closing.progress(now);
+            let scale = 1.07 - 0.07 * anim::ease_out_quint(p);
+            if lp.cached_pixels.len() == canvas.len() {
+                anim::zoom_from_source(
+                    canvas,
+                    &lp.cached_pixels,
+                    plan.buffer.0 as usize,
+                    plan.buffer.1 as usize,
+                    scale,
+                    (0.5, 0.5),
+                    anim::ease_out_cubic(p),
+                );
+            } else {
+                anim::scale_alpha(canvas, anim::ease_out_cubic(p));
+            }
+        } else if lp.fade.active(now)
             && lp.page_slide.is_none()
             && lp.cached_pixels.len() == canvas.len()
         {
@@ -10705,17 +10943,25 @@ impl RicePlate {
             .and_then(|lp| lp.state.selected_app_index())
             .and_then(|idx| self.dock_apps.get(idx))
             .map(|app| app.action.clone());
-        self.close_launchpad();
         if let Some(action) = action {
             self.menu_state.refresh_apps();
             self.launch_installed_app(&action);
         }
+        self.begin_close_launchpad();
     }
 
     fn toggle_notif_drawer(&mut self, mirror_index: Option<usize>, qh: &QueueHandle<Self>) {
         if self.notif_drawer.is_some() {
-            self.close_notif_drawer();
-            return;
+            if self
+                .notif_drawer
+                .as_ref()
+                .is_some_and(|l| l.closing.is_some())
+            {
+                self.close_notif_drawer();
+            } else {
+                self.begin_close_notif_drawer();
+                return;
+            }
         }
         if input_core::press_ends_focus_dismissal(
             self.notif_drawer_focus_dismissed_at.take(),
@@ -10771,6 +11017,7 @@ impl RicePlate {
                 },
                 self.recipe.look.reduce_motion,
             ),
+            closing: None,
         });
         self.notif_drawer_focused = false;
         if self.recipe.has(Feature::Win10ActionCenter) {
@@ -10810,6 +11057,31 @@ impl RicePlate {
             trim_glibc_heap();
         }
         self.notif_drawer_focused = false;
+    }
+
+    fn begin_close_notif_drawer(&mut self) {
+        let should_instant = self.recipe.look.reduce_motion
+            || self
+                .notif_drawer
+                .as_ref()
+                .is_none_or(|l| l.closing.is_some());
+        if should_instant {
+            self.close_notif_drawer();
+            return;
+        }
+        let surface = self.notif_drawer.as_ref().map(|l| l.surface.clone());
+        if let Some(layer) = self.notif_drawer.as_mut() {
+            layer.closing = Some(anim::Tween::new(
+                Instant::now(),
+                anim::MACOS_DRAWER_CLOSE,
+                false,
+            ));
+        }
+        self.notif_drawer_focused = false;
+        if let Some(surface) = surface {
+            self.make_layer_click_through(&surface);
+        }
+        self.redraw_notif_drawer();
     }
 
     // ---- Meridian M8-1: Desktop context menu, Get Info, Removable drives ---
@@ -11165,6 +11437,7 @@ impl RicePlate {
                 anim::MACOS_MENU_POP,
                 self.recipe.look.reduce_motion,
             ),
+            closing: None,
         });
         self.meridian_info_sheet_focused = false;
     }
@@ -11172,6 +11445,31 @@ impl RicePlate {
     fn close_meridian_info_sheet(&mut self) {
         self.meridian_info_sheet = None;
         self.meridian_info_sheet_focused = false;
+    }
+
+    fn begin_close_meridian_info_sheet(&mut self) {
+        let should_instant = self.recipe.look.reduce_motion
+            || self
+                .meridian_info_sheet
+                .as_ref()
+                .is_none_or(|l| l.closing.is_some());
+        if should_instant {
+            self.close_meridian_info_sheet();
+            return;
+        }
+        let surface = self.meridian_info_sheet.as_ref().map(|l| l.surface.clone());
+        if let Some(layer) = self.meridian_info_sheet.as_mut() {
+            layer.closing = Some(anim::Tween::new(
+                Instant::now(),
+                anim::MACOS_OVERLAY_CLOSE,
+                false,
+            ));
+        }
+        self.meridian_info_sheet_focused = false;
+        if let Some(surface) = surface {
+            self.make_layer_click_through(&surface);
+        }
+        self.redraw_meridian_info_sheet();
     }
 
     fn redraw_meridian_info_sheet(&mut self) {
@@ -11198,13 +11496,18 @@ impl RicePlate {
         raster::with_paint_scale(plan.scale120, || {
             meridian_desktop::paint_info_sheet(canvas, &sheet.state, &self.recipe);
         });
+        let now = Instant::now();
+        let progress = match sheet.closing {
+            Some(t) => 1.0 - t.progress(now),
+            None => sheet.fade.progress(now),
+        };
         anim::scale_in_fade(
             canvas,
             plan.buffer.0 as usize,
             plan.buffer.1 as usize,
             0.94,
             (0.5, 0.5),
-            sheet.fade.progress(Instant::now()),
+            progress,
         );
         self.surface_scales.apply(surface, (width, height), plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
@@ -11518,6 +11821,11 @@ impl RicePlate {
                 );
             }
         });
+        let now = Instant::now();
+        let progress = match drawer.closing {
+            Some(t) => 1.0 - t.progress(now),
+            None => drawer.fade.progress(now),
+        };
         if self.recipe.has(Feature::Win10Taskbar) || self.recipe.has(Feature::MeridianDock) {
             let max_px = if self.recipe.has(Feature::Win10Taskbar) {
                 (140 * plan.scale120 / 120) as usize
@@ -11529,10 +11837,10 @@ impl RicePlate {
                 plan.buffer.0 as usize,
                 plan.buffer.1 as usize,
                 max_px,
-                drawer.fade.progress(Instant::now()),
+                progress,
             );
         } else {
-            anim::scale_alpha(canvas, drawer.fade.fade(Instant::now()));
+            anim::scale_alpha(canvas, anim::ease_out_cubic(progress));
         }
         self.surface_scales.apply(surface, (width, height), plan);
         surface.damage_buffer(0, 0, plan.buffer.0 as i32, plan.buffer.1 as i32);
@@ -31680,7 +31988,7 @@ impl KeyboardHandler for RicePlate {
         }
         if self.notif_drawer_focused {
             if event.keysym == Keysym::Escape {
-                self.close_notif_drawer();
+                self.begin_close_notif_drawer();
             } else {
                 self.handle_quick_key(event.keysym, qh);
             }
@@ -31728,7 +32036,7 @@ impl KeyboardHandler for RicePlate {
                 event.keysym,
                 Keysym::Escape | Keysym::Return | Keysym::KP_Enter | Keysym::space
             ) {
-                self.close_meridian_info_sheet();
+                self.begin_close_meridian_info_sheet();
             }
             return;
         }
@@ -31743,7 +32051,7 @@ impl KeyboardHandler for RicePlate {
                 return;
             }
             match event.keysym {
-                Keysym::Escape => self.close_spotlight(),
+                Keysym::Escape => self.begin_close_spotlight(),
                 Keysym::Menu => self.open_finder_menu(None, qh),
                 Keysym::F10 if self.selection_modifiers.shift => self.open_finder_menu(None, qh),
                 Keysym::Up | Keysym::ISO_Left_Tab => {
@@ -31808,7 +32116,7 @@ impl KeyboardHandler for RicePlate {
                         }
                         self.redraw_launchpad();
                     } else {
-                        self.close_launchpad();
+                        self.begin_close_launchpad();
                     }
                 }
                 Keysym::Left => {
@@ -31887,7 +32195,7 @@ impl KeyboardHandler for RicePlate {
         }
         if self.control_center_focused {
             match event.keysym {
-                Keysym::Escape => self.close_control_center(),
+                Keysym::Escape => self.begin_close_control_center(),
                 Keysym::Tab | Keysym::Down => {
                     if let Some(cc) = self.control_center.as_mut() {
                         let order =
@@ -31956,7 +32264,7 @@ impl KeyboardHandler for RicePlate {
         }
         if self.app_switcher_focused {
             match event.keysym {
-                Keysym::Escape => self.close_app_switcher(),
+                Keysym::Escape => self.begin_close_app_switcher(),
                 Keysym::Left | Keysym::ISO_Left_Tab => {
                     if let Some(sw) = self.app_switcher.as_mut() {
                         sw.state.step(-1);
@@ -32054,7 +32362,7 @@ impl KeyboardHandler for RicePlate {
                 }
             }
             if close {
-                self.close_meridian_modal();
+                self.begin_close_meridian_modal();
             } else if do_fq {
                 self.invoke_meridian_force_quit_selected();
             } else if redraw {
@@ -37337,6 +37645,15 @@ impl Dispatch<ZwlrForeignToplevelHandleV1, ()> for RicePlate {
                     );
                 }
                 state.previews.closed(proxy);
+                if state.recipe.has(Feature::MeridianDock)
+                    && !state.recipe.look.reduce_motion
+                    && !state.tasks[index].app_id.is_empty()
+                {
+                    let closed_id = state.tasks[index].app_id.to_ascii_lowercase();
+                    state
+                        .dock_window_pulse
+                        .insert(closed_id, (Instant::now(), -1));
+                }
                 // The open switcher holds indices of the old list.
                 state.close_app_switcher();
                 state.tasks.remove(index).handle.destroy();
