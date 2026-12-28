@@ -3051,6 +3051,8 @@ struct DesktopWidgetLayer {
 struct DesktopCanvasLayer {
     surface: LayerSurface,
     pool: Option<SlotPool>,
+    /// Rubber-band frames, reused: a fast mouse must not grow the pool.
+    buffers: Vec<smithay_client_toolkit::shm::slot::Buffer>,
     configured: bool,
     bound_output: Option<wl_output::WlOutput>,
     size: (u32, u32),
@@ -5800,6 +5802,9 @@ impl RicePlate {
     fn activate_file_icon(&mut self, key: &desktop_layout::inventory::Key) {
         // The window that opens now must be able to take the keyboard.
         self.close_desktop_keyboard_focus();
+        // The app index is otherwise empty until a menu was opened once, and
+        // every .desktop shortcut would be refused.
+        self.menu_state.refresh_apps();
         let (Some(directory), Some(snapshot)) =
             (self.file_desktop.as_deref(), self.file_snapshot.as_ref())
         else {
@@ -14066,7 +14071,10 @@ impl RicePlate {
         let bytes = (buf_w as usize) * (buf_h as usize) * 4;
         if band.is_none() || canvas.pool.is_none() {
             match SlotPool::new(bytes, &self.shm) {
-                Ok(pool) => canvas.pool = Some(pool),
+                Ok(pool) => {
+                    canvas.buffers.clear();
+                    canvas.pool = Some(pool);
+                }
                 Err(error) => {
                     eprintln!("RicePlate: desktop canvas unavailable: {error}");
                     return;
@@ -14076,17 +14084,33 @@ impl RicePlate {
         let Some(pool) = canvas.pool.as_mut() else {
             return;
         };
-        let (buffer, pixels) = match pool.create_buffer(
-            buf_w as i32,
-            buf_h as i32,
-            (buf_w * 4) as i32,
-            wl_shm::Format::Argb8888,
-        ) {
-            Ok(result) => result,
-            Err(error) => {
-                eprintln!("RicePlate: desktop canvas buffer unavailable: {error}");
-                return;
-            }
+        // At most three frames in flight; while all are with the compositor,
+        // skip this motion event and paint on the next one.
+        let free = canvas.buffers.iter().position(|b| {
+            b.height() == buf_h as i32 && b.stride() == (buf_w * 4) as i32 && pool.canvas(b).is_some()
+        });
+        let slot = match free {
+            Some(slot) => slot,
+            None if canvas.buffers.len() >= 3 => return,
+            None => match pool.create_buffer(
+                buf_w as i32,
+                buf_h as i32,
+                (buf_w * 4) as i32,
+                wl_shm::Format::Argb8888,
+            ) {
+                Ok((buffer, _)) => {
+                    canvas.buffers.push(buffer);
+                    canvas.buffers.len() - 1
+                }
+                Err(error) => {
+                    eprintln!("RicePlate: desktop canvas buffer unavailable: {error}");
+                    return;
+                }
+            },
+        };
+        let buffer = &canvas.buffers[slot];
+        let Some(pixels) = pool.canvas(buffer) else {
+            return;
         };
         if let Some(band) = band {
             if self.recipe.has(Feature::Win10Taskbar) {
@@ -28556,6 +28580,7 @@ fn new_desktop_canvas(
     DesktopCanvasLayer {
         surface,
         pool: None,
+        buffers: Vec::new(),
         configured: false,
         bound_output: output,
         size: (0, 0),
