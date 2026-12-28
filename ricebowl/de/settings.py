@@ -25,7 +25,7 @@ from . import touch_settings
 from . import audio_devices, clip, night_shift, rice_sounds, system_sounds, daily_settings, default_apps, keyboard_layout, language_prefs, shell_keys, display_power, display_presets, energy_policy, display_restore, network_details, network_enrollment, ricepop_i18n
 from . import notifications, preferences, recipes, luna_hotkeys, luna_panel_settings, luna_taskbar_settings
 from . import settings_backend as backend, wayland_displays, wallpaper_prefs, live, daily_tools
-from . import bluetooth_pairing, input_method, lock, lock_scene, login_items, meridian_appearance, profile_picture, meridian_settings, ten_settings, ten_settings_view, phantom_settings_view, ui_catalog, desktop_shortcuts, renderer_prefs, rice_switcher, luna_quick_launch, wallpaper_gallery_view
+from . import bluetooth_pairing, input_method, lock, lock_scene, login_items, meridian_appearance, profile_picture, meridian_settings, ten_settings, ten_settings_view, phantom_settings_view, ui_catalog, desktop_shortcuts, renderer_prefs, rice_switcher, luna_quick_launch, wallpaper_gallery_view, screen_wallpapers
 from . import luna_control_panel as cpl
 from .ui_catalog import translate as _
 
@@ -6287,6 +6287,10 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             wp_actions.pack_start(apply_wp_btn, False, False, 0)
             wp_actions.pack_start(reset_wp_btn, False, False, 0)
             self.content.pack_start(wp_actions, False, False, 0)
+            per_screen = screen_wallpapers.build(self.Gtk, _)
+            if per_screen is not None:
+                self._text("Wallpaper per screen", css="ricespice-section")
+                self.content.pack_start(per_screen, False, False, 0)
             self._text("Own galleries", css="ricespice-section")
             self._wallpaper_galleries(self.content, _pick_wallpaper, lambda: wp_state["path"])
 
@@ -8683,6 +8687,10 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             state["path"] = path
             show(path)
             apply()
+
+        per_screen = screen_wallpapers.build(self.Gtk, _)
+        if per_screen is not None:
+            self._meridian_card("Wallpaper per screen").pack_start(per_screen, False, False, 4)
 
         galleries = self._wallpaper_galleries(self._meridian_card("Own galleries"), pick,
                                               lambda: state["path"])
