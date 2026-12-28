@@ -1610,6 +1610,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         drop_trash: None,
         desktop_keyboard_focus_lease: input_core::DesktopFocusLease::default(),
         widget_layers,
+        drag_ghost: None,
         menu_layer,
         menu_mirrors: Vec::new(),
         active_menu: None,
@@ -3035,6 +3036,13 @@ impl DesktopKeyboardFocusLayer {
     }
 }
 
+struct DragGhost {
+    output: wl_output::WlOutput,
+    surface: LayerSurface,
+    pool: SlotPool,
+    size: (u32, u32),
+}
+
 struct DesktopWidgetLayer {
     recipe_index: usize,
     surface: LayerSurface,
@@ -3051,6 +3059,8 @@ struct DesktopWidgetLayer {
 struct DesktopCanvasLayer {
     surface: LayerSurface,
     pool: Option<SlotPool>,
+    /// Rubber-band frames, reused: a fast mouse must not grow the pool.
+    buffers: Vec<smithay_client_toolkit::shm::slot::Buffer>,
     configured: bool,
     bound_output: Option<wl_output::WlOutput>,
     size: (u32, u32),
@@ -3767,6 +3777,7 @@ struct RicePlate {
     desktop_keyboard_focus_lease:
         input_core::DesktopFocusLease<wl_seat::WlSeat, wl_output::WlOutput, wl_surface::WlSurface>,
     widget_layers: Vec<DesktopWidgetLayer>,
+    drag_ghost: Option<DragGhost>,
     menu_layer: Option<MenuLayer>,
     menu_mirrors: Vec<MenuLayer>,
     active_menu: Option<wl_surface::WlSurface>,
@@ -5259,6 +5270,7 @@ impl RicePlate {
     }
 
     fn restore_file_drag(&mut self, qh: &QueueHandle<Self>) {
+        self.drag_ghost = None;
         if let Some(drag) = self.file_drag.take() {
             self.file_positions = drag.original_positions;
             self.icon_outputs = drag.original_icon_positions;
@@ -5800,6 +5812,9 @@ impl RicePlate {
     fn activate_file_icon(&mut self, key: &desktop_layout::inventory::Key) {
         // The window that opens now must be able to take the keyboard.
         self.close_desktop_keyboard_focus();
+        // The app index is otherwise empty until a menu was opened once, and
+        // every .desktop shortcut would be refused.
+        self.menu_state.refresh_apps();
         let (Some(directory), Some(snapshot)) =
             (self.file_desktop.as_deref(), self.file_snapshot.as_ref())
         else {
@@ -14066,7 +14081,10 @@ impl RicePlate {
         let bytes = (buf_w as usize) * (buf_h as usize) * 4;
         if band.is_none() || canvas.pool.is_none() {
             match SlotPool::new(bytes, &self.shm) {
-                Ok(pool) => canvas.pool = Some(pool),
+                Ok(pool) => {
+                    canvas.buffers.clear();
+                    canvas.pool = Some(pool);
+                }
                 Err(error) => {
                     eprintln!("RicePlate: desktop canvas unavailable: {error}");
                     return;
@@ -14076,17 +14094,33 @@ impl RicePlate {
         let Some(pool) = canvas.pool.as_mut() else {
             return;
         };
-        let (buffer, pixels) = match pool.create_buffer(
-            buf_w as i32,
-            buf_h as i32,
-            (buf_w * 4) as i32,
-            wl_shm::Format::Argb8888,
-        ) {
-            Ok(result) => result,
-            Err(error) => {
-                eprintln!("RicePlate: desktop canvas buffer unavailable: {error}");
-                return;
-            }
+        // At most three frames in flight; while all are with the compositor,
+        // skip this motion event and paint on the next one.
+        let free = canvas.buffers.iter().position(|b| {
+            b.height() == buf_h as i32 && b.stride() == (buf_w * 4) as i32 && pool.canvas(b).is_some()
+        });
+        let slot = match free {
+            Some(slot) => slot,
+            None if canvas.buffers.len() >= 3 => return,
+            None => match pool.create_buffer(
+                buf_w as i32,
+                buf_h as i32,
+                (buf_w * 4) as i32,
+                wl_shm::Format::Argb8888,
+            ) {
+                Ok((buffer, _)) => {
+                    canvas.buffers.push(buffer);
+                    canvas.buffers.len() - 1
+                }
+                Err(error) => {
+                    eprintln!("RicePlate: desktop canvas buffer unavailable: {error}");
+                    return;
+                }
+            },
+        };
+        let buffer = &canvas.buffers[slot];
+        let Some(pixels) = pool.canvas(buffer) else {
+            return;
         };
         if let Some(band) = band {
             if self.recipe.has(Feature::Win10Taskbar) {
@@ -17820,53 +17854,7 @@ impl RicePlate {
             self.pressed_widget = None;
             self.hovered_widget = None;
         }
-        if let Some(composition) = self.recipe.composition.as_ref() {
-            let empty_input = Region::new(&self.compositor);
-            for output in &outputs {
-                for (recipe_index, widget) in composition.widgets.iter().enumerate() {
-                    if self.widget_layers.iter().any(|layer| {
-                        layer.recipe_index == recipe_index
-                            && layer.bound_output.as_ref() == Some(output)
-                    }) {
-                        continue;
-                    }
-                    let Ok(input) = &empty_input else {
-                        eprintln!("RicePlate: cannot make desktop widgets input-transparent");
-                        continue;
-                    };
-                    let surface = self.layer_shell.create_layer_surface(
-                        qh,
-                        self.compositor.create_surface(qh),
-                        Layer::Bottom,
-                        Some("riceplate-output-desktop-widget"),
-                        Some(output),
-                    );
-                    surface.set_anchor(Anchor::TOP | Anchor::LEFT);
-                    let size = composition.widget_size(widget);
-                    surface.set_size(size.0, size.1);
-                    surface.set_margin(widget.y as i32, 0, 0, widget.x as i32);
-                    surface.set_exclusive_zone(-1);
-                    if matches!(&widget.kind, recipe::DesktopWidgetKind::Action(_)) {
-                        surface.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
-                    } else {
-                        surface.set_keyboard_interactivity(KeyboardInteractivity::None);
-                        surface
-                            .wl_surface()
-                            .set_input_region(Some(input.wl_region()));
-                    }
-                    surface.commit();
-                    self.widget_layers.push(DesktopWidgetLayer {
-                        recipe_index,
-                        surface,
-                        pool: None,
-                        configured: false,
-                        output: Some(output.clone()),
-                        bound_output: Some(output.clone()),
-                        placed: Some((widget.x, widget.y)),
-                    });
-                }
-            }
-        }
+        self.place_widget_layers(qh);
         self.sync_file_layers(qh);
         self.reflow_icons();
         if icons_removed {
@@ -20475,6 +20463,290 @@ impl RicePlate {
     }
 
     /// Follow the pointer while a widget is held; true when it moved.
+    /// Drop a selection on another display, keeping its shape.
+    fn transfer_file_group(
+        &mut self,
+        drag: &FileIconDrag,
+        pointer: (f64, f64),
+        qh: &QueueHandle<Self>,
+    ) -> bool {
+        let Some(placed) = self
+            .file_layers
+            .iter()
+            .find(|layer| layer.entry.key == drag.key)
+            .and_then(|layer| layer.placed)
+        else {
+            return false;
+        };
+        let size = (recipe::ICON_WIDTH, recipe::ICON_HEIGHT);
+        let at = (
+            f64::from(placed.0) + pointer.0 - drag.anchor.0,
+            f64::from(placed.1) + pointer.1 - drag.anchor.1,
+        );
+        let Some((output, base)) = self.drag_target(&drag.source_output, at, size) else {
+            return false;
+        };
+        let shift = |offset: (i32, i32)| {
+            (
+                (base.0 as i32 + offset.0).max(0) as u32,
+                (base.1 as i32 + offset.1).max(0) as u32,
+            )
+        };
+        let mut files = vec![(drag.key.clone(), base)];
+        files.extend(drag.follower_files.iter().map(|f| (f.key.clone(), shift(f.offset))));
+        self.commit_group_drop(&output, &[], &files, qh);
+        self.sync_file_layers(qh);
+        self.reflow_icons();
+        self.reflow_file_layers();
+        true
+    }
+
+    /// The other display under a dragged item, given its top-left corner on
+    /// `source`, and that corner in the target's own coordinates.
+    fn drag_target(
+        &self,
+        source: &wl_output::WlOutput,
+        at: (f64, f64),
+        size: (u32, u32),
+    ) -> Option<(wl_output::WlOutput, (u32, u32))> {
+        let origin = self.outputs.info(source)?.logical_position?;
+        let global = (f64::from(origin.0) + at.0, f64::from(origin.1) + at.1);
+        let center = (global.0 + f64::from(size.0) / 2.0, global.1 + f64::from(size.1) / 2.0);
+        self.outputs.outputs().find_map(|output| {
+            if &output == source {
+                return None;
+            }
+            let origin = self.outputs.info(&output)?.logical_position?;
+            let (w, h) = self.logical_output_size(&output)?;
+            let local = (center.0 - f64::from(origin.0), center.1 - f64::from(origin.1));
+            if local.0 < 0.0 || local.1 < 0.0 || local.0 >= f64::from(w) || local.1 >= f64::from(h) {
+                return None;
+            }
+            let corner = |v: f64, max: u32| v.round().clamp(0.0, f64::from(max)) as u32;
+            let at = (
+                corner(global.0 - f64::from(origin.0), w.saturating_sub(size.0)),
+                corner(global.1 - f64::from(origin.1), h.saturating_sub(size.1)),
+            );
+            Some((output, at))
+        })
+    }
+
+    /// A surface cannot be seen beyond its own display, so show where a
+    /// dragged item will land with a frame on the other one.
+    fn show_drag_ghost(
+        &mut self,
+        target: Option<(wl_output::WlOutput, (u32, u32))>,
+        size: (u32, u32),
+        qh: &QueueHandle<Self>,
+    ) {
+        let Some((output, at)) = target else {
+            self.drag_ghost = None;
+            return;
+        };
+        if let Some(ghost) = self.drag_ghost.as_ref() {
+            if ghost.output == output && ghost.size == size {
+                ghost.surface.set_margin(at.1 as i32, 0, 0, at.0 as i32);
+                ghost.surface.commit();
+                return;
+            }
+        }
+        let Ok(pool) = SlotPool::new((size.0 * size.1 * 4) as usize, &self.shm) else {
+            return;
+        };
+        let surface = self.layer_shell.create_layer_surface(
+            qh,
+            self.compositor.create_surface(qh),
+            Layer::Top,
+            Some("riceplate-drag-ghost"),
+            Some(&output),
+        );
+        surface.set_anchor(Anchor::TOP | Anchor::LEFT);
+        surface.set_size(size.0, size.1);
+        surface.set_margin(at.1 as i32, 0, 0, at.0 as i32);
+        surface.set_exclusive_zone(-1);
+        surface.set_keyboard_interactivity(KeyboardInteractivity::None);
+        if let Ok(empty) = Region::new(&self.compositor) {
+            surface.wl_surface().set_input_region(Some(empty.wl_region()));
+        }
+        surface.commit();
+        self.drag_ghost = Some(DragGhost { output, surface, pool, size });
+    }
+
+    fn paint_drag_ghost(&mut self) {
+        let Some(ghost) = self.drag_ghost.as_mut() else {
+            return;
+        };
+        let (w, h) = ghost.size;
+        let Ok((buffer, pixels)) = ghost.pool.create_buffer(
+            w as i32,
+            h as i32,
+            (w * 4) as i32,
+            wl_shm::Format::Argb8888,
+        ) else {
+            return;
+        };
+        for (index, pixel) in pixels.chunks_exact_mut(4).enumerate() {
+            let (x, y) = (index as u32 % w, index as u32 / w);
+            let edge = x < 2 || y < 2 || x + 2 >= w || y + 2 >= h;
+            // Premultiplied BGRA: a light blue frame over a faint fill.
+            pixel.copy_from_slice(if edge { &[230, 190, 150, 230] } else { &[90, 70, 50, 90] });
+        }
+        ghost.surface.wl_surface().damage_buffer(0, 0, w as i32, h as i32);
+        if buffer.attach_to(ghost.surface.wl_surface()).is_ok() {
+            ghost.surface.commit();
+        }
+    }
+
+    /// Follow a held icon or widget across displays. Returns true when the
+    /// event was consumed by moving a widget to another display.
+    fn drag_across(&mut self, event: &PointerEvent, qh: &QueueHandle<Self>) -> bool {
+        let release = matches!(event.kind, PointerEventKind::Release { button: BTN_LEFT, .. });
+        if !release && !matches!(event.kind, PointerEventKind::Motion { .. }) {
+            return false;
+        }
+        let surface = &event.surface;
+        let icon_size = (recipe::ICON_WIDTH, recipe::ICON_HEIGHT);
+        let mirrored = self.recipe.has(Feature::MeridianDesktop);
+        // (surface's display, placed corner, grab offset, size, widget index)
+        let mut held = None;
+        if let Some(index) = self.widget_drag.filter(|d| d.moved).map(|d| d.index) {
+            if let Some(layer) = self.widget_layers.get(index).filter(|l| l.surface.wl_surface() == surface) {
+                let size = self.recipe.composition.as_ref().and_then(|c| {
+                    c.widgets.get(layer.recipe_index).map(|w| c.widget_size(w))
+                });
+                if let (Some(drag), Some(size)) = (self.widget_drag, size) {
+                    let output = layer.bound_output.clone().or_else(|| self.primary_output.clone());
+                    held = Some((output, layer.placed, drag.grab, size, Some(layer.recipe_index), false));
+                }
+            }
+        }
+        if let Some(drag) = self.file_drag.as_ref().filter(|d| d.moved) {
+            if let Some(layer) = self.file_layers.iter().find(|l| l.surface.wl_surface() == surface) {
+                held = Some((Some(drag.source_output.clone()), layer.placed, drag.anchor, icon_size, None, mirrored));
+            }
+        }
+        if let Some(drag) = self.icon_drag.as_ref().filter(|d| d.moved) {
+            if let Some(layer) = self.icon_layers.get(drag.index).filter(|l| l.surface.wl_surface() == surface) {
+                let output = layer.bound_output.clone().or_else(|| self.primary_output.clone());
+                held = Some((output, layer.placed, drag.anchor, icon_size, None, mirrored));
+            }
+        }
+        let Some((Some(source), Some(placed), grab, size, widget, mirrored)) = held else {
+            if release {
+                self.drag_ghost = None;
+            }
+            return false;
+        };
+        let left = if mirrored {
+            self.logical_output_size(&source)
+                .map_or(0, |s| s.0.saturating_sub(placed.0 + size.0))
+        } else {
+            placed.0
+        };
+        let at = (
+            f64::from(left) + event.position.0 - grab.0,
+            f64::from(placed.1) + event.position.1 - grab.1,
+        );
+        let target = self.drag_target(&source, at, size);
+        if !release {
+            self.show_drag_ghost(target, size, qh);
+            return false;
+        }
+        self.drag_ghost = None;
+        // Icons transfer themselves on release; widgets are re-homed here.
+        let (Some(recipe_index), Some((output, at))) = (widget, target) else {
+            return false;
+        };
+        let Some(name) = self.outputs.info(&output).and_then(|info| info.name) else {
+            return false;
+        };
+        let look = icon_look(&self.recipe);
+        let Some(widget) = self.recipe.composition.as_mut().and_then(|c| c.widgets.get_mut(recipe_index)) else {
+            return false;
+        };
+        (widget.x, widget.y) = at;
+        widget.anchor_right = false;
+        widget_prefs::save_position(look, &widget.id, at);
+        widget_prefs::save_output(look, &widget.id, &name);
+        self.widget_drag = None;
+        self.pressed_widget = None;
+        self.pressed_media = None;
+        self.place_widget_layers(qh);
+        self.reflow_icons();
+        true
+    }
+
+    /// Exactly one surface per widget, on the display the owner left it on
+    /// (the primary one by default, or while that display is unplugged).
+    fn place_widget_layers(&mut self, qh: &QueueHandle<Self>) {
+        let Some(composition) = self.recipe.composition.clone() else {
+            return;
+        };
+        let saved = widget_prefs::load_outputs(icon_look(&self.recipe));
+        let prefs = widget_prefs::load(icon_look(&self.recipe));
+        for (recipe_index, widget) in composition.widgets.iter().enumerate() {
+            let want = saved
+                .get(&widget.id)
+                .filter(|_| prefs.positions.contains_key(&widget.id))
+                .and_then(|name| {
+                    self.outputs.outputs().find(|output| {
+                        self.primary_output.as_ref() != Some(output)
+                            && self.outputs.info(output).and_then(|i| i.name).as_ref() == Some(name)
+                    })
+                });
+            let have: Vec<_> = self
+                .widget_layers
+                .iter()
+                .filter(|layer| layer.recipe_index == recipe_index)
+                .map(|layer| layer.bound_output.clone())
+                .collect();
+            if have.len() == 1 && have[0] == want {
+                continue;
+            }
+            self.widget_layers.retain(|layer| layer.recipe_index != recipe_index);
+            // Indices shifted: drop anything that points at a widget by index.
+            self.focused_widget = None;
+            self.keyboard_widget_surface = None;
+            self.pressed_widget = None;
+            self.hovered_widget = None;
+            self.widget_drag = None;
+            let surface = self.layer_shell.create_layer_surface(
+                qh,
+                self.compositor.create_surface(qh),
+                Layer::Bottom,
+                Some("riceplate-desktop-widget"),
+                want.as_ref(),
+            );
+            surface.set_anchor(Anchor::TOP | Anchor::LEFT);
+            let size = composition.widget_size(widget);
+            surface.set_size(size.0, size.1);
+            let parked = self.widgets_hidden || composition.disabled_widgets.contains(&widget.id);
+            if parked {
+                surface.set_margin(-10_000, 0, 0, -10_000);
+            } else {
+                surface.set_margin(widget.y as i32, 0, 0, widget.x as i32);
+            }
+            surface.set_exclusive_zone(-1);
+            surface.set_keyboard_interactivity(
+                if matches!(&widget.kind, recipe::DesktopWidgetKind::Action(_)) {
+                    KeyboardInteractivity::OnDemand
+                } else {
+                    KeyboardInteractivity::None
+                },
+            );
+            surface.commit();
+            self.widget_layers.push(DesktopWidgetLayer {
+                recipe_index,
+                surface,
+                pool: None,
+                configured: false,
+                output: want.clone(),
+                bound_output: want,
+                placed: (!parked).then_some((widget.x, widget.y)),
+            });
+        }
+    }
+
     fn drag_widget(
         &mut self,
         index: usize,
@@ -21210,6 +21482,7 @@ impl RicePlate {
         for changed in self.desktop_selection.retain_visible(&visible) {
             self.redraw_icon(changed);
         }
+        let owner_placed = widget_prefs::load(icon_look(&self.recipe)).positions;
         for index in 0..self.widget_layers.len() {
             let layer = &self.widget_layers[index];
             let output = layer
@@ -21255,9 +21528,18 @@ impl RicePlate {
                 .filter(|bar| !right_desktop && bar.spec.edge == recipe::BarEdge::Bottom)
                 .map(|bar| bar.spec.exclusive_zone)
                 .sum();
+            // Only the widgets on this display take up room on it.
+            let mut here = composition.clone();
+            for other in &self.widget_layers {
+                if other.bound_output != layer.bound_output {
+                    if let Some(widget) = composition.widgets.get(other.recipe_index) {
+                        here.disabled_widgets.push(widget.id.clone());
+                    }
+                }
+            }
             let placement = desktop_layout::place_widgets(
                 drawn,
-                composition,
+                &here,
                 width,
                 height.saturating_sub(bottom.max(0) as u32),
                 self.recipe.top,
@@ -21266,8 +21548,21 @@ impl RicePlate {
                     .compact
                     .as_ref()
                     .map_or(720, |(threshold, _)| *threshold),
-            )[layer.recipe_index]
-                .filter(|_| !self.widgets_hidden);
+            )[layer.recipe_index];
+            // A widget the owner dragged stays exactly there (kept on screen),
+            // not pushed out of the area reserved for windows.
+            let widget = &composition.widgets[layer.recipe_index];
+            let placement = match placement {
+                Some(_) if owner_placed.contains_key(&widget.id) => {
+                    let (w, h) = composition.widget_size(widget);
+                    Some((
+                        widget.x.min(width.saturating_sub(w)),
+                        widget.y.min(height.saturating_sub(h)),
+                    ))
+                }
+                other => other,
+            }
+            .filter(|_| !self.widgets_hidden);
             let restored = {
                 let layer = &mut self.widget_layers[index];
                 if layer.placed == placement {
@@ -28556,6 +28851,7 @@ fn new_desktop_canvas(
     DesktopCanvasLayer {
         surface,
         pool: None,
+        buffers: Vec::new(),
         configured: false,
         bound_output: output,
         size: (0, 0),
@@ -30802,6 +31098,14 @@ impl LayerShellHandler for RicePlate {
             if !self.already_painted(layer.wl_surface(), was_configured) {
                 self.redraw_file_icon(index);
             }
+            return;
+        }
+        if self
+            .drag_ghost
+            .as_ref()
+            .is_some_and(|ghost| ghost.surface.wl_surface() == layer.wl_surface())
+        {
+            self.paint_drag_ghost();
             return;
         }
         if let Some(index) = self
@@ -33466,6 +33770,9 @@ impl RicePlate {
     /// into the same pointer-equivalent events (P1-8).
     fn handle_pointer_events(&mut self, qh: &QueueHandle<Self>, events: &[PointerEvent]) {
         for event in events {
+            if self.drag_across(event, qh) {
+                continue;
+            }
             self.track_desktop_hover(event);
             // S1.5: a Leave swallowed during the reveal grace would leave the auto-hide Dock
             // up forever; any pointer event on another surface proves the pointer left it.
@@ -35660,7 +35967,12 @@ impl RicePlate {
                                     self.close_desktop_keyboard_focus();
                                     continue;
                                 }
-                                if !is_single || !self.transfer_file_drag(&drag, event.position, qh)
+                                let across = if is_single {
+                                    self.transfer_file_drag(&drag, event.position, qh)
+                                } else {
+                                    self.transfer_file_group(&drag, event.position, qh)
+                                };
+                                if !across
                                 {
                                     if self.desktop_uses_grid() {
                                         let icons: Vec<(usize, (u32, u32))> = drag
