@@ -135,6 +135,37 @@ pub fn save_position(look: &str, id: &str, at: (u32, u32)) {
     }
 }
 
+/// Which display each dragged widget was left on: `{look: {id: "DP-1"}}`,
+/// kept apart so Settings can keep rewriting the positions file.
+fn outputs_path() -> Option<PathBuf> {
+    path().map(|p| p.with_file_name("desktop-widget-outputs.json"))
+}
+
+pub fn load_outputs(look: &str) -> HashMap<String, String> {
+    outputs_path()
+        .and_then(|p| std::fs::read(p).ok())
+        .and_then(|b| serde_json::from_slice::<HashMap<String, HashMap<String, String>>>(&b).ok())
+        .and_then(|mut all| all.remove(look))
+        .unwrap_or_default()
+}
+
+pub fn save_output(look: &str, id: &str, output: &str) {
+    let Some(path) = outputs_path() else { return };
+    let mut all = std::fs::read(&path)
+        .ok()
+        .and_then(|b| serde_json::from_slice::<HashMap<String, HashMap<String, String>>>(&b).ok())
+        .unwrap_or_default();
+    all.entry(look.to_owned()).or_default().insert(id.to_owned(), output.to_owned());
+    let temporary = path.with_extension("tmp");
+    let result = serde_json::to_vec_pretty(&all)
+        .map_err(std::io::Error::other)
+        .and_then(|bytes| std::fs::write(&temporary, bytes))
+        .and_then(|()| std::fs::rename(&temporary, &path));
+    if let Err(error) = result {
+        eprintln!("RicePlate: cannot save widget display: {error}");
+    }
+}
+
 /// Move the recipe's widgets to the owner's saved places; returns `hidden`.
 pub fn apply(recipe: &mut PanelStyle, prefs: &Prefs) -> bool {
     if let Some(composition) = recipe.composition.as_mut() {

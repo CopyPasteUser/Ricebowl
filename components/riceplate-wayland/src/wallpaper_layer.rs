@@ -90,7 +90,12 @@ pub fn run(args: &[String]) -> Result<(), String> {
         pool,
         buffer,
         outputs: HashMap::new(),
+        mode,
+        overrides_stamp: None,
+        overrides: HashMap::new(),
+        own: HashMap::new(),
     };
+    state.reload_overrides();
 
     event_queue
         .roundtrip(&mut state)
@@ -98,11 +103,32 @@ pub fn run(args: &[String]) -> Result<(), String> {
     state.sync_outputs(&qh);
     crate::trim_glibc_heap();
 
+    use smithay_client_toolkit::reexports::{calloop, calloop_wayland_source};
+    let mut events: calloop::EventLoop<WallpaperApp> =
+        calloop::EventLoop::try_new().map_err(|e| format!("event loop: {e}"))?;
+    calloop_wayland_source::WaylandSource::new(conn, event_queue)
+        .insert(events.handle())
+        .map_err(|e| format!("Wayland source: {e}"))?;
     loop {
-        event_queue
-            .blocking_dispatch(&mut state)
+        // The timeout is the poll for edited per-display choices.
+        events
+            .dispatch(std::time::Duration::from_secs(1), &mut state)
             .map_err(|e| format!("Wayland dispatch failed: {e}"))?;
+        if state.reload_overrides() {
+            for entry in state.outputs.values() {
+                state.draw_surface(entry);
+            }
+        }
     }
+}
+
+/// `{"DP-1": "/path/to/picture.jpg"}`: displays that show their own picture.
+fn overrides_path() -> Option<PathBuf> {
+    let base = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))?;
+    Some(base.join("ricebowl").join("screen-wallpapers.json"))
 }
 
 fn parse_args(args: &[String]) -> Result<(PathBuf, WallpaperMode), String> {
@@ -324,6 +350,7 @@ fn blit_bgra(
 }
 
 struct OutputSurface {
+    name: String,
     layer: LayerSurface,
     viewport: WpViewport,
     width: u32,
@@ -342,9 +369,60 @@ struct WallpaperApp {
     pool: SlotPool,
     buffer: smithay_client_toolkit::shm::slot::Buffer,
     outputs: HashMap<u32, OutputSurface>,
+    mode: WallpaperMode,
+    overrides_stamp: Option<std::time::SystemTime>,
+    /// Display name to picture path.
+    overrides: HashMap<String, PathBuf>,
+    /// Loaded override pictures; a path that fails to load is left out.
+    own: HashMap<PathBuf, smithay_client_toolkit::shm::slot::Buffer>,
 }
 
 impl WallpaperApp {
+    /// Returns true when the choices changed since the last call.
+    fn reload_overrides(&mut self) -> bool {
+        let path = overrides_path();
+        let stamp = path
+            .as_ref()
+            .and_then(|p| std::fs::metadata(p).ok())
+            .and_then(|m| m.modified().ok());
+        if stamp == self.overrides_stamp {
+            return false;
+        }
+        self.overrides_stamp = stamp;
+        self.overrides = path
+            .and_then(|p| std::fs::read(p).ok())
+            .and_then(|bytes| serde_json::from_slice::<HashMap<String, PathBuf>>(&bytes).ok())
+            .unwrap_or_default();
+        self.own.clear();
+        for picture in self.overrides.values() {
+            if self.own.contains_key(picture) || !picture.is_file() {
+                continue;
+            }
+            let loaded = load_scaled_bgra(picture, self.mode, BUFFER_WIDTH, BUFFER_HEIGHT)
+                .and_then(|bgra| {
+                    let (buffer, canvas) = self
+                        .pool
+                        .create_buffer(
+                            BUFFER_WIDTH as i32,
+                            BUFFER_HEIGHT as i32,
+                            (BUFFER_WIDTH * 4) as i32,
+                            wl_shm::Format::Xrgb8888,
+                        )
+                        .map_err(|e| format!("create_buffer: {e}"))?;
+                    canvas.copy_from_slice(&bgra);
+                    Ok(buffer)
+                });
+            match loaded {
+                Ok(buffer) => {
+                    self.own.insert(picture.clone(), buffer);
+                }
+                Err(error) => eprintln!("RicePlate: screen wallpaper skipped: {error}"),
+            }
+        }
+        crate::trim_glibc_heap();
+        true
+    }
+
     fn sync_outputs(&mut self, qh: &QueueHandle<Self>) {
         let mut active_ids = Vec::new();
         for output in self.output_state.outputs() {
@@ -371,6 +449,7 @@ impl WallpaperApp {
             self.outputs.insert(
                 info.id,
                 OutputSurface {
+                    name: info.name.clone().unwrap_or_default(),
                     layer,
                     viewport,
                     width: BUFFER_WIDTH,
@@ -398,7 +477,12 @@ impl WallpaperApp {
             .set_destination(entry.width as i32, entry.height as i32);
         // One immutable picture serves every monitor. `Buffer::attach_to` refuses
         // a buffer another monitor still shows and left the second one black.
-        surface.attach(Some(self.buffer.wl_buffer()), 0, 0);
+        let buffer = self
+            .overrides
+            .get(&entry.name)
+            .and_then(|picture| self.own.get(picture))
+            .unwrap_or(&self.buffer);
+        surface.attach(Some(buffer.wl_buffer()), 0, 0);
         surface.damage_buffer(0, 0, BUFFER_WIDTH as i32, BUFFER_HEIGHT as i32);
         surface.commit();
     }
