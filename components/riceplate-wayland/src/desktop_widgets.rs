@@ -1009,8 +1009,8 @@ pub fn paint_storage(
     let fill_w = (bw * f32::from(info.percent) / 100.0).max(6.0);
     let bar_col = if info.percent >= 90 { 0xffd7_0015 } else { colors.accent };
     pix(canvas, size).round_rect((16.0, 56.0, fill_w, 8.0), 4.0, bar_col);
-    let sub = if let Some(hf) = info.home_free_gb {
-        format!("{:.0} GB free · /home {:.0} GB", info.free_gb, hf)
+    let sub = if let Some(rf) = info.root_free_gb {
+        format!("{:.0} GB free · / {:.0} GB", info.free_gb, rf)
     } else {
         format!("{:.0} GB free", info.free_gb)
     };
@@ -1388,7 +1388,7 @@ mod tests {
                 total_gb: 512.0,
                 free_gb: 344.0,
                 percent: 29,
-                home_free_gb: None,
+                root_free_gb: None,
             };
             let size = dims(K::Storage);
             let mut c = make(size);

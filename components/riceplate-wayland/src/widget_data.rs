@@ -258,7 +258,10 @@ pub struct StorageInfo {
     pub total_gb: f32,
     pub free_gb: f32,
     pub percent: u8,
-    pub home_free_gb: Option<f32>,
+    /// Free space on a separate, writable root file system (shown as a
+    /// secondary line). `None` when root and home share one file system or
+    /// root is read-only (immutable systems such as SteamOS or Silverblue).
+    pub root_free_gb: Option<f32>,
 }
 
 pub fn compute_storage(blocks: u64, bfree: u64, bavail: u64, frsize: u64) -> Option<(f32, f32, f32, u8)> {
@@ -275,32 +278,69 @@ pub fn compute_storage(blocks: u64, bfree: u64, bavail: u64, frsize: u64) -> Opt
     Some((used_gb, (total_bytes / gib) as f32, (free_bytes / gib) as f32, percent))
 }
 
-fn statvfs_path(path: &std::ffi::CStr) -> Option<libc::statvfs> {
+/// The parts of a `statvfs` result the storage widget needs.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FsSample {
+    pub blocks: u64,
+    pub bfree: u64,
+    pub bavail: u64,
+    pub frsize: u64,
+    pub fsid: u64,
+    pub read_only: bool,
+}
+
+fn statvfs_path(path: &std::ffi::CStr) -> Option<FsSample> {
     let mut fs = unsafe { std::mem::zeroed::<libc::statvfs>() };
     if unsafe { libc::statvfs(path.as_ptr(), &mut fs) } != 0 || fs.f_blocks == 0 {
         return None;
     }
-    Some(fs)
+    Some(FsSample {
+        blocks: fs.f_blocks as u64,
+        bfree: fs.f_bfree as u64,
+        bavail: fs.f_bavail as u64,
+        frsize: fs.f_frsize as u64,
+        fsid: fs.f_fsid as u64,
+        read_only: (fs.f_flag & libc::ST_RDONLY) != 0,
+    })
 }
 
-pub fn read_storage() -> Option<StorageInfo> {
-    let root = statvfs_path(c"/")?;
+/// Build the widget data from the root file system and the file system that
+/// holds the user's home directory.
+///
+/// The user's files live in `$HOME`, so that file system is the headline.
+/// Measuring only `/` showed e.g. "4 / 5 GB" on SteamOS, where `/` is a small
+/// read-only A/B system image and all data sits on a separate `/home`.
+pub fn storage_from(root: Option<FsSample>, home: Option<FsSample>) -> Option<StorageInfo> {
+    let separate_home = match (root, home) {
+        (Some(r), Some(h)) => r.fsid != h.fsid,
+        _ => false,
+    };
+    let primary = if separate_home { home } else { root.or(home) }?;
     let (used_gb, total_gb, free_gb, percent) =
-        compute_storage(root.f_blocks, root.f_bfree, root.f_bavail, root.f_frsize)?;
-    let home_free_gb = statvfs_path(c"/home").and_then(|home| {
-        if home.f_fsid == root.f_fsid {
-            return None;
-        }
-        compute_storage(home.f_blocks, home.f_bfree, home.f_bavail, home.f_frsize)
-            .map(|(_, _, free, _)| free)
-    });
+        compute_storage(primary.blocks, primary.bfree, primary.bavail, primary.frsize)?;
+    let root_free_gb = root
+        .filter(|r| separate_home && !r.read_only)
+        .and_then(|r| compute_storage(r.blocks, r.bfree, r.bavail, r.frsize))
+        .map(|(_, _, free, _)| free);
     Some(StorageInfo {
         used_gb,
         total_gb,
         free_gb,
         percent,
-        home_free_gb,
+        root_free_gb,
     })
+}
+
+fn home_path() -> std::ffi::CString {
+    std::env::var_os("HOME")
+        .filter(|h| !h.is_empty())
+        .and_then(|h| std::ffi::CString::new(std::os::unix::ffi::OsStrExt::as_bytes(h.as_os_str())).ok())
+        .unwrap_or_else(|| c"/home".to_owned())
+}
+
+pub fn read_storage() -> Option<StorageInfo> {
+    let home = statvfs_path(&home_path()).or_else(|| statvfs_path(c"/home"));
+    storage_from(statvfs_path(c"/"), home)
 }
 
 // ---------------------------------------------------------------------------
@@ -861,6 +901,31 @@ mod tests {
         assert!((free - 350.0).abs() < 0.01);
         assert_eq!(pct, 63);
         assert!(compute_storage(0, 0, 0, 4096).is_none());
+
+        let gib = 1024 * 1024 * 1024;
+        let fs = |blocks, avail, fsid, read_only| FsSample {
+            blocks,
+            bfree: avail,
+            bavail: avail,
+            frsize: gib,
+            fsid,
+            read_only,
+        };
+        // SteamOS: 5 GB read-only system image at /, data on a big /home.
+        let steamos = storage_from(Some(fs(5, 1, 1, true)), Some(fs(465, 314, 2, false))).unwrap();
+        assert!((steamos.total_gb - 465.0).abs() < 0.01);
+        assert!((steamos.free_gb - 314.0).abs() < 0.01);
+        assert_eq!(steamos.root_free_gb, None);
+        // Separate writable root: home is the headline, root free is the note.
+        let split = storage_from(Some(fs(50, 20, 1, false)), Some(fs(400, 100, 2, false))).unwrap();
+        assert!((split.total_gb - 400.0).abs() < 0.01);
+        assert_eq!(split.root_free_gb.map(|f| f.round()), Some(20.0));
+        // One file system for everything.
+        let single = storage_from(Some(fs(256, 128, 1, false)), Some(fs(256, 128, 1, false))).unwrap();
+        assert!((single.total_gb - 256.0).abs() < 0.01);
+        assert_eq!(single.root_free_gb, None);
+        assert!(storage_from(None, Some(fs(10, 5, 2, false))).is_some());
+        assert!(storage_from(None, None).is_none());
 
         let proc_net = "Inter-|\n face |\n  lo: 100 1 0 0 0 0 0 0 100 1 0 0 0 0 0 0\nwlp2s0: 1024 1 0 0 0 0 0 0 2048 1 0 0 0 0 0 0\n";
         assert_eq!(parse_proc_net_dev(proc_net), Some((1024, 2048, Some("wlp2s0".into()))));

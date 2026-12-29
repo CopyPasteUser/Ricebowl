@@ -208,14 +208,9 @@ pub(super) fn calendar(canvas: &mut [u8], size: (u32, u32), sample: &Sample, sty
     }
 }
 
-/// Used share of the root file system in percent.
+/// Used share of the file system holding the user's files, in percent.
 fn disk_used() -> Option<u8> {
-    let mut fs = unsafe { std::mem::zeroed::<libc::statvfs>() };
-    if unsafe { libc::statvfs(c"/".as_ptr(), &mut fs) } != 0 || fs.f_blocks == 0 {
-        return None;
-    }
-    let used = fs.f_blocks - fs.f_bfree;
-    Some((used * 100 / (used + fs.f_bavail).max(1)) as u8)
+    widget_data::read_storage().map(|info| info.percent)
 }
 
 pub(super) fn vitals(canvas: &mut [u8], size: (u32, u32), sample: &Sample, style: &PanelStyle) {
