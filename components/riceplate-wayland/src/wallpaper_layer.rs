@@ -1,8 +1,9 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::{Duration, Instant};
 
-use smithay_client_toolkit::compositor::{CompositorHandler, CompositorState};
+use smithay_client_toolkit::compositor::{CompositorHandler, CompositorState, FrameCallbackData};
 use smithay_client_toolkit::output::{OutputHandler, OutputState};
 use smithay_client_toolkit::registry::{ProvidesRegistryState, RegistryState};
 use smithay_client_toolkit::registry_handlers;
@@ -19,6 +20,8 @@ use wayland_client::{Connection, Dispatch, QueueHandle};
 use wayland_protocols::wp::viewporter::client::{
     wp_viewport::WpViewport, wp_viewporter::WpViewporter,
 };
+
+use crate::wallpaper_video::{is_video, Frame, Plan, Player};
 
 const BUFFER_WIDTH: u32 = 1280;
 const BUFFER_HEIGHT: u32 = 720;
@@ -49,7 +52,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     if args.iter().any(|a| a == "--check") {
         return Ok(());
     }
-    let (image_path, mode) = parse_args(args)?;
+    let (image_path, mode, video) = parse_args(args)?;
     let bgra = load_scaled_bgra(&image_path, mode, BUFFER_WIDTH, BUFFER_HEIGHT)?;
 
     let conn = Connection::connect_to_env().map_err(|e| format!("Wayland connect failed: {e}"))?;
@@ -94,6 +97,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
         overrides_stamp: None,
         overrides: HashMap::new(),
         own: HashMap::new(),
+        video,
+        players: HashMap::new(),
     };
     state.reload_overrides();
 
@@ -110,11 +115,14 @@ pub fn run(args: &[String]) -> Result<(), String> {
         .insert(events.handle())
         .map_err(|e| format!("Wayland source: {e}"))?;
     loop {
-        // The timeout is the poll for edited per-display choices.
+        // One second is the poll for edited per-display choices; a playing
+        // video asks for less.
+        let wait = state.play(&qh).unwrap_or(Duration::from_secs(1));
         events
-            .dispatch(std::time::Duration::from_secs(1), &mut state)
+            .dispatch(wait.min(Duration::from_secs(1)), &mut state)
             .map_err(|e| format!("Wayland dispatch failed: {e}"))?;
         if state.reload_overrides() {
+            state.sync_players();
             for entry in state.outputs.values() {
                 state.draw_surface(entry);
             }
@@ -131,8 +139,9 @@ fn overrides_path() -> Option<PathBuf> {
     Some(base.join("ricebowl").join("screen-wallpapers.json"))
 }
 
-fn parse_args(args: &[String]) -> Result<(PathBuf, WallpaperMode), String> {
+fn parse_args(args: &[String]) -> Result<(PathBuf, WallpaperMode, Option<PathBuf>), String> {
     let mut image: Option<PathBuf> = None;
+    let mut video: Option<PathBuf> = None;
     let mut mode = WallpaperMode::Fill;
     let mut i = 0;
     while i < args.len() {
@@ -141,6 +150,11 @@ fn parse_args(args: &[String]) -> Result<(PathBuf, WallpaperMode), String> {
                 i += 1;
                 let val = args.get(i).ok_or("--image requires a path")?;
                 image = Some(PathBuf::from(val));
+            }
+            "--video" => {
+                i += 1;
+                let val = args.get(i).ok_or("--video requires a path")?;
+                video = Some(PathBuf::from(val));
             }
             "--mode" => {
                 i += 1;
@@ -156,7 +170,7 @@ fn parse_args(args: &[String]) -> Result<(PathBuf, WallpaperMode), String> {
     if !path.is_file() {
         return Err(format!("Wallpaper image not found: {}", path.display()));
     }
-    Ok((path, mode))
+    Ok((path, mode, video))
 }
 
 pub(crate) fn load_scaled_bgra(
@@ -356,6 +370,28 @@ struct OutputSurface {
     width: u32,
     height: u32,
     configured: bool,
+    /// The compositor showed the last video frame and takes another one. A
+    /// covered or switched-off screen never asks again, which pauses the video.
+    frame_wanted: bool,
+}
+
+/// One playing file with the size of the screens it is laid out for.
+/// `fill` and `stretch` suit every screen, they use (0, 0).
+type PlayerKey = (PathBuf, (u32, u32));
+
+/// Covered for this long, a video gives its decoder and memory back.
+const REST_AFTER: Duration = Duration::from_secs(10);
+
+struct Playing {
+    /// `None` while the video rests; its last picture stays on screen.
+    player: Option<Player>,
+    /// How the pictures in `buffers` are laid out.
+    plan: Option<Plan>,
+    start_size: (u32, u32),
+    covered_since: Option<Instant>,
+    /// Two buffers: one on screen, one to draw on.
+    buffers: Vec<smithay_client_toolkit::shm::slot::Buffer>,
+    shown: Option<usize>,
 }
 
 struct WallpaperApp {
@@ -375,6 +411,9 @@ struct WallpaperApp {
     overrides: HashMap<String, PathBuf>,
     /// Loaded override pictures; a path that fails to load is left out.
     own: HashMap<PathBuf, smithay_client_toolkit::shm::slot::Buffer>,
+    /// The live wallpaper of displays without an own picture.
+    video: Option<PathBuf>,
+    players: HashMap<PlayerKey, Playing>,
 }
 
 impl WallpaperApp {
@@ -395,7 +434,7 @@ impl WallpaperApp {
             .unwrap_or_default();
         self.own.clear();
         for picture in self.overrides.values() {
-            if self.own.contains_key(picture) || !picture.is_file() {
+            if self.own.contains_key(picture) || is_video(picture) || !picture.is_file() {
                 continue;
             }
             let loaded = load_scaled_bgra(picture, self.mode, BUFFER_WIDTH, BUFFER_HEIGHT)
@@ -455,6 +494,7 @@ impl WallpaperApp {
                     width: BUFFER_WIDTH,
                     height: BUFFER_HEIGHT,
                     configured: false,
+                    frame_wanted: true,
                 },
             );
         }
@@ -465,6 +505,131 @@ impl WallpaperApp {
             }
             keep
         });
+        self.sync_players();
+    }
+
+    /// The video `entry` plays, unless it shows a still picture.
+    fn player_key(&self, entry: &OutputSurface) -> Option<PlayerKey> {
+        let path = match self.overrides.get(&entry.name) {
+            Some(path) if self.own.contains_key(path) => return None,
+            Some(path) if is_video(path) && path.is_file() => path,
+            _ => self.video.as_ref()?,
+        };
+        let screen = match self.mode {
+            WallpaperMode::Fill | WallpaperMode::Stretch => (0, 0),
+            _ => (entry.width, entry.height),
+        };
+        Some((path.clone(), screen))
+    }
+
+    /// Start the videos that a display shows and end the others.
+    fn sync_players(&mut self) {
+        let wanted: Vec<(PlayerKey, (u32, u32))> = self
+            .outputs
+            .values()
+            .filter(|entry| entry.configured && entry.width > 0 && entry.height > 0)
+            .filter_map(|entry| Some((self.player_key(entry)?, (entry.width, entry.height))))
+            .collect();
+        self.players
+            .retain(|key, _| wanted.iter().any(|(other, _)| other == key));
+        for (key, screen) in wanted {
+            let mode = self.mode;
+            self.players.entry(key).or_insert_with_key(|key| Playing {
+                player: Some(Player::start(key.0.clone(), mode, screen)),
+                plan: None,
+                start_size: screen,
+                covered_since: None,
+                buffers: Vec::new(),
+                shown: None,
+            });
+        }
+    }
+
+    /// Show every frame that is due. Returns when to look again, or `None`
+    /// when only a Wayland event can bring something new.
+    fn play(&mut self, qh: &QueueHandle<Self>) -> Option<Duration> {
+        let keys: Vec<PlayerKey> = self.players.keys().cloned().collect();
+        let mut soonest: Option<Duration> = None;
+        for key in keys {
+            let ids: Vec<u32> = self
+                .outputs
+                .iter()
+                .filter(|(_, entry)| {
+                    entry.configured && self.player_key(entry).as_ref() == Some(&key)
+                })
+                .map(|(id, _)| *id)
+                .collect();
+            let wanted = ids.iter().any(|id| self.outputs[id].frame_wanted);
+            let mode = self.mode;
+            let Some(playing) = self.players.get_mut(&key) else {
+                continue;
+            };
+            let now = Instant::now();
+            if !wanted {
+                if playing.player.as_ref().is_some_and(Player::busy) {
+                    soonest = soonest.into_iter().chain([REST_AFTER]).min();
+                } else if playing.player.is_some() {
+                    let since = *playing.covered_since.get_or_insert(now);
+                    let left = REST_AFTER.saturating_sub(now.duration_since(since));
+                    if left.is_zero() {
+                        playing.player = None;
+                    } else {
+                        soonest = soonest.into_iter().chain([left]).min();
+                    }
+                }
+                continue;
+            }
+            playing.covered_since = None;
+            let player = playing
+                .player
+                .get_or_insert_with(|| Player::start(key.0.clone(), mode, playing.start_size));
+            if let Some(frame) = player.next(now) {
+                let plan = player.plan;
+                let drawn = draw_frame(playing, plan, &frame, &mut self.pool);
+                if let Some(player) = &playing.player {
+                    player.recycle(frame);
+                }
+                match drawn {
+                    Ok(true) => self.show_frame(&key, &ids, qh),
+                    Ok(false) => {}
+                    Err(error) => eprintln!("RicePlate: live wallpaper frame lost: {error}"),
+                }
+            }
+            if ids.iter().any(|id| self.outputs[id].frame_wanted) {
+                let wait = self.players[&key].player.as_ref().and_then(|p| p.wait(now));
+                soonest = soonest.into_iter().chain(wait).min();
+            }
+        }
+        soonest
+    }
+
+    fn show_frame(&mut self, key: &PlayerKey, ids: &[u32], qh: &QueueHandle<Self>) {
+        let playing = &self.players[key];
+        let (Some(index), Some(plan)) = (playing.shown, playing.plan) else {
+            return;
+        };
+        let buffer = &playing.buffers[index];
+        let mut held = false;
+        for id in ids {
+            let Some(entry) = self.outputs.get_mut(id) else {
+                continue;
+            };
+            let surface = entry.layer.wl_surface();
+            // The first screen holds the buffer until the compositor is done
+            // with it; `attach_to` refuses the others while it is held.
+            if held {
+                surface.attach(Some(buffer.wl_buffer()), 0, 0);
+            } else {
+                held = buffer.attach_to(surface).is_ok();
+            }
+            place(&entry.viewport, plan, (entry.width, entry.height));
+            surface.damage_buffer(0, 0, plan.canvas.0 as i32, plan.canvas.1 as i32);
+            if entry.frame_wanted {
+                surface.frame(qh, FrameCallbackData(surface.clone()));
+                entry.frame_wanted = false;
+            }
+            surface.commit();
+        }
     }
 
     fn draw_surface(&self, entry: &OutputSurface) {
@@ -472,6 +637,17 @@ impl WallpaperApp {
             return;
         }
         let surface = entry.layer.wl_surface();
+        let playing = self
+            .player_key(entry)
+            .and_then(|key| self.players.get(&key));
+        if let Some((playing, index, plan)) = playing.and_then(|p| Some((p, p.shown?, p.plan?))) {
+            surface.attach(Some(playing.buffers[index].wl_buffer()), 0, 0);
+            place(&entry.viewport, plan, (entry.width, entry.height));
+            surface.damage_buffer(0, 0, plan.canvas.0 as i32, plan.canvas.1 as i32);
+            surface.commit();
+            return;
+        }
+        entry.viewport.set_source(-1.0, -1.0, -1.0, -1.0);
         entry
             .viewport
             .set_destination(entry.width as i32, entry.height as i32);
@@ -486,6 +662,48 @@ impl WallpaperApp {
         surface.damage_buffer(0, 0, BUFFER_WIDTH as i32, BUFFER_HEIGHT as i32);
         surface.commit();
     }
+}
+
+/// Show the right part of a video canvas on a screen of this size.
+fn place(viewport: &WpViewport, plan: Plan, screen: (u32, u32)) {
+    let (x, y, w, h) = plan.visible_part(screen);
+    viewport.set_source(x, y, w, h);
+    viewport.set_destination(screen.0 as i32, screen.1 as i32);
+}
+
+/// Draw `frame` on the buffer that is not on screen. `false`: the compositor
+/// still uses both, this frame is dropped.
+fn draw_frame(
+    playing: &mut Playing,
+    plan: Option<Plan>,
+    frame: &Frame,
+    pool: &mut SlotPool,
+) -> Result<bool, String> {
+    let Some(plan) = plan else {
+        return Ok(false);
+    };
+    // The file may have been replaced by another video while it rested.
+    if playing.plan != Some(plan) {
+        playing.buffers.clear();
+        playing.shown = None;
+        playing.plan = Some(plan);
+    }
+    let (width, height) = (plan.canvas.0 as i32, plan.canvas.1 as i32);
+    while playing.buffers.len() < 2 {
+        let (buffer, canvas) = pool
+            .create_buffer(width, height, width * 4, wl_shm::Format::Xrgb8888)
+            .map_err(|e| format!("create_buffer: {e}"))?;
+        // Reused memory: the bars beside a fitted video have to be black.
+        canvas.fill(0);
+        playing.buffers.push(buffer);
+    }
+    let next = playing.shown.map_or(0, |index| 1 - index);
+    let Some(canvas) = playing.buffers[next].canvas(pool) else {
+        return Ok(false);
+    };
+    plan.compose(frame, canvas);
+    playing.shown = Some(next);
+    Ok(true)
 }
 
 impl CompositorHandler for WallpaperApp {
@@ -511,9 +729,14 @@ impl CompositorHandler for WallpaperApp {
         &mut self,
         _conn: &Connection,
         _qh: &QueueHandle<Self>,
-        _surface: &wl_surface::WlSurface,
+        surface: &wl_surface::WlSurface,
         _time: u32,
     ) {
+        for entry in self.outputs.values_mut() {
+            if entry.layer.wl_surface() == surface {
+                entry.frame_wanted = true;
+            }
+        }
     }
 
     fn surface_enter(
@@ -597,6 +820,7 @@ impl LayerShellHandler for WallpaperApp {
             }
         }
         if let Some(id) = target {
+            self.sync_players();
             if let Some(entry) = self.outputs.get(&id) {
                 self.draw_surface(entry);
             }
@@ -658,11 +882,14 @@ mod tests {
             tmp.to_string_lossy().into_owned(),
             "--mode".to_string(),
             "fit".to_string(),
+            "--video".to_string(),
+            "/a/sea.mp4".to_string(),
         ];
-        let (path, mode) = parse_args(&args).expect("parse_args should succeed");
+        let (path, mode, video) = parse_args(&args).expect("parse_args should succeed");
         let _ = std::fs::remove_file(&tmp);
         assert_eq!(path, tmp);
         assert_eq!(mode, WallpaperMode::Fit);
+        assert_eq!(video, Some(PathBuf::from("/a/sea.mp4")));
     }
 
     #[test]

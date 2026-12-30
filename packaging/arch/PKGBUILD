@@ -37,6 +37,7 @@ optdepends=(
   'plymouth: RiceBowl boot splash'
   'xorg-xwayland: run X11 apps'
   'swaybg: wallpaper backend'
+  'ffmpeg: live wallpapers (video and GIF)'
   'brightnessctl: brightness keys'
   'wlr-randr: display configuration'
   'blueman: Bluetooth management UI'

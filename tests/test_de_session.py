@@ -774,7 +774,7 @@ class WaylandSessionTests(unittest.TestCase):
             self.assertEqual(session.shell(environment=env, which=tools.get,
                                            spawn=spawn), 1)
         self.assertTrue(panel.terminated)
-        self.assertEqual([cmd[0] for cmd in commands],
+        self.assertEqual([cmd[0] for cmd in commands if cmd[1:] != ["--controller"]],
                          ["/usr/bin/swayidle", "/usr/bin/riceplate-native"])
 
     def test_resume_rechecks_waybar_outputs_once_without_restarting_unmodified_panel(self):
@@ -1166,7 +1166,8 @@ class LogoutThenLoginTests(unittest.TestCase):
         self.assertEqual(first.env["RICEBOWL_DE_RECIPE"], "xp-luna-columns")
         _code, commands = self._logout()
         # The dying compositor must not trigger a restore/rescue panel...
-        self.assertEqual([c for c in commands if c[0].endswith("riceplate-native")],
+        self.assertEqual([c for c in commands if c[0].endswith("riceplate-native")
+                          and c[1:] != ["--controller"]],
                          [["/usr/bin/riceplate-native", "--recipe", "xp-luna-columns"]])
         self.assertFalse([c for c in commands if c[0].endswith("waybar")])
         # ...and leaves the saved selection and journal exactly as they were.

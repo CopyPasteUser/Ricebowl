@@ -116,12 +116,15 @@ def wallpaper_command(
     image_path: Path,
     mode: str,
     env: Mapping[str, str] | None = None,
+    video: Path | None = None,
 ) -> list[str] | None:
+    from . import live_wallpaper
     backend = (env or os.environ).get("RICEBOWL_WALLPAPER_BACKEND", "").strip().lower()
     if backend != "swaybg":
         native = which("riceplate-native")
         if native:
-            return [native, "--wallpaper", "--image", str(image_path), "--mode", mode]
+            return live_wallpaper.command(
+                [native, "--wallpaper", "--image", str(image_path), "--mode", mode], video, which, env)
     swaybg = which("swaybg")
     if swaybg:
         return [swaybg, "--image", str(image_path), "--mode", mode]
@@ -173,7 +176,8 @@ def _reload_wallpaper(active: str, env: Mapping[str, str]) -> int:
     chosen_wp, wp_mode = wallpaper_prefs.for_recipe(recipe, env)
     if not chosen_wp.is_file():
         return _err("component_unavailable", "Selected wallpaper image is missing")
-    argv = wallpaper_command(shutil.which, chosen_wp, wp_mode, env)
+    argv = wallpaper_command(shutil.which, chosen_wp, wp_mode, env,
+                             wallpaper_prefs.video_for(recipe.recipe_id))
     if not argv:
         return _err("component_unavailable", "Wallpaper component (swaybg) is unavailable")
     wallpaper_tint.publish(chosen_wp, env)
@@ -225,7 +229,9 @@ def _live_prepare(req: dict[str, Any], env: Mapping[str, str]) -> int:
             return _ok({"changed": False})
         wallpaper_prefs.adopt(active or "classic")
         wp_path, wp_mode = wallpaper_prefs.for_recipe(recipe, env)
-        wp_argv = wallpaper_command(shutil.which, wp_path, wp_mode, env) if wp_path.is_file() else None
+        wp_argv = (wallpaper_command(shutil.which, wp_path, wp_mode, env,
+                                     wallpaper_prefs.video_for(recipe.recipe_id))
+                   if wp_path.is_file() else None)
         if not wp_argv:
             return _err("component_unavailable", "Wallpaper component is unavailable")
 
@@ -619,7 +625,8 @@ def plan_and_handover(
     if recipe.recipe_id and rice_sounds.look_from_token(recipe.recipe_id) is not None:
         rice_sounds.play("login", recipe.recipe_id, wait_audio=True)
     wp_spec = None
-    wp_argv = wallpaper_command(which, wp, wp_mode, env) if wp.is_file() else None
+    wp_argv = (wallpaper_command(which, wp, wp_mode, env, wallpaper_prefs.video_for(recipe.recipe_id))
+               if wp.is_file() else None)
     if wp_argv:
         wallpaper_tint.publish(wp, env)
         wp_spec = {"argv": wp_argv, "env": session.wallpaper_env(env)}

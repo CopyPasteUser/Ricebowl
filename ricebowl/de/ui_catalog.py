@@ -23,6 +23,7 @@ import re
 from collections.abc import Mapping
 
 _SAME = frozenset({
+    "Controller", "Riceware", "SteamOS",
     "Apps", "Magenta", "Gold", "Widgets", "Software",
     "Downloads",
     "Bluetooth", "Finder", "Internet", "Terminal", "Status", "OK", "Monospace", "Sans", "Serif",
@@ -254,6 +255,18 @@ GERMAN: dict[str, str] = {
     "No installed package owns this launcher, so there is nothing to uninstall (Snap and AppImage applications are not handled yet).": "Kein installiertes Paket besitzt diesen Starter, daher gibt es nichts zu deinstallieren (Snap- und AppImage-Anwendungen werden noch nicht unterstützt).",
     "{package} is part of the system or of RiceBowl and cannot be uninstalled here.": "{package} gehört zum System oder zu RiceBowl und kann hier nicht deinstalliert werden.",
     "Removing it would also remove system packages: {list}.": "Dabei würden auch Systempakete entfernt: {list}.",
+    "The Riceware release pages could not be reached.":
+        "Die Riceware-Release-Seiten waren nicht erreichbar.",
+    "A Riceware release is incomplete or damaged; nothing was installed.":
+        "Eine Riceware-Version ist unvollständig oder beschädigt; es wurde nichts installiert.",
+    "The Riceware update failed; the previous version was restored.":
+        "Das Riceware-Update ist fehlgeschlagen; die vorherige Version wurde wiederhergestellt.",
+    "The Riceware update failed.":
+        "Das Riceware-Update ist fehlgeschlagen.",
+    "No earlier Riceware version is stored for going back.":
+        "Es ist keine frühere Riceware-Version zum Zurückgehen gespeichert.",
+    "Sign out and back in to use the new RiceBowl":
+        "Melde dich ab und wieder an, um das neue RiceBowl zu nutzen",
     "Authorisation was refused or cancelled": "Die Berechtigung wurde verweigert oder abgebrochen",
     "Another package manager is running; try again when it has finished": "Eine andere Paketverwaltung läuft; versuchen Sie es erneut, wenn sie fertig ist",
     "The package servers could not be reached": "Die Paketserver sind nicht erreichbar",
@@ -918,6 +931,33 @@ GERMAN: dict[str, str] = {
     "The locale is shown from systemd-localed. Changing the interface language needs installed language packs and is not done here.":
         "Das Gebietsschema stammt von systemd-localed. Zum Ändern der Oberflächensprache sind Sprachpakete nötig; das geschieht nicht hier.",
     "Keyboard layout": "Tastaturlayout",
+    "Game controller": "Gamecontroller",
+    "Controller": "Controller",
+    "Use a game controller as mouse and keyboard":
+        "Gamecontroller als Maus und Tastatur verwenden",
+    "This needs riceplate-native, which is not installed.":
+        "Dafür wird riceplate-native gebraucht, das nicht installiert ist.",
+    "Connected: {}": "Verbunden: {}",
+    "No permission to read {}": "Keine Berechtigung, {} zu lesen",
+    "No game controller is connected.": "Kein Gamecontroller verbunden.",
+    "Left stick: pointer. Right stick: scroll. Bottom button (A): click and drag. Left button (X): right click. Top button (Y): Enter. Right button (B): Escape.":
+        "Linker Stick: Mauszeiger. Rechter Stick: Scrollen. Untere Taste (A): Klicken und Ziehen. Linke Taste (X): Rechtsklick. Obere Taste (Y): Eingabe. Rechte Taste (B): Escape.",
+    "D-pad: arrow keys. Shoulder buttons: previous and next field. Start: start menu. Select: last window. Triggers: slower and faster pointer.":
+        "Steuerkreuz: Pfeiltasten. Schultertasten: voriges und nächstes Feld. Start: Startmenü. Select: letztes Fenster. Trigger: Zeiger langsamer und schneller.",
+    "While a game, Steam or a browser uses the controller, it does not move the desktop.":
+        "Solange ein Spiel, Steam oder ein Browser den Controller benutzt, steuert er den Desktop nicht.",
+    "Game controller switched on": "Gamecontroller eingeschaltet",
+    "Game controller switched off": "Gamecontroller ausgeschaltet",
+    "Startup apps": "Autostart-Apps",
+    "Wallpaper per screen": "Hintergrundbild pro Bildschirm",
+    "Refresh Focus assist state": "Status des Benachrichtigungsassistenten aktualisieren",
+    "Night light unavailable": "Nachtmodus nicht verfügbar",
+    "Night light schedule": "Zeitplan für den Nachtmodus",
+    "Device specifications": "Gerätespezifikationen",
+    "Back": "Zurück",
+    "Your computer is up to date": "Dein Computer ist auf dem neuesten Stand",
+    "Shell menus, the Dock, Launchpad, RiceBowl window fades and GTK app animations change at once instead of animating. Third-party window movement remains owned by the compositor.":
+        "Menüs, Dock, Launchpad, das Ein- und Ausblenden von RiceBowl-Fenstern und GTK-Apps wechseln sofort statt animiert. Bewegungen fremder Fenster bestimmt weiterhin der Compositor.",
     "Touch and rotation": "Touch und Drehung",
     "Touch: tap clicks, holding for half a second right-clicks.": "Touch: Tippen klickt, eine halbe Sekunde halten ist ein Rechtsklick.",
     "Rotate the screen automatically": "Bildschirm automatisch drehen",
@@ -1260,9 +1300,15 @@ GERMAN: dict[str, str] = {
     "Stretch": "Strecken",
     "Center": "Zentriert",
     "Tile": "Nebeneinander (Kacheln)",
-    "Choose wallpaper image": "Hintergrundbild auswählen",
-    "Open": "Öffnen",
+    "Choose wallpaper": "Hintergrund auswählen",
     "Images (PNG, JPEG, WebP)": "Bilder (PNG, JPEG, WebP)",
+    "Images, videos and GIFs": "Bilder, Videos und GIFs",
+    "A video or GIF plays as a live wallpaper in a loop, without sound. It pauses while the desktop is covered or the screen is off.":
+        "Ein Video oder GIF läuft als Live-Hintergrund in Schleife, ohne Ton. Es pausiert, solange der Desktop verdeckt oder der Bildschirm aus ist.",
+    "Video wallpapers need ffmpeg. Install the ffmpeg package.":
+        "Videohintergründe brauchen ffmpeg. Installiere das Paket ffmpeg.",
+    "ffmpeg cannot play this video": "ffmpeg kann dieses Video nicht abspielen",
+    "Open": "Öffnen",
     "Browse image…": "Durchsuchen…",
     "Apply wallpaper now": "Hintergrundbild sofort übernehmen",
     "Use rice default": "Rice-Standard verwenden",

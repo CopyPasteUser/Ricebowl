@@ -69,6 +69,10 @@ def plan(which: Callable[[str], str | None], *, bluetooth: bool | None = None,
         notices.append("No polkit authentication agent is installed: administrator "
                        "prompts (mounting, power, network settings) cannot be answered. "
                        "Install lxpolkit or policykit-1-gnome.")
+    from . import controller_settings
+    controller = controller_settings.command(which)
+    if controller and controller_settings.load():
+        services.append(("game controller", controller))
     if native_luna:
         return services, notices
     if bluetooth is None:

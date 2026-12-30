@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- **Live wallpapers:** a video (MP4, WebM, MKV, MOV …) or a GIF can be the wallpaper, in
+  every rice and for each screen on its own. It plays without sound at up to 30 pictures per
+  second and Full HD, and stops while a window covers it or the screen is off. `ffmpeg`
+  converts the video once into a light copy (kept in the cache, at most six and 2 GB);
+  from then on RiceBowl plays that itself, which took about 36 MB instead of 145 MB of
+  memory and 23 % instead of 55 % of one processor core (Full HD, 30 pictures per second,
+  two screens, measured on one laptop). After ten covered seconds the decoder is released.
+  Videos longer than 30 minutes keep playing through `ffmpeg`. Without `ffmpeg`, the first
+  picture stays as a still wallpaper.
+- **RiceBowl updates itself:** the Updates page now also looks for new versions of RiceBowl
+  and of RiceField, Taskotto, RiceView, RicePaper, RiceCalc, RiceBale and RiceSack on
+  GitHub and installs them together, with one password. Every file is checked against the
+  checksums of its release, and a failed update puts the previous version back.
+  `ricebowl de ricecooker-rollback` returns to the version before. RiceBowl itself is
+  updated this way only where it was installed from its `.deb` packages; the programs only
+  in `/usr/local/bin`, `~/.local/bin` or `~/.cargo/bin`. The releases are not signed yet.
+- Fixed: the Updates page of Meridian counted the pending updates but never listed them.
+- **Game controllers** work as mouse and keyboard on the desktop: left stick pointer, right
+  stick scrolling, A click, X right click, B Escape, Y Enter, Start opens the start menu. While
+  a game, Steam or a browser uses the controller, it does not move the desktop. The switch is
+  on the settings page for mouse and keyboard. Tested with simulated input, not yet with a
+  real controller.
+- **Multiple monitors:** the owner reports several days of daily use on a PC with several
+  monitors (Intel i7 7770, Radeon RX 560), working well and without crashes.
 - **Right Ctrl** opens the system menu in Phantom again. In Phantom and Meridian it
   now opens when the key is pressed and released alone, so Right Ctrl+C and other
   combinations no longer trigger it (labwc 0.7.2 or newer; on older versions Phantom

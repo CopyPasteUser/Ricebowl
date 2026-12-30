@@ -14,6 +14,9 @@ checked and installed through Valve's ``atomupd-manager`` (polkit allows the
 active user, like the Steam client), never through pacman. A missing tool is reported with its reason, never as
 "no updates". Installing on pacman is always a full ``pacman -Syu`` (partial
 upgrades are unsupported on Arch).
+
+RiceBowl and the other Riceware programs are checked against their published
+releases (see self_update.py).
 """
 from __future__ import annotations
 
@@ -28,6 +31,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from . import package_backends as pb
+from . import self_update
 
 INTERVALS = {"daily": 86400, "weekly": 7 * 86400, "never": None}
 DEFAULTS = {"check": "daily", "notify": True}
@@ -287,6 +291,13 @@ def _check_steamos(which, runner) -> list[Update]:
                    "steamos", "important", f"SteamOS {version} (build {build})", "steamos")]
 
 
+def _check_riceware(refresh, env, which, runner) -> tuple[list[Update], str | None]:
+    found, problem = self_update.check(refresh=refresh, env=env, which=which, runner=runner)
+    return [Update(f"@riceware;{program.name};{latest};release", program.name, latest, "",
+                   "GitHub", "important", f"{program.name} {program.version} → {latest}",
+                   "riceware") for program, latest in found], problem
+
+
 def _check_dnf(which, runner) -> list[Update]:
     result = pb.run(["dnf", "check-update", "-q"], runner, 300)
     if result.returncode == 0:
@@ -389,6 +400,10 @@ def check(*, refresh: bool = True, progress: Callable[[int, str], None] | None =
             problems.append(f"{item.display}: {exc}")
         except RiceCookerError as exc:
             problems.append(str(exc))
+    riceware, problem = _check_riceware(refresh, env, which, runner)
+    updates += riceware
+    if problem:
+        problems.append(problem)
     if problems and not updates:
         raise RiceCookerError(" ".join(problems))
     updates = sort_updates(updates)
@@ -464,7 +479,7 @@ def install(package_ids: list[str], *, progress: Callable[[int, str], None] | No
     for package_id in package_ids:
         groups.setdefault(_id_backend(package_id), []).append(package_id)
     if not set(groups) <= {"packagekit", "pacman", "dnf", "zypper", "apk", "xbps", "aur", "flatpak",
-                           "steamos"}:
+                           "steamos", "riceware"}:
         raise RiceCookerError("Nothing valid to install")
     name_ok = lambda n: bool(n) and not n.startswith("-") and all(  # noqa: E731
         c.isalnum() or c in "._+-:@" for c in n)
@@ -529,6 +544,12 @@ def install(package_ids: list[str], *, progress: Callable[[int, str], None] | No
                              *[a[1] for a in apps]], runner, 3600)
             if result.returncode != 0:
                 raise RiceCookerError(pb.first_line(result, "flatpak update failed"))
+    if "riceware" in groups:  # last: it replaces the program that is running
+        versions = dict(p.split(";")[1:3] for p in groups["riceware"])
+        try:
+            self_update.install(versions, progress=progress, env=env, which=which, runner=runner)
+        except self_update.SelfUpdateError as exc:
+            raise RiceCookerError(str(exc)) from exc
     record_history(package_ids, env=env)
     try:
         remaining = check(refresh=False, env=env, which=which, runner=runner, release=release)
@@ -536,6 +557,7 @@ def install(package_ids: list[str], *, progress: Callable[[int, str], None] | No
         remaining = []
     system = "steamos" if pb.is_steamos(release) else pb.system_backend(which, release)
     return {"installed": len(package_ids), "remaining": len(remaining),
+            "relogin": any(p.startswith("@riceware;RiceBowl;") for p in package_ids),
             "reboot": REBOOT_FLAG.exists() if system in (None, "apt")
             else pb.reboot_required(system, which=which, runner=runner)}
 

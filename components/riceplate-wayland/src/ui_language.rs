@@ -2287,6 +2287,7 @@ mod tests {
         ("color_scheme.rs", "D-Bus portal method/signal names and stderr diagnostics only; no UI text"),
         ("wallpaper_layer.rs", "Wayland background layer and stderr diagnostics only; no UI text"),
         ("night_light.rs", "windowless gamma helper; stderr diagnostics only, no UI text"),
+        ("controller.rs", "windowless input helper; stderr diagnostics only, no UI text"),
         ("lock_screen.rs", "Native lockscreen with German SDDM-matching UI strings and PAM status only"),
     ];
 

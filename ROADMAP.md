@@ -33,7 +33,11 @@ Nothing below is inferred from CI when it needs a real device.
 - [ ] Login-manager discovery, compositor boot, XWayland apps.
 - [ ] Fingerprint unlock, accessibility (Orca), input methods.
 - [ ] Mint 22 dependency resolution of the packages; upgrade and rollback.
-- [ ] Multi-monitor and HDMI hot-plug, suspend/resume.
+- [x] Multi-monitor daily use: the owner reports (30 Dec 2026) several days on a PC with
+  several monitors (Intel i7 7770, Radeon RX 560), working well, no crashes.
+- [ ] Monitor and HDMI hot-plug, suspend/resume.
+- [ ] A real game controller (USB and Bluetooth), also next to a running game and Steam;
+  a live wallpaper over a full day on battery.
 - [ ] Live checks of the 19 Dec batch: Cobalt Task View, Meridian lock screen,
   Print key → area capture, VPN section, Cobalt shut down/restart, desktop
   item menus and "Change icon…", Meridian widgets, RiceCooker install with the
@@ -100,6 +104,10 @@ Nothing below is inferred from CI when it needs a real device.
 - [x] Arch Linux packaging hardened (`PKGBUILD`, `PKGBUILD.riceware` with `ricefield-picker` + `libarchive`, `packages.x86_64`, `build-iso-docker.sh` + static validation tests). Real Arch ISO boot test stays open until run on Docker/Arch host.
 - [x] First-run Welcome wizard (`ricebowl de welcome` / `ricebowl-welcome.desktop`).
 - [x] Toolkit bridges from `active-theme.toml`: GTK3, GTK4/Libadwaita, Qt5/Qt6 (`qt5ct`/`qt6ct`), Waterfox/Firefox (Light/Dark + live accent + Meridian left traffic lights), and Chromium/Brave theme export.
+- [x] RiceBowl and the Riceware programs update from the Updates page, with
+  checksums, one password request and a way back (`ricebowl/de/self_update.py`).
+- [ ] A first self-update between two published releases on a real installation.
+- [ ] Signed releases: checksums protect against damage, not against a taken-over account.
 - [ ] Failure modes: fresh login, corrupted config, missing backend, locked
   screen, killed helper.
 - [x] Gate 1.0 authoring claims on the existing Heritage Composer and Orbit
@@ -126,7 +134,7 @@ Companion apps, each riced per look:
 | RiceCalc (calculator) | `CopyPasteUser/Ricecalc` | v1 done (exact decimal standard + scientific mode, history, memory, unified 10-language i18n) |
 | RiceBale (archive manager) | `CopyPasteUser/Ricebale` | v1 done (zip/tar/tar.gz/7z open/browse/extract/create, zip-slip protection, unified 10-language i18n) |
 | RiceSack (disk usage) | `CopyPasteUser/Ricesack` | v1 done (squarified treemap + sunburst, cancellable background scanner, unified 10-language i18n) |
-| RiceCooker (updates) | in RiceBowl | 6 distro backends (apt/PackageKit, pacman, dnf, zypper, apk, xbps) + Flatpak + 4 rice-native UIs; live checks open (§1) |
+| RiceCooker (updates) | in RiceBowl | 6 distro backends (apt/PackageKit, pacman, dnf, zypper, apk, xbps) + Flatpak + RiceBowl and the Riceware programs from their GitHub releases + 4 rice-native UIs; live checks open (§1) |
 
 Arch packaging: `packaging/arch/PKGBUILD` (RiceBowl) and
 `packaging/arch/PKGBUILD.riceware` (the seven Riceware apps above: RiceField,

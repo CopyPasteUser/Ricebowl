@@ -44,8 +44,9 @@ PROPERTY_SHEETS: dict[str, dict] = {
     "input": {
         "title": "Mouse Properties",
         "tabs": (("pointer", "Pointer Options"), ("devices", "Device Settings"),
-                 ("keyboard", "Keyboard")),
+                 ("keyboard", "Keyboard"), ("controller", "Controller")),
         "sections": {
+            "Game controller": "controller",
             "Mouse pointer speed": "pointer",
             "Touchpad pointer speed": "devices",
             "TrackPoint pointer speed": "devices",

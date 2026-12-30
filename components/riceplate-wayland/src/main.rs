@@ -32,6 +32,7 @@ mod calendar;
 mod child_lifetime;
 mod color_scheme;
 mod control_feedback;
+mod controller;
 mod crash_guard;
 mod desktop_arrange;
 mod desktop_art;
@@ -132,6 +133,8 @@ mod tray;
 mod ui_language;
 mod ui_language_ro;
 mod wallpaper_layer;
+mod wallpaper_light;
+mod wallpaper_video;
 mod widget_data;
 mod widget_prefs;
 mod win10_action_center;
@@ -717,6 +720,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     if let Some((flag, rest)) = arguments.split_first() {
         if flag == "--wallpaper" {
             wallpaper_layer::run(rest)?;
+            return Ok(());
+        }
+        if flag == "--controller" {
+            controller::run(rest)?;
             return Ok(());
         }
         if flag == "--night-light" {

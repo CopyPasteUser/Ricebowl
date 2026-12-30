@@ -6,7 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from . import wallpaper_galleries
+from . import live_wallpaper, wallpaper_galleries, wallpaper_prefs
 from .ui_catalog import translate as _
 
 THUMB = (112, 63)
@@ -14,6 +14,38 @@ FIRST = 60  # pictures shown before "Show more"
 
 
 class WallpaperGalleryView:
+    def _wallpaper_filter(self) -> Any:
+        """File chooser filter for everything a wallpaper can be."""
+        chooser_filter = self.Gtk.FileFilter()
+        chooser_filter.set_name(_("Images, videos and GIFs"))
+        for extension in sorted(wallpaper_prefs.MEDIA_EXTENSIONS):
+            chooser_filter.add_pattern("*" + extension)
+            chooser_filter.add_pattern("*" + extension.upper())
+        return chooser_filter
+
+    def _wallpaper_still(self, path: str, show: Callable[[str], None]) -> None:
+        """Call ``show`` with a picture of ``path``: itself, or the still of a video.
+
+        A new still takes ffmpeg a moment, so that one comes from a thread.
+        """
+        if not live_wallpaper.is_video(path):
+            show(path)
+            return
+        ready = live_wallpaper.cached_poster(path)
+        if ready is not None:
+            show(str(ready))
+            return
+        from gi.repository import GLib
+        show("")
+
+        def finish(still: Path | None) -> bool:
+            if still is not None and not self.closed:
+                show(str(still))
+            return False
+
+        threading.Thread(target=lambda: GLib.idle_add(finish, live_wallpaper.still(path)),
+                         daemon=True).start()
+
     def _wallpaper_galleries(self, parent: Any, pick: Callable[[str], None],
                              selected: Callable[[], str]) -> list[Any]:
         """One block per linked folder and the button that links another one.
@@ -139,7 +171,8 @@ class WallpaperGalleryView:
                 if not alive():
                     return
                 try:
-                    pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, *THUMB, True)
+                    pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(
+                        str(live_wallpaper.still(path)), *THUMB, True)
                 except Exception:  # noqa: BLE001 - a broken picture is left out
                     continue
                 GLib.idle_add(show, path, pixbuf)
