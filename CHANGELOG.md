@@ -1,6 +1,6 @@
 # RiceBowl changelog
 
-## Unreleased
+## 1.1.0 — mirroring, live wallpapers, controllers, self-update (30 December 2026)
 
 - **Mirror the screen:** the display settings of every rice can show the same picture on a
   second screen or projector, with black bars where the shapes differ. Like every display
