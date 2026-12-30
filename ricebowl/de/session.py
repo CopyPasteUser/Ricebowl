@@ -1534,6 +1534,9 @@ def shell(
     optional_services: list[_OptionalService] = []
     panel: subprocess.Popen[bytes] | None = None
     live_controller: _LiveSwitch | None = None
+    if not nested:
+        from . import game_mode
+        game_mode.end_leftover()
     with ExitStack() as cleanup:
         cleanup.callback(_cleanup_labwc_config, env)
         config = base / "waybar/config.jsonc"

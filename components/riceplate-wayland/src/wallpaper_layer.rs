@@ -468,6 +468,9 @@ impl WallpaperApp {
             let Some(info) = self.output_state.info(&output) else {
                 continue;
             };
+            if crate::output_mirror::is_mirror(&self.output_state, &output) {
+                continue;
+            }
             active_ids.push(info.id);
             if self.outputs.contains_key(&info.id) {
                 continue;

@@ -98,7 +98,7 @@ class SessionPackageTests(unittest.TestCase):
                 self.assertIn(name, contents)
             self.assertEqual(subprocess.check_output(
                 ["dpkg-deb", "--field", str(package), "Version"],
-                text=True, timeout=10).strip(), "1.0.0")
+                text=True, timeout=10).strip(), "1.1.0")
             result = subprocess.run(["sh", str(script), str(package)], text=True,
                                     capture_output=True, timeout=30, check=False)
             self.assertNotEqual(result.returncode, 0)
@@ -138,6 +138,9 @@ class SessionPackageTests(unittest.TestCase):
                                check=True, timeout=10)
                 self.assertEqual((Path(extracted) / "usr/bin/riceplate-native").read_bytes(),
                                  source.read_bytes())
+                rule = "70-ricebowl-touchpad.rules"
+                self.assertEqual((Path(extracted) / "usr/lib/udev/rules.d" / rule).read_bytes(),
+                                 (project_root() / "packaging/wayland" / rule).read_bytes())
                 # The binary embeds Liberation Sans (SIL OFL 1.1): notice + licence must ship (RF08).
                 docs = Path(extracted) / "usr/share/doc/ricebowl-riceplate-native"
                 self.assertEqual((docs / "LiberationSans-LICENSE.txt").read_bytes(),
@@ -187,7 +190,7 @@ class SessionPackageTests(unittest.TestCase):
         self.assertIn("X-RiceBowl-Native-SHA256", attest)
         self.assertIn("cmp \"$directory/riceplate-native\"", attest)
         self.assertIn("uses: actions/attest@v4", attest)
-        self.assertIn("ricebowl-riceplate-native_1.0.0_amd64.deb", attest)
+        self.assertIn("ricebowl-riceplate-native_1.1.0_amd64.deb", attest)
 
 
 if __name__ == "__main__":

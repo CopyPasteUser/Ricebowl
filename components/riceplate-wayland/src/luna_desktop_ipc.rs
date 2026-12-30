@@ -61,6 +61,9 @@ pub enum Request {
     Finder,
     SuperTap,
     SuperCancel,
+    /// Three fingers up or down on the touchpad; each rice has its own answer.
+    SwipeUp,
+    SwipeDown,
     /// The owner chose another main monitor in the settings.
     ReloadOutputs,
 }
@@ -103,6 +106,8 @@ impl Request {
             "finder" => Some(Self::Finder),
             "super-tap" => Some(Self::SuperTap),
             "super-cancel" => Some(Self::SuperCancel),
+            "swipe-up" => Some(Self::SwipeUp),
+            "swipe-down" => Some(Self::SwipeDown),
             "reload-outputs" => Some(Self::ReloadOutputs),
             _ => None,
         }
@@ -144,6 +149,8 @@ impl Request {
             Self::Finder => b"finder",
             Self::SuperTap => b"super-tap",
             Self::SuperCancel => b"super-cancel",
+            Self::SwipeUp => b"swipe-up",
+            Self::SwipeDown => b"swipe-down",
             Self::ReloadOutputs => b"reload-outputs",
         }
     }

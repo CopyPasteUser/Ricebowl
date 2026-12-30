@@ -7,7 +7,9 @@
 //! leaves it alone. It ends when the setting is switched off.
 //!
 //! What a control does is decided in [`Mapper`], which knows neither devices
-//! nor Wayland.
+//! nor Wayland. The same process answers swipes on a touchpad ([`touchpad`]).
+//!
+//! [`touchpad`]: crate::touchpad
 
 use std::ffi::CString;
 use std::fs::{self, File};
@@ -32,18 +34,21 @@ use wayland_protocols_wlr::virtual_pointer::v1::client::{
     zwlr_virtual_pointer_v1::ZwlrVirtualPointerV1,
 };
 
+use crate::luna_desktop_ipc::{self, Request};
+use crate::touchpad::{Swipe, Touchpad};
+
 const PREFERENCE: &str = "controller.json";
 const TICK: Duration = Duration::from_millis(8);
 /// The kernel tells of an open file just before /proc shows it.
 const SETTLE: Duration = Duration::from_millis(150);
 
 // linux/input-event-codes.h
-const EV_SYN: u16 = 0;
-const EV_KEY: u16 = 1;
-const EV_ABS: u16 = 3;
+pub const EV_SYN: u16 = 0;
+pub const EV_KEY: u16 = 1;
+pub const EV_ABS: u16 = 3;
 const SYN_DROPPED: u16 = 3;
-const ABS_X: u16 = 0;
-const ABS_Y: u16 = 1;
+pub const ABS_X: u16 = 0;
+pub const ABS_Y: u16 = 1;
 const ABS_Z: u16 = 2;
 const ABS_RX: u16 = 3;
 const ABS_RY: u16 = 4;
@@ -63,6 +68,9 @@ const KEY_LEFT: u32 = 105;
 const KEY_RIGHT: u32 = 106;
 const KEY_DOWN: u32 = 108;
 const KEY_LEFTMETA: u32 = 125;
+/// F17 and F18: the keys that `shell_keys.py` binds to the neighbour desktops.
+const KEY_DESKTOP_LEFT: u32 = 187;
+const KEY_DESKTOP_RIGHT: u32 = 188;
 const SHIFT: u32 = 1;
 const ALT: u32 = 8;
 
@@ -308,13 +316,13 @@ impl Mapper {
 
 #[derive(Debug, Clone, Copy, Default)]
 #[repr(C)]
-struct AbsInfo {
-    value: i32,
-    minimum: i32,
-    maximum: i32,
+pub struct AbsInfo {
+    pub value: i32,
+    pub minimum: i32,
+    pub maximum: i32,
     fuzz: i32,
     flat: i32,
-    resolution: i32,
+    pub resolution: i32,
 }
 
 impl AbsInfo {
@@ -332,7 +340,7 @@ impl AbsInfo {
 }
 
 /// `EVIOCGABS(axis)`
-fn abs_info(fd: RawFd, axis: u16) -> Option<AbsInfo> {
+pub fn abs_info(fd: RawFd, axis: u16) -> Option<AbsInfo> {
     let mut info = AbsInfo::default();
     let request = (2u64 << 30)
         | ((std::mem::size_of::<AbsInfo>() as u64) << 16)
@@ -343,7 +351,7 @@ fn abs_info(fd: RawFd, axis: u16) -> Option<AbsInfo> {
 }
 
 /// Is `bit` set in a sysfs capability file ("ffff 0 30", highest word first)?
-fn has_bit(words: &str, bit: usize) -> bool {
+pub fn has_bit(words: &str, bit: usize) -> bool {
     let bits = usize::BITS as usize;
     words
         .split_whitespace()
@@ -550,7 +558,7 @@ impl Pad {
     }
 }
 
-fn open_input(path: &Path, fixture: bool) -> io::Result<File> {
+pub fn open_input(path: &Path, fixture: bool) -> io::Result<File> {
     fs::OpenOptions::new()
         .read(true)
         // Reading and writing keeps a pipe open while no test writes to it.
@@ -589,13 +597,15 @@ fn opened_elsewhere(files: &[PathBuf]) -> bool {
 const KEYMAP: &str = r#"xkb_keymap {
 xkb_keycodes "ricebowl" { minimum = 8; maximum = 255;
 <ESC> = 9; <TAB> = 23; <RTRN> = 36; <LFSH> = 50; <LALT> = 64;
-<UP> = 111; <LEFT> = 113; <RGHT> = 114; <DOWN> = 116; <LWIN> = 133; };
+<UP> = 111; <LEFT> = 113; <RGHT> = 114; <DOWN> = 116; <LWIN> = 133;
+<FK17> = 195; <FK18> = 196; };
 xkb_types "ricebowl" { include "complete" };
 xkb_compatibility "ricebowl" { include "complete" };
 xkb_symbols "ricebowl" {
 key <ESC> { [ Escape ] }; key <TAB> { [ Tab, ISO_Left_Tab ] }; key <RTRN> { [ Return ] };
 key <LFSH> { [ Shift_L ] }; key <LALT> { [ Alt_L ] }; key <LWIN> { [ Super_L ] };
 key <UP> { [ Up ] }; key <LEFT> { [ Left ] }; key <RGHT> { [ Right ] }; key <DOWN> { [ Down ] };
+key <FK17> { [ XF86Launch8 ] }; key <FK18> { [ XF86Launch9 ] };
 modifier_map Shift { <LFSH> }; modifier_map Mod1 { <LALT> }; modifier_map Mod4 { <LWIN> };
 }; };
 "#;
@@ -731,15 +741,32 @@ fn config_directory() -> Option<PathBuf> {
     Some(root.join("ricebowl"))
 }
 
-/// On unless the settings page switched it off.
-fn enabled(directory: Option<&Path>) -> bool {
-    let Some(text) = directory.and_then(|d| fs::read(d.join(PREFERENCE)).ok()) else {
-        return true;
-    };
-    serde_json::from_slice::<serde_json::Value>(&text)
-        .ok()
-        .and_then(|data| data.get("enabled")?.as_bool())
-        .unwrap_or(true)
+/// What the settings page left switched on; both are on until then.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Wanted {
+    controller: bool,
+    gestures: bool,
+}
+
+impl Wanted {
+    fn load(directory: Option<&Path>) -> Self {
+        let data = directory
+            .and_then(|d| fs::read(d.join(PREFERENCE)).ok())
+            .and_then(|text| serde_json::from_slice::<serde_json::Value>(&text).ok());
+        let on = |name: &str| {
+            data.as_ref()
+                .and_then(|data| data.get(name)?.as_bool())
+                .unwrap_or(true)
+        };
+        Self {
+            controller: on("enabled"),
+            gestures: on("gestures"),
+        }
+    }
+
+    fn nothing(self) -> bool {
+        !self.controller && !self.gestures
+    }
 }
 
 struct Watch(OwnedFd);
@@ -795,27 +822,51 @@ impl Watch {
     }
 }
 
-fn rescan(pads: &mut Vec<Pad>, denied: &mut Vec<String>, watch: &Watch) {
-    let nodes = names(Path::new("/dev/input"), "event");
-    denied.retain(|node| nodes.contains(node));
-    for node in nodes {
-        if pads.iter().any(|pad| pad.node == node) {
-            continue;
+/// Every input device this process reads.
+#[derive(Default)]
+struct Devices {
+    pads: Vec<Pad>,
+    touchpads: Vec<Touchpad>,
+    denied: Vec<String>,
+}
+
+impl Devices {
+    fn rescan(&mut self, wanted: Wanted, watch: &Watch) {
+        let nodes = names(Path::new("/dev/input"), "event");
+        self.denied.retain(|node| nodes.contains(node));
+        for node in nodes {
+            if self.pads.iter().any(|pad| pad.node == node)
+                || self.touchpads.iter().any(|pad| pad.node == node)
+            {
+                continue;
+            }
+            match self.open(&node, wanted, watch) {
+                Ok(()) => self.denied.retain(|other| *other != node),
+                Err(error) if !self.denied.contains(&node) => {
+                    eprintln!("RicePlate: input device {node} cannot be read: {error}");
+                    self.denied.push(node);
+                }
+                Err(_) => {}
+            }
         }
-        match Pad::open(&node) {
-            Ok(Some(pad)) => {
+    }
+
+    fn open(&mut self, node: &str, wanted: Wanted, watch: &Watch) -> io::Result<()> {
+        if wanted.controller {
+            if let Some(pad) = Pad::open(node)? {
                 eprintln!("RicePlate: controller {node} connected");
-                denied.retain(|other| *other != node);
-                pads.push(pad);
-                watch.uses(&pads[pads.len() - 1]);
+                watch.uses(&pad);
+                self.pads.push(pad);
+                return Ok(());
             }
-            Ok(None) => {}
-            Err(error) if !denied.contains(&node) => {
-                eprintln!("RicePlate: controller {node} cannot be read: {error}");
-                denied.push(node);
-            }
-            Err(_) => {}
         }
+        if wanted.gestures {
+            if let Some(pad) = Touchpad::open(node)? {
+                eprintln!("RicePlate: touchpad {node} found");
+                self.touchpads.push(pad);
+            }
+        }
+        Ok(())
     }
 }
 
@@ -842,11 +893,14 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let fixture = match args {
         [] => None,
         [flag] if flag == "--check" => return Ok(()),
-        [flag, path] if flag == "--test-input" => Some(PathBuf::from(path)),
+        [flag, path] if flag == "--test-input" || flag == "--test-touchpad" => {
+            Some((flag == "--test-touchpad", PathBuf::from(path)))
+        }
         _ => return Err("Usage: riceplate-native --controller".into()),
     };
     let config = config_directory();
-    if !enabled(config.as_deref()) {
+    let mut wanted = Wanted::load(config.as_deref());
+    if wanted.nothing() {
         return Ok(());
     }
     let Some(_lock) = lock().map_err(|e| format!("controller lock: {e}"))? else {
@@ -863,20 +917,25 @@ pub fn run(args: &[String]) -> Result<(), String> {
         pointers: list.bind(&qh, 1..=2, ()).map_err(missing)?,
         keyboards: list.bind(&qh, 1..=1, ()).map_err(missing)?,
     };
-    let mut pads = Vec::new();
-    let mut denied = Vec::new();
+    let mut devices = Devices::default();
     match &fixture {
-        Some(path) => {
+        Some((true, path)) => devices
+            .touchpads
+            .push(Touchpad::fixture(path).map_err(|e| format!("test input: {e}"))?),
+        Some((false, path)) => {
             let pad = Pad::fixture(path).map_err(|e| format!("test input: {e}"))?;
             watch.uses(&pad);
-            pads.push(pad);
+            devices.pads.push(pad);
         }
-        None => rescan(&mut pads, &mut denied, &watch),
+        None => devices.rescan(wanted, &watch),
     }
     let mut seat: Option<Seat> = None;
     let mut last = Instant::now();
     let mut resting = true;
     loop {
+        let Devices {
+            pads, touchpads, ..
+        } = &mut devices;
         if pads.is_empty() {
             seat = None;
         } else if seat.is_none() {
@@ -906,6 +965,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             events: if pad.in_use { 0 } else { libc::POLLIN },
             ..poll(pad.file.as_raw_fd())
         }));
+        fds.extend(touchpads.iter().map(|pad| poll(pad.file.as_raw_fd())));
         // SAFETY: the array and its length belong together.
         if unsafe { libc::poll(fds.as_mut_ptr(), fds.len() as libc::nfds_t, timeout) } < 0
             && io::Error::last_os_error().kind() != io::ErrorKind::Interrupted
@@ -946,27 +1006,74 @@ pub fn run(args: &[String]) -> Result<(), String> {
             }
             true
         });
+        let mut swipes = Vec::new();
+        touchpads.retain_mut(|pad| {
+            let ready = fds[2 + index].revents != 0;
+            index += 1;
+            let gone = ready && pad.read(now, &mut swipes).is_err();
+            if gone {
+                eprintln!("RicePlate: touchpad {} disconnected", pad.node);
+            }
+            !gone
+        });
+        for swipe in swipes {
+            let result = match swipe {
+                Swipe::Up => luna_desktop_ipc::send(Request::SwipeUp),
+                Swipe::Down => luna_desktop_ipc::send(Request::SwipeDown),
+                Swipe::Left | Swipe::Right => {
+                    // The picture follows the fingers: to the left comes the right one.
+                    let key = match swipe {
+                        Swipe::Left => KEY_DESKTOP_RIGHT,
+                        _ => KEY_DESKTOP_LEFT,
+                    };
+                    match &seat {
+                        Some(seat) => {
+                            seat.send(Output::Tap(key, 0));
+                            Ok(())
+                        }
+                        // A keyboard only for this moment, so programs do not
+                        // see one that is never used.
+                        None => globals
+                            .devices(&qh)
+                            .map(|seat| seat.send(Output::Tap(key, 0))),
+                    }
+                }
+            };
+            if let Err(error) = result {
+                eprintln!("RicePlate: swipe not delivered: {error}");
+            }
+        }
         resting = !pads.iter().any(|pad| !pad.in_use && pad.mapper.moving());
         if let Some(seat) = &seat {
             out.into_iter().for_each(|output| seat.send(output));
         }
         if fds[1].revents != 0 {
             watch.drain();
-            if !enabled(config.as_deref()) {
+            wanted = Wanted::load(config.as_deref());
+            if !wanted.controller {
                 if let Some(seat) = &seat {
                     let mut out = Vec::new();
                     pads.iter_mut().for_each(|p| p.mapper.release(&mut out));
                     out.into_iter().for_each(|output| seat.send(output));
                 }
+                pads.clear();
+            }
+            if !wanted.gestures {
+                touchpads.clear();
+            }
+            if wanted.nothing() {
                 drop(seat);
                 let _ = conn.flush();
                 return Ok(());
             }
             if fixture.is_none() {
-                rescan(&mut pads, &mut denied, &watch);
+                devices.rescan(wanted, &watch);
             }
             // Perhaps a game opened or closed a controller.
-            pads.iter_mut().for_each(|p| p.check = Some(now + SETTLE));
+            devices
+                .pads
+                .iter_mut()
+                .for_each(|p| p.check = Some(now + SETTLE));
         }
     }
 }
@@ -1126,18 +1233,26 @@ mod tests {
     }
 
     #[test]
-    fn the_setting_is_on_until_switched_off() {
+    fn both_settings_are_on_until_switched_off() {
         let directory = std::env::temp_dir().join(format!("ricebowl-ctl-{}", std::process::id()));
         fs::create_dir_all(&directory).unwrap();
-        assert!(enabled(Some(&directory)) && enabled(None));
-        fs::write(
-            directory.join(PREFERENCE),
-            br#"{"enabled": false, "version": 1}"#,
-        )
-        .unwrap();
-        assert!(!enabled(Some(&directory)));
-        fs::write(directory.join(PREFERENCE), b"broken").unwrap();
-        assert!(enabled(Some(&directory)));
+        let wanted = |text: &str| {
+            fs::write(directory.join(PREFERENCE), text).unwrap();
+            let wanted = Wanted::load(Some(&directory));
+            (wanted.controller, wanted.gestures)
+        };
+        assert!(!Wanted::load(Some(&directory)).nothing() && !Wanted::load(None).nothing());
+        assert_eq!(wanted(r#"{"enabled": false, "version": 1}"#), (false, true));
+        assert_eq!(
+            wanted(r#"{"enabled": true, "gestures": false}"#),
+            (true, false)
+        );
+        assert_eq!(wanted("broken"), (true, true));
+        assert_eq!(
+            wanted(r#"{"enabled": false, "gestures": false}"#),
+            (false, false)
+        );
+        assert!(Wanted::load(Some(&directory)).nothing());
         fs::remove_dir_all(&directory).unwrap();
     }
 }

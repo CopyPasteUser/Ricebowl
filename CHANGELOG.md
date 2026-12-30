@@ -1,7 +1,26 @@
 # RiceBowl changelog
 
-## Unreleased
+## 1.1.0 — mirroring, live wallpapers, controllers, self-update (30 December 2026)
 
+- **Mirror the screen:** the display settings of every rice can show the same picture on a
+  second screen or projector, with black bars where the shapes differ. Like every display
+  change it goes back by itself unless it is confirmed. Tested with two virtual screens, not
+  yet with a real projector. After the second screen was unplugged it comes back as an
+  extension, not as a mirror. It needs `riceplate-native`.
+- **Firmware updates:** the Updates page can look for firmware of the computer and its
+  devices (`fwupd`) and install it one device at a time, after a confirmation. Nothing is
+  asked on the network before the button is pressed. Reading was tested on one laptop,
+  installing only with simulated answers.
+- **Firewall switch** on the network page: shows whether `ufw` or `firewalld` really runs and
+  turns it on or off with the administrator password. It warns if remote login (SSH) is
+  running. No rules are changed.
+- **Touchpad gestures** with three or four fingers: up shows all windows, down the desktop,
+  left and right change the desktop. Luna has only up and down. The switch is on the page for
+  mouse and keyboard. The helper sleeps until three fingers touch the pad. Restart the
+  computer once after installing. Tested with simulated input, not yet by hand.
+- **Game mode:** one switch for the performance power profile and Do Not Disturb; switching
+  it off, or the next login, brings back what was set before. Also as
+  `ricebowl de game-mode-on` and `game-mode-off`.
 - **Live wallpapers:** a video (MP4, WebM, MKV, MOV …) or a GIF can be the wallpaper, in
   every rice and for each screen on its own. It plays without sound at up to 30 pictures per
   second and Full HD, and stops while a window covers it or the screen is off. `ffmpeg`

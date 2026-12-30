@@ -53,22 +53,22 @@ if run --install /tmp/broken.deb >/dev/null 2>&1; then fail "a truncated package
 echo "PASS a damaged package is rejected, the installation stays"
 
 run --install /tmp/new/*.deb >/dev/null 2>&1 || fail "upgrade"
-expect 1.0.0
+expect 1.1.0
 test -x "$root/usr/bin/riceplate-native"
 test -f "$root/usr/share/wayland-sessions/ricebowl.desktop"
-grep -Fxq 'version=1.0.0' "$root/usr/lib/ricebowl-wayland/BUILDINFO" || fail "BUILDINFO"
+grep -Fxq 'version=1.1.0' "$root/usr/lib/ricebowl-wayland/BUILDINFO" || fail "BUILDINFO"
 cd /
 PYTHONDONTWRITEBYTECODE=1 HOME=/tmp PYTHONPATH="$root/usr/lib/ricebowl-wayland" \
-    python3 -c 'import ricebowl; assert ricebowl.__version__ == "1.0.0"; assert "/mnt/root/" in ricebowl.__file__'
+    python3 -c 'import ricebowl; assert ricebowl.__version__ == "1.1.0"; assert "/mnt/root/" in ricebowl.__file__'
 [[ -z "$(dpkg --root="$root" --force-not-root --audit)" ]] || fail "dpkg audit after the upgrade"
 unchanged "the upgrade"
-echo "PASS upgrade to 1.0.0"
+echo "PASS upgrade to 1.1.0"
 
 run --install --force-downgrade /tmp/old/*.deb >/dev/null 2>&1 || fail "rollback"
-[[ "$(version ricebowl-wayland-core)" != *1.0.0 ]] || fail "rollback kept 1.0.0"
+[[ "$(version ricebowl-wayland-core)" != *1.1.0 ]] || fail "rollback kept 1.1.0"
 unchanged "the rollback"
 run --install /tmp/new/*.deb >/dev/null 2>&1 || fail "second upgrade"
-expect 1.0.0
+expect 1.1.0
 echo "PASS rollback to the previous release and upgrade again"
 
 run --purge "${packages[@]}" >/dev/null 2>&1 || fail "purge"
@@ -78,5 +78,5 @@ unchanged "purging"
 echo "PASS purge removes every package file and keeps the user's own files"
 
 run --install /tmp/new/*.deb >/dev/null 2>&1 || fail "clean installation"
-expect 1.0.0
-echo "PASS clean installation of 1.0.0"
+expect 1.1.0
+echo "PASS clean installation of 1.1.0"

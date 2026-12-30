@@ -33,6 +33,7 @@ mod child_lifetime;
 mod color_scheme;
 mod control_feedback;
 mod controller;
+mod touchpad;
 mod crash_guard;
 mod desktop_arrange;
 mod desktop_art;
@@ -95,6 +96,7 @@ mod night_shift;
 mod osd;
 mod output_handoff;
 mod output_home;
+mod output_mirror;
 mod output_watch;
 mod overlay_renderer;
 mod panel_chrome;
@@ -12392,6 +12394,13 @@ impl RicePlate {
         request: luna_desktop_ipc::Request,
         qh: &QueueHandle<Self>,
     ) {
+        if matches!(
+            request,
+            luna_desktop_ipc::Request::SwipeUp | luna_desktop_ipc::Request::SwipeDown
+        ) {
+            self.swipe(request == luna_desktop_ipc::Request::SwipeUp, qh);
+            return;
+        }
         if request == luna_desktop_ipc::Request::ReloadOutputs {
             self.output_restart.request(Instant::now());
             return;
@@ -12620,6 +12629,8 @@ impl RicePlate {
             | Request::NotifCenter
             | Request::SuperTap
             | Request::SuperCancel
+            | Request::SwipeUp
+            | Request::SwipeDown
             | Request::ReloadOutputs => {}
             Request::Arrange => {
                 self.arrange_desktop_icons(desktop_context::ArrangeBy::Name, qh);
@@ -17425,6 +17436,21 @@ impl RicePlate {
         }
     }
 
+    /// Up: windows back, then the overview. Down: overview away, then the desktop.
+    fn swipe(&mut self, up: bool, qh: &QueueHandle<Self>) {
+        let overview = self.recipe.has(Feature::MeridianMenubar)
+            || self.recipe.has(Feature::MeridianDock)
+            || self.recipe.has(Feature::Win10Taskbar)
+            || self.recipe.has(Feature::PhantomTopbar);
+        if overview && !up && self.mission_control.is_some() {
+            self.toggle_mission_control(qh);
+        } else if up == self.show_desktop.active() {
+            self.toggle_show_desktop(qh);
+        } else if overview && up && self.mission_control.is_none() {
+            self.toggle_mission_control(qh);
+        }
+    }
+
     fn toggle_show_desktop(&mut self, qh: &QueueHandle<Self>) {
         // Snapshot exact compositor handles, not fragile task-list indices.
         // A rapid double-toggle must not depend on a delayed State callback.
@@ -21019,7 +21045,11 @@ impl RicePlate {
         self.redraw_menu(qh);
     }
 
+    /// `None` also for a monitor that repeats another one: nothing is placed there.
     fn logical_output_size(&self, output: &wl_output::WlOutput) -> Option<(u32, u32)> {
+        if output_mirror::is_mirror(&self.outputs, output) {
+            return None;
+        }
         let info = self.outputs.info(output)?;
         // xdg-output logical dimensions include fractional scale and rotation.
         // Old compositors may expose only physical mode and integer scale.
@@ -30009,6 +30039,9 @@ impl CompositorHandler for RicePlate {
         surface: &wl_surface::WlSurface,
         output: &wl_output::WlOutput,
     ) {
+        // A mirrored surface enters both monitors; it still lives on the original.
+        let original = output_mirror::original(&self.outputs, output);
+        let output = original.as_ref().unwrap_or(output);
         if surface == self.layer.wl_surface() {
             eprintln!("RicePlate: primary panel entered {output:?}");
             self.primary_output = Some(output.clone());
@@ -31260,6 +31293,25 @@ impl LayerShellHandler for RicePlate {
     }
 }
 
+impl RicePlate {
+    /// A surface can enter a monitor before that monitor's place is known.
+    /// Once it turns out to repeat another one, the surface belongs there.
+    fn leave_mirrors(&mut self) {
+        let outputs = &self.outputs;
+        let homes = std::iter::once(&mut self.primary_output)
+            .chain(self.icon_layers.iter_mut().map(|icon| &mut icon.output))
+            .chain(self.file_layers.iter_mut().map(|icon| &mut icon.output));
+        for home in homes {
+            let original = home
+                .as_ref()
+                .and_then(|output| output_mirror::original(outputs, output));
+            if original.is_some() {
+                *home = original;
+            }
+        }
+    }
+}
+
 impl OutputHandler for RicePlate {
     fn output_state(&mut self) -> &mut OutputState {
         &mut self.outputs
@@ -31273,10 +31325,12 @@ impl OutputHandler for RicePlate {
                 self.output_restart.request(now);
             }
         }
+        self.leave_mirrors();
         self.reflow_icons();
         self.sync_mirrors(qh);
     }
     fn update_output(&mut self, _: &Connection, qh: &QueueHandle<Self>, _: wl_output::WlOutput) {
+        self.leave_mirrors();
         self.reflow_icons();
         self.sync_mirrors(qh);
     }

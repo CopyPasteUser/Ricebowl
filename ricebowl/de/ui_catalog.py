@@ -23,7 +23,7 @@ import re
 from collections.abc import Mapping
 
 _SAME = frozenset({
-    "Controller", "Riceware", "SteamOS",
+    "Controller", "Firewall", "Firmware", "Riceware", "SteamOS",
     "Apps", "Magenta", "Gold", "Widgets", "Software",
     "Downloads",
     "Bluetooth", "Finder", "Internet", "Terminal", "Status", "OK", "Monospace", "Sans", "Serif",
@@ -948,6 +948,83 @@ GERMAN: dict[str, str] = {
         "Solange ein Spiel, Steam oder ein Browser den Controller benutzt, steuert er den Desktop nicht.",
     "Game controller switched on": "Gamecontroller eingeschaltet",
     "Game controller switched off": "Gamecontroller ausgeschaltet",
+    "Mirror screens": "Bildschirme spiegeln",
+    "{} repeats the picture of {}. Size and position are chosen automatically; end the mirroring to change them yourself.":
+        "{} zeigt das Bild von {}. Größe und Position werden automatisch gewählt; beende das Spiegeln, um sie selbst zu ändern.",
+    "Stop mirroring": "Spiegeln beenden",
+    "Turn on a second monitor first.": "Schalte zuerst einen zweiten Bildschirm ein.",
+    "Every monitor shows what {} shows, for example on a projector. Black bars appear where the shapes differ.":
+        "Jeder Bildschirm zeigt, was {} zeigt, zum Beispiel auf einem Beamer. Bei anderem Seitenverhältnis entstehen schwarze Balken.",
+    "Show the same picture on all monitors": "Auf allen Bildschirmen dasselbe zeigen",
+    "The monitors are too different to show the same picture":
+        "Die Bildschirme sind zu verschieden, um dasselbe Bild zu zeigen",
+    "Mirroring needs two monitors": "Zum Spiegeln braucht es zwei Bildschirme",
+    "Mirroring could not be verified": "Das Spiegeln ließ sich nicht bestätigen",
+    "Firewall": "Firewall",
+    "No firewall is installed. Install the package ufw to use this switch.":
+        "Es ist keine Firewall installiert. Installiere das Paket ufw, um diesen Schalter zu benutzen.",
+    "No firewall is installed": "Es ist keine Firewall installiert",
+    "Turn on the firewall?": "Firewall einschalten?",
+    "Remote access by SSH is running on this computer. The firewall may block it unless a rule allows it.":
+        "Auf diesem Computer läuft der Fernzugriff per SSH. Die Firewall kann ihn sperren, wenn keine Regel ihn erlaubt.",
+    "Turn off the firewall?": "Firewall ausschalten?",
+    "Other devices in the network can then reach every open service of this computer.":
+        "Andere Geräte im Netzwerk erreichen dann jeden offenen Dienst dieses Computers.",
+    "Block unasked connections from outside": "Ungefragte Verbindungen von außen sperren",
+    "Use the firewall": "Firewall benutzen",
+    "Firewall switched on": "Firewall eingeschaltet",
+    "Firewall switched off": "Firewall ausgeschaltet",
+    "The firewall's own rules let connections from outside in by default.":
+        "Die eigenen Regeln der Firewall lassen Verbindungen von außen standardmäßig zu.",
+    "Uses {} with its existing rules and stays after a restart. Surfing, mail and games keep working; sharing files or a printer from this computer may need a rule.":
+        "Benutzt {} mit den vorhandenen Regeln und bleibt nach einem Neustart so. Surfen, Mail und Spiele gehen weiter; wer von diesem Computer Dateien oder einen Drucker freigibt, braucht eventuell eine Regel.",
+    "The firewall did not change its state": "Die Firewall hat ihren Zustand nicht geändert",
+    "Touchpad gestures": "Touchpad-Gesten",
+    "Control the desktop with three fingers": "Desktop mit drei Fingern steuern",
+    "Touchpad gestures switched on": "Touchpad-Gesten eingeschaltet",
+    "Touchpad gestures switched off": "Touchpad-Gesten ausgeschaltet",
+    "Restart the computer once after installing RiceBowl.":
+        "Starte den Computer nach der Installation von RiceBowl einmal neu.",
+    "No touchpad that recognises three fingers was found.":
+        "Es wurde kein Touchpad gefunden, das drei Finger erkennt.",
+    "Swipe down: show the desktop. Swipe up: bring the windows back.":
+        "Nach unten wischen: Desktop zeigen. Nach oben wischen: Fenster zurückholen.",
+    "Swipe up: all windows. Swipe down: show the desktop. Swipe left or right: next or previous desktop.":
+        "Nach oben wischen: alle Fenster. Nach unten: Desktop zeigen. Nach links oder rechts: nächster oder voriger Desktop.",
+    "Game mode": "Spielemodus",
+    "Full power and no notifications while playing":
+        "Volle Leistung und keine Benachrichtigungen beim Spielen",
+    "Game mode switched on": "Spielemodus eingeschaltet",
+    "Game mode switched off": "Spielemodus ausgeschaltet",
+    "Uses the performance profile and Do Not Disturb. Switching it off brings back what was set before.":
+        "Benutzt das Leistungsprofil und „Nicht stören“. Beim Ausschalten kommt zurück, was vorher eingestellt war.",
+    "This computer has no performance profile.": "Dieser Computer hat kein Leistungsprofil.",
+    "Firmware": "Firmware",
+    "Updates from the makers for the BIOS and connected devices. Each one is installed on its own, never with the other updates.":
+        "Updates der Hersteller für BIOS und angeschlossene Geräte. Jedes wird einzeln installiert, nie zusammen mit den anderen Updates.",
+    "Check for firmware updates": "Nach Firmware-Updates suchen",
+    "No firmware updates found.": "Keine Firmware-Updates gefunden.",
+    "Install firmware for {}?": "Firmware für {} installieren?",
+    "Keep the charger connected and do not switch the computer or the device off until it is finished. A firmware update cannot be undone here.":
+        "Lass das Ladegerät angeschlossen und schalte weder Computer noch Gerät aus, bis es fertig ist. Ein Firmware-Update lässt sich hier nicht rückgängig machen.",
+    "Shut the computer down to finish.": "Fahre den Computer herunter, um es abzuschließen.",
+    "Firmware prepared": "Firmware vorbereitet",
+    "Firmware installed": "Firmware installiert",
+    "Connect the charger first.": "Schließe zuerst das Ladegerät an.",
+    "Charge the battery first.": "Lade zuerst den Akku.",
+    "Charge the device first.": "Lade zuerst das Gerät.",
+    "Open the lid first.": "Öffne zuerst den Deckel.",
+    "Connect a screen first.": "Schließe zuerst einen Bildschirm an.",
+    "The device cannot be reached. Connect it or switch it on.":
+        "Das Gerät ist nicht erreichbar. Schließe es an oder schalte es ein.",
+    "Already prepared. Restart the computer to finish.":
+        "Schon vorbereitet. Starte den Computer neu, um es abzuschließen.",
+    "An update is already running.": "Es läuft bereits ein Update.",
+    "This device cannot be updated right now.": "Dieses Gerät kann gerade nicht aktualisiert werden.",
+    "The offered firmware has changed. Check again.":
+        "Die angebotene Firmware hat sich geändert. Suche erneut.",
+    "fwupd gave an answer that RiceBowl does not understand":
+        "fwupd hat eine Antwort gegeben, die RiceBowl nicht versteht",
     "Startup apps": "Autostart-Apps",
     "Wallpaper per screen": "Hintergrundbild pro Bildschirm",
     "Refresh Focus assist state": "Status des Benachrichtigungsassistenten aktualisieren",

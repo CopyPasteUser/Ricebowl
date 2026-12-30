@@ -341,17 +341,17 @@ PAGE_ALIASES = {
 }
 
 _SEARCH_KEYWORDS = {
-    "displays": "monitor resolution scale screen brightness bildschirm auflösung",
+    "displays": "monitor resolution scale screen brightness bildschirm auflösung mirror projector beamer spiegeln",
     "sound": "audio volume speakers microphone mute lautstärke mikrofon",
     "notifications": "alerts banners inbox mitteilungen",
     "focus": "do not disturb quiet nicht stören",
-    "battery": "suspend energy akku energie standby",
+    "battery": "suspend energy akku energie standby game mode gaming spielemodus",
     "about": "hardware cpu ram kernel version info",
     "bluetooth": "headset pair kopfhörer koppeln",
     "printers": "cups queue drucker",
-    "trackpad": "pointer scroll tap maus zeiger",
+    "trackpad": "pointer scroll tap maus zeiger gestures swipe gesten wischen",
     "keyboard": "shortcuts typing tastatur kürzel",
-    "network": "wi-fi wifi wlan internet ethernet vpn",
+    "network": "wi-fi wifi wlan internet ethernet vpn firewall",
     "wallpaper": "picture desktop icons hintergrundbild symbole",
     "colors": "dark mode light accent dunkel hell akzent farbe",
     "desktopicons": "recycle bin this pc network shortcut papierkorb symbole verknüpfung",
@@ -365,7 +365,7 @@ _SEARCH_KEYWORDS = {
     "timezone": "clock ntp uhr zeit datum",
     "region": "locale format sprache",
     "accessibility": "contrast text size barrierefreiheit",
-    "updates": "upgrade packages apt pacman dnf zypper apk xbps flatpak aur software windows update aktualisierung pakete",
+    "updates": "upgrade packages apt pacman dnf zypper apk xbps flatpak aur software firmware bios windows update aktualisierung pakete",
 }
 
 @dataclass(frozen=True)

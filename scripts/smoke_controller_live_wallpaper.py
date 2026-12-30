@@ -342,7 +342,8 @@ class Smoke:
         print(f"controller CPU at rest: {idle:.1f} %")
         assert idle <= 0.5, "the controller helper is busy at rest"
         target = self.runtime / "config/ricebowl/controller.json"
-        target.with_suffix(".new").write_text(json.dumps({"version": 1, "enabled": False}))
+        target.with_suffix(".new").write_text(json.dumps({
+            "version": 1, "enabled": False, "gestures": False}))
         target.with_suffix(".new").rename(target)
         assert helper.wait(3) == 0
         self.processes.remove(helper)

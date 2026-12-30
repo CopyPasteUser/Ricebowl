@@ -173,13 +173,13 @@ class SessionServicesTests(unittest.TestCase):
         services, notices = session_services.plan(lambda n: f"/usr/bin/{n}", bluetooth=True)
         self.assertEqual(notices, [])
         self.assertEqual([s[0] for s in services],
-                         ["game controller", "network applet", "Bluetooth applet", "update notifier"])
+                         ["game controller and touchpad gestures", "network applet", "Bluetooth applet", "update notifier"])
 
     def test_native_luna_skips_heavy_legacy_applets(self):
         services, notices = session_services.plan(
             lambda n: f"/usr/bin/{n}", bluetooth=True, native_luna=True)
         self.assertEqual(notices, [])
-        self.assertEqual([s[0] for s in services], ["game controller"])
+        self.assertEqual([s[0] for s in services], ["game controller and touchpad gestures"])
 
 
 class SafeLogOffTests(unittest.TestCase):

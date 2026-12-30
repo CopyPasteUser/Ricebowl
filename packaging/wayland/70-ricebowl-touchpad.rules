@@ -1,0 +1,3 @@
+# Swipes with three fingers: the person at the screen may read the touchpad,
+# as it is already the case for game controllers. Keyboards stay closed.
+ACTION!="remove", SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_TOUCHPAD}=="1", TAG+="uaccess"

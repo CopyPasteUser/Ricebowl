@@ -39,7 +39,8 @@ def test_on_by_default_and_saved_privately(config):
     assert cs.load() is True and not config.exists()
     cs.save(False)
     assert cs.load() is False
-    assert json.loads(config.read_text()) == {"version": 1, "enabled": False}
+    assert json.loads(config.read_text()) == {"version": 1, "enabled": False,
+                                               "gestures": True}
     assert stat.S_IMODE(config.stat().st_mode) == 0o600
     with pytest.raises(ValueError):
         cs.save(1)
@@ -59,11 +60,13 @@ def test_login_starts_the_helper_only_when_wanted():
         return dict(services)
 
     native = {"riceplate-native": "/usr/bin/riceplate-native"}
-    expected = {"game controller": ["/usr/bin/riceplate-native", "--controller"]}
+    expected = {"game controller and touchpad gestures": ["/usr/bin/riceplate-native", "--controller"]}
     assert labels(native, native_luna=True) == expected
     assert labels(native, bluetooth=False) == expected
     assert labels({}, native_luna=True) == {}
     cs.save(False)
+    assert labels(native, native_luna=True) == expected  # the gestures still need it
+    cs.save(gestures=False)
     assert labels(native, native_luna=True) == {}
 
 
@@ -79,6 +82,26 @@ def test_switching_on_starts_the_helper_only_inside_a_session(tmp_path):
         popen.assert_not_called()  # the running helper sees the file and ends
         cs.apply(True)
         assert popen.call_args.args[0] == ["/x/riceplate-native", "--controller"]
+
+
+def test_controllers_and_gestures_are_separate_choices(config):
+    cs.save(gestures=False)
+    assert (cs.load(), cs.load_gestures()) == (True, False)
+    cs.save(False)
+    assert (cs.load(), cs.load_gestures()) == (False, False)
+    # A file from before the gestures existed keeps them on.
+    config.write_text('{"version": 1, "enabled": false}')
+    assert (cs.load(), cs.load_gestures()) == (False, True)
+
+
+def test_only_touchpads_that_count_three_fingers_are_listed():
+    def pad(name, keys):
+        return f'N: Name="{name}"\nH: Handlers=mouse2 event5\nB: KEY={keys}\nB: ABS=260800000000003\n'
+
+    listing = "\n".join((XBOX, KEYBOARD, pad("Three fingers", "e520 10000 0 0 0 0"),
+                         pad("Two fingers", "2420 10000 0 0 0 0")))
+    with mock.patch.object(cs.os, "access", return_value=True):
+        assert cs.touchpads(listing) == [cs.Controller("Three fingers", True)]
 
 
 def test_only_real_controllers_are_listed():

@@ -8,6 +8,7 @@ readback and widget state are asserted for: verified success, typed
 call) and an indeterminate/stale outcome (shown once, never replayed).
 """
 
+import dataclasses
 import threading
 import time
 import tempfile
@@ -18,6 +19,7 @@ from unittest import mock
 from ricebowl import authorization
 from ricebowl.de import settings
 from ricebowl.de import settings_backend as backend
+from ricebowl.de import system_switches_view as switches
 from ricebowl.de.wayland_displays import Output
 
 UNKNOWN = "Automatic time may have changed; outcome unknown; refresh before retrying"
@@ -713,6 +715,113 @@ class PowerControlTests(_GuiCase):
         self.power_gate.set()
         self.settle()
         self.assertEqual(self.power_calls, ["suspend"])
+
+
+class SystemSwitchTests(_GuiCase):
+    """Firewall, firmware, touchpad swipes, game mode and mirroring on their pages."""
+
+    def setUp(self):
+        super().setUp()
+        self.patch(switches.firewall, "state", return_value=switches.firewall.State("ufw"))
+        self.patch(switches.firewall, "remote_login", return_value=False)
+        self.patch(switches.controller_settings, "command", return_value=["x"])
+        self.answer = self.Gtk.ResponseType.OK
+
+    def patch(self, target, name, **options):
+        patcher = mock.patch.object(target, name, **options)
+        self.addCleanup(patcher.stop)
+        return patcher.start()
+
+    def flip(self, page, label):
+        self.open_page(page, label)
+        box = self.button(label)
+        box.set_active(not box.get_active())
+        self.settle()
+        return box
+
+    def test_the_firewall_switch_follows_the_real_state(self):
+        label = "Block unasked connections from outside"
+        switch = self.patch(switches.firewall, "switch")
+        box = self.flip("network", label)
+        switch.assert_called_once_with(True)
+        self.assertTrue(box.get_active() and box.get_sensitive())
+        self.assertEqual(self.status(), "Firewall switched on")
+        # Refused: the box goes back and the reason is shown.
+        switch.side_effect = switches.firewall.FirewallError("Authorisation was refused or cancelled")
+        box = self.flip("network", label)
+        self.assertFalse(box.get_active())
+        self.assertEqual(self.status(), "Authorisation was refused or cancelled")
+        self.assertEqual(switch.call_count, 2, "putting the box back must not switch again")
+
+    def test_a_running_remote_login_is_asked_about_first(self):
+        switches.firewall.remote_login.return_value = True
+        switch = self.patch(switches.firewall, "switch")
+        self.answer = self.Gtk.ResponseType.CANCEL
+        self.assertFalse(self.flip("network", "Block unasked connections from outside").get_active())
+        switch.assert_not_called()
+
+    def test_without_a_firewall_there_is_no_switch(self):
+        switches.firewall.state.return_value = switches.firewall.State(None)
+        self.open_page("network", "Disable Wi-Fi")
+        self.assertIsNone(self.button("Block unasked connections from outside"))
+        self.assertTrue(any(text.startswith("No firewall is installed") for text in self.texts()))
+
+    def test_swipes_and_game_mode_are_saved(self):
+        apply = self.patch(switches.controller_settings, "apply")
+        self.flip("input", "Control the desktop with three fingers")
+        apply.assert_called_once_with(gestures=False)
+        self.patch(backend, "power_snapshot", return_value={
+            "current": "balanced", "supported": ["balanced"], "battery": None})
+        self.patch(switches.game_mode, "active", return_value=False)
+        self.patch(switches.game_mode, "switch",
+                   return_value=["This computer has no performance profile."])
+        self.flip("power", "Full power and no notifications while playing")
+        self.assertEqual(self.status(), "Game mode switched on: "
+                                        "This computer has no performance profile.")
+
+    def test_firmware_is_looked_up_on_request_and_installed_one_by_one(self):
+        ready = switches.firmware.Firmware("a" * 40, "Dock", "1", "2", "Fixes", True, "", "restart")
+        blocked = ready._replace(device="b" * 40, name="BIOS", problem="Connect the charger first.")
+        self.patch(switches.firmware, "available", return_value=True)
+        check = self.patch(switches.firmware, "check", return_value=[ready, blocked])
+        install = self.patch(switches.firmware, "install", return_value="restart")
+        switches.firmware_section(self.window)
+        self.window._show_content()
+        check.assert_not_called()
+        self.click("Check for firmware updates")
+        self.settle()
+        buttons = {w.get_accessible().get_name(): w for w in self.widgets()
+                   if isinstance(w, self.Gtk.Button) and w.get_label() == "Install"}
+        self.assertFalse(buttons["Install: BIOS"].get_sensitive())
+        self.assertIn("Connect the charger first.", self.texts())
+        self.answer = self.Gtk.ResponseType.CANCEL
+        buttons["Install: Dock"].clicked()
+        install.assert_not_called()
+        self.answer = self.Gtk.ResponseType.OK
+        buttons["Install: Dock"].clicked()
+        self.settle()
+        install.assert_called_once_with(ready)
+        self.assertIn("Restart the computer to finish.", self.texts())
+
+    def test_mirroring_is_offered_with_two_monitors_and_can_be_ended(self):
+        modes = ("1920x1080@60.000Hz",)
+        pair = [Output("eDP-1", modes[0], modes, 1.0), Output("HDMI-A-1", modes[0], modes, 1.0)]
+        connector = settings.display_power.Connector
+        self.patch(settings.display_power, "connectors", return_value=(
+            connector("eDP-1", True), connector("HDMI-A-1", True)))
+        begin = self.patch(settings.display_power, "begin", side_effect=ValueError("no change"))
+        pair[1] = dataclasses.replace(pair[1], position=(1920, 0))
+        self.patch(settings.wayland_displays, "inventory", return_value=tuple(pair))
+        self.open_page("displays", "Show the same picture on all monitors")
+        self.click("Show the same picture on all monitors")
+        self.settle()
+        begin.assert_called_once_with({"eDP-1", "HDMI-A-1"}, "eDP-1")
+        pair[1] = dataclasses.replace(pair[1], position=(0, 0))
+        settings.wayland_displays.inventory.return_value = tuple(pair)
+        self.open_page("displays", "Stop mirroring")
+        self.click("Stop mirroring")
+        self.settle()
+        begin.assert_called_with({"eDP-1", "HDMI-A-1"}, "")
 
 
 if __name__ == "__main__":

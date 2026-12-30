@@ -746,6 +746,81 @@ ROMANIAN: dict[str, str] = {
         "Cât timp un joc, Steam sau un browser folosește controlerul, acesta nu comandă desktopul.",
     "Game controller switched on": "Controlerul de joc a fost activat",
     "Game controller switched off": "Controlerul de joc a fost dezactivat",
+    "Mirror screens": "Oglindirea ecranelor",
+    "{} repeats the picture of {}. Size and position are chosen automatically; end the mirroring to change them yourself.":
+        "{} repetă imaginea de pe {}. Dimensiunea și poziția sunt alese automat; oprește oglindirea pentru a le schimba.",
+    "Stop mirroring": "Oprește oglindirea",
+    "Turn on a second monitor first.": "Pornește mai întâi un al doilea monitor.",
+    "Every monitor shows what {} shows, for example on a projector. Black bars appear where the shapes differ.":
+        "Fiecare monitor arată ce arată {}, de exemplu pe un proiector. Apar benzi negre acolo unde formatul diferă.",
+    "Show the same picture on all monitors": "Arată aceeași imagine pe toate monitoarele",
+    "The monitors are too different to show the same picture":
+        "Monitoarele sunt prea diferite pentru a arăta aceeași imagine",
+    "Mirroring needs two monitors": "Oglindirea are nevoie de două monitoare",
+    "Mirroring could not be verified": "Oglindirea nu a putut fi verificată",
+    "Firewall": "Firewall",
+    "No firewall is installed. Install the package ufw to use this switch.":
+        "Nu este instalat niciun firewall. Instalează pachetul ufw pentru a folosi acest comutator.",
+    "No firewall is installed": "Nu este instalat niciun firewall",
+    "Turn on the firewall?": "Pornești firewall-ul?",
+    "Remote access by SSH is running on this computer. The firewall may block it unless a rule allows it.":
+        "Pe acest calculator rulează accesul la distanță prin SSH. Firewall-ul îl poate bloca dacă nicio regulă nu îl permite.",
+    "Turn off the firewall?": "Oprești firewall-ul?",
+    "Other devices in the network can then reach every open service of this computer.":
+        "Alte dispozitive din rețea pot ajunge atunci la orice serviciu deschis al acestui calculator.",
+    "Block unasked connections from outside": "Blochează conexiunile nesolicitate din exterior",
+    "Use the firewall": "Folosește firewall-ul",
+    "Firewall switched on": "Firewall pornit",
+    "Firewall switched off": "Firewall oprit",
+    "The firewall's own rules let connections from outside in by default.":
+        "Regulile proprii ale firewall-ului permit implicit conexiunile din exterior.",
+    "Uses {} with its existing rules and stays after a restart. Surfing, mail and games keep working; sharing files or a printer from this computer may need a rule.":
+        "Folosește {} cu regulile existente și rămâne activ după repornire. Navigarea, e-mailul și jocurile funcționează în continuare; partajarea de fișiere sau a unei imprimante de pe acest calculator poate necesita o regulă.",
+    "The firewall did not change its state": "Firewall-ul nu și-a schimbat starea",
+    "Touchpad gestures": "Gesturi pe touchpad",
+    "Control the desktop with three fingers": "Controlează desktopul cu trei degete",
+    "Touchpad gestures switched on": "Gesturile pe touchpad au fost activate",
+    "Touchpad gestures switched off": "Gesturile pe touchpad au fost dezactivate",
+    "Restart the computer once after installing RiceBowl.":
+        "Repornește calculatorul o dată după instalarea RiceBowl.",
+    "No touchpad that recognises three fingers was found.":
+        "Nu a fost găsit niciun touchpad care recunoaște trei degete.",
+    "Swipe down: show the desktop. Swipe up: bring the windows back.":
+        "Glisează în jos: arată desktopul. Glisează în sus: readu ferestrele.",
+    "Swipe up: all windows. Swipe down: show the desktop. Swipe left or right: next or previous desktop.":
+        "Glisează în sus: toate ferestrele. În jos: arată desktopul. La stânga sau la dreapta: desktopul următor sau anterior.",
+    "Game mode": "Mod joc",
+    "Full power and no notifications while playing": "Putere maximă și fără notificări în timpul jocului",
+    "Game mode switched on": "Modul joc a fost activat",
+    "Game mode switched off": "Modul joc a fost dezactivat",
+    "Uses the performance profile and Do Not Disturb. Switching it off brings back what was set before.":
+        "Folosește profilul de performanță și „Nu deranja”. La dezactivare revine ce era setat înainte.",
+    "This computer has no performance profile.": "Acest calculator nu are un profil de performanță.",
+    "Firmware": "Firmware",
+    "Updates from the makers for the BIOS and connected devices. Each one is installed on its own, never with the other updates.":
+        "Actualizări de la producători pentru BIOS și dispozitivele conectate. Fiecare se instalează separat, niciodată împreună cu celelalte.",
+    "Check for firmware updates": "Caută actualizări de firmware",
+    "No firmware updates found.": "Nu s-au găsit actualizări de firmware.",
+    "Install firmware for {}?": "Instalezi firmware pentru {}?",
+    "Keep the charger connected and do not switch the computer or the device off until it is finished. A firmware update cannot be undone here.":
+        "Ține încărcătorul conectat și nu opri calculatorul sau dispozitivul până la final. O actualizare de firmware nu poate fi anulată aici.",
+    "Shut the computer down to finish.": "Oprește calculatorul pentru a finaliza.",
+    "Firmware prepared": "Firmware pregătit",
+    "Firmware installed": "Firmware instalat",
+    "Connect the charger first.": "Conectează mai întâi încărcătorul.",
+    "Charge the battery first.": "Încarcă mai întâi bateria.",
+    "Charge the device first.": "Încarcă mai întâi dispozitivul.",
+    "Open the lid first.": "Deschide mai întâi capacul.",
+    "Connect a screen first.": "Conectează mai întâi un ecran.",
+    "The device cannot be reached. Connect it or switch it on.":
+        "Dispozitivul nu este accesibil. Conectează-l sau pornește-l.",
+    "Already prepared. Restart the computer to finish.":
+        "Deja pregătit. Repornește calculatorul pentru a finaliza.",
+    "An update is already running.": "O actualizare rulează deja.",
+    "This device cannot be updated right now.": "Acest dispozitiv nu poate fi actualizat acum.",
+    "The offered firmware has changed. Check again.": "Firmware-ul oferit s-a schimbat. Verifică din nou.",
+    "fwupd gave an answer that RiceBowl does not understand":
+        "fwupd a dat un răspuns pe care RiceBowl nu îl înțelege",
     "Startup apps": "Aplicații la pornire",
     "Wallpaper per screen": "Imagine de fundal pe ecran",
     "Refresh Focus assist state": "Reîmprospătează starea asistentului de concentrare",

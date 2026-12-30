@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 from ricebowl import display_guard
-from ricebowl.de import display_power, display_presets, display_restore, wayland_displays
+from ricebowl.de import display_mirror, display_power, display_presets, display_restore, wayland_displays
 
 MODE = "1920x1080@60.000000Hz"
 
@@ -18,7 +18,8 @@ class FakeOutputs:
 
     def __init__(self, **enabled):
         self.items = {name.replace("_", "-"): {"on": on, "pos": (index * 1920, 0),
-                                               "scale": 1.0, "transform": "normal"}
+                                               "scale": 1.0, "transform": "normal",
+                                               "mode": "1920x1080@60.000000Hz"}
                       for index, (name, on) in enumerate(enabled.items())}
         self.calls = []
         self.refuse = None
@@ -35,6 +36,8 @@ class FakeOutputs:
             item["on"] = True
         if "--off" in args:
             item["on"] = False
+        if "--mode" in args:
+            item["mode"] = args[args.index("--mode") + 1]
         if "--pos" in args:
             item["pos"] = tuple(map(int, args[args.index("--pos") + 1].split(",")))
         if "--scale" in args:
@@ -49,12 +52,18 @@ class FakeOutputs:
         for name, item in self.items.items():
             lines += [f'{name} "Example Panel (serial 1)"',
                       f"  Enabled: {'yes' if item['on'] else 'no'}", "  Modes:",
-                      "    1920x1080 px, 60.000000 Hz" + (" (preferred, current)" if item["on"]
-                                                          else " (preferred)")]
+                      *self.modes(item)]
             if item["on"]:
                 lines += [f"  Position: {item['pos'][0]},{item['pos'][1]}",
                           f"  Transform: {item['transform']}", f"  Scale: {item['scale']:.6f}"]
         return "\n".join(lines) + "\n"
+
+    @staticmethod
+    def modes(item):
+        for index, mode in enumerate(("1920x1080", "1024x768")):
+            marks = ["preferred"] * (index == 0)
+            marks += ["current"] * (item["on"] and item["mode"].startswith(mode))
+            yield f"    {mode} px, 60.000000 Hz" + (f" ({', '.join(marks)})" if marks else "")
 
     def on(self):
         return {name for name, item in self.items.items() if item["on"]}
@@ -73,12 +82,12 @@ class DisplayPowerTests(unittest.TestCase):
         self.enterContext(mock.patch.object(wayland_displays, "_run", fake.run))
         return fake
 
-    def change(self, wanted, keep=False):
+    def change(self, wanted, keep=False, mirror=None):
         guard_root = self.root / "guard"
-        guard_root.mkdir(mode=0o700)
+        guard_root.mkdir(mode=0o700, exist_ok=True)
         with mock.patch.object(wayland_displays, "runtime_root", return_value=guard_root), \
                 mock.patch.object(display_power.subprocess, "Popen") as popen:
-            change = display_power.begin(wanted)
+            change = display_power.begin(wanted, mirror)
             self.assertIn("--worker", popen.call_args.args[0])
         if keep:
             display_guard._write_new(display_guard._keep_path(change), {"keep": True})
@@ -135,6 +144,47 @@ class DisplayPowerTests(unittest.TestCase):
                                  {"version": 1, "baseline": [], "wanted": ["eDP-1"]})
         with self.assertRaises(ValueError):
             display_power.run_worker(change)
+
+    def mirror(self, source, keep=True):
+        return self.change({"eDP-1", "HDMI-A-1"}, keep=keep, mirror=source)[0]
+
+    def test_mirroring_and_back_again(self):
+        fake = self.outputs(eDP_1=True, HDMI_A_1=True)
+        fake.items["HDMI-A-1"]["mode"] = "1024x768@60.000000Hz"
+        self.assertEqual(self.mirror("eDP-1"), 0)
+        outputs = wayland_displays.inventory()
+        self.assertEqual(display_mirror.find(outputs), ("eDP-1", ("HDMI-A-1",)))
+        copy = fake.items["HDMI-A-1"]
+        # The whole width fits; the bars are above and below.
+        self.assertAlmostEqual(copy["scale"], 1024 / 1920, delta=1 / 256)
+        self.assertLess(copy["pos"][1], 0)
+        # The original was never switched off, the copy came second.
+        self.assertFalse([c for c in fake.calls if "--off" in c and "eDP-1" in c])
+        self.assertFalse(fake.dark)
+        self.assertEqual(self.mirror(""), 0)
+        self.assertIsNone(display_mirror.find(wayland_displays.inventory()))
+        self.assertEqual(fake.items["HDMI-A-1"]["pos"], (1920, 0))
+        self.assertEqual(fake.items["HDMI-A-1"]["scale"], 1.0)
+
+    def test_unconfirmed_mirroring_returns_to_the_old_arrangement(self):
+        fake = self.outputs(eDP_1=True, HDMI_A_1=True)
+        before = fake.text()
+        self.mirror("eDP-1", keep=False)
+        self.assertEqual(fake.text(), before)
+
+    def test_mirroring_needs_a_second_monitor_that_is_on(self):
+        self.outputs(eDP_1=True, HDMI_A_1=False)
+        for wanted, source in (({"eDP-1"}, "eDP-1"), ({"eDP-1", "HDMI-A-1"}, "DP-9")):
+            with self.assertRaises(ValueError):
+                display_power.begin(wanted, source)
+
+    def test_the_laptop_going_dark_leaves_the_beamer_a_normal_monitor(self):
+        fake = self.outputs(eDP_1=True, HDMI_A_1=True)
+        fake.items["HDMI-A-1"]["mode"] = "1024x768@60.000000Hz"
+        self.assertEqual(self.mirror("eDP-1"), 0)
+        self.change({"HDMI-A-1"}, keep=True)
+        self.assertEqual(fake.on(), {"HDMI-A-1"})
+        self.assertEqual(fake.items["HDMI-A-1"]["scale"], 1.0)
 
     def test_the_saved_layout_remembers_switched_off_monitors(self):
         fake = self.outputs(eDP_1=False, HDMI_A_1=True)

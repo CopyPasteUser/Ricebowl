@@ -45,6 +45,14 @@ def test_function_row_works_in_every_rice(rice):
 
 
 @pytest.mark.parametrize("rice", RICES)
+def test_sideways_swipes_change_the_desktop(rice):
+    text = rc(rice)
+    # Luna has one desktop, as Windows XP had.
+    expected = None if rice == "luna" else "GoToDesktop"
+    assert [last_command(text, key) for key, _to in shell_keys.SWIPES] == [expected] * 2
+
+
+@pytest.mark.parametrize("rice", RICES)
 def test_alt_arrows_stay_with_the_program(rice):
     text = rc(rice)
     for key in shell_keys.MASKED:

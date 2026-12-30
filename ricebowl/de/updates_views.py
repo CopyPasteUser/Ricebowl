@@ -17,6 +17,7 @@ import time
 from typing import Any
 
 from . import ricecooker
+from .system_switches_view import firmware_section
 from .ui_catalog import translate as _
 
 
@@ -709,6 +710,7 @@ def render_updates_page(win) -> None:
     reason = rc_status["reason"]
     if reason is not None:
         win._text(_("RiceCooker is unavailable: ") + _(reason), css="ricespice-note")
+        firmware_section(win)
         win._show_content()
         return
     if getattr(win, "win10", False):
@@ -881,6 +883,7 @@ def _render_win10(win, rc_status: dict[str, Any]) -> None:
                                      relogin_needed=bool(result.get("relogin"))),
         )
 
+    firmware_section(win)
     win._text("Automatic checks", css="ricespice-section")
     interval = Gtk.ComboBoxText()
     interval.get_accessible().set_name(_("Check for updates automatically"))
@@ -1087,6 +1090,8 @@ def _render_luna(win, rc_status: dict[str, Any]) -> None:
         win._background(lambda: _safe_run(lambda: ricecooker.check(refresh=False)),
                         lambda ups: (show_updates(ups), status.set_text(message)))
 
+    firmware_section(win)
+
     # Tab 2: Automatic Updates (XP 4 radio buttons)
     win._text("Automatic Updates", css="ricespice-section")
     current_mode = luna_schedule_mode(prefs)
@@ -1284,6 +1289,7 @@ def _render_meridian(win, rc_status: dict[str, Any]) -> None:
                                      relogin_needed=bool(result.get("relogin"))),
         )
 
+    firmware_section(win)
     auto_card = win._meridian_card("Automatic checks")
     interval = Gtk.ComboBoxText()
     interval.get_accessible().set_name(_("Check for updates automatically"))
@@ -1481,6 +1487,7 @@ def _render_phantom(win, rc_status: dict[str, Any]) -> None:
         source_css="phantom-update-source", progress_cb=progress,
     )
 
+    firmware_section(win)
     win._text("Automatic checks", css="ricespice-section")
     interval = Gtk.ComboBoxText()
     interval.get_accessible().set_name(_("Check for updates automatically"))
@@ -1570,6 +1577,7 @@ def _render_generic(win, rc_status: dict[str, Any]) -> None:
 
     win._text("Install software", css="ricespice-section")
     _bind_software_search(win, win.content, Gtk, rc_status=rc_status, progress_cb=progress)
+    firmware_section(win)
     win._text("Automatic checks", css="ricespice-section")
     interval = Gtk.ComboBoxText()
     interval.get_accessible().set_name(_("Check for updates automatically"))
