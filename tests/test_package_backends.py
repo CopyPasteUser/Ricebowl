@@ -163,7 +163,8 @@ class RiceCookerBackendTests(unittest.TestCase):
         with self.assertRaises(ricecooker.RiceCookerError) as ctx:
             self.check(tools(), mock.Mock(), os_release(ID="arch"))
         self.assertEqual(str(ctx.exception), pb.NO_BACKEND)
-        self.assertEqual(ricecooker.status(which=tools())["reason"], pb.NO_BACKEND)
+        self.assertEqual(ricecooker.status(which=tools(), release=os_release(ID="arch"))["reason"],
+                         pb.NO_BACKEND)
 
     def test_apt_without_packagekit_is_unavailable_with_reason(self):
         status = ricecooker.status(which=tools("dpkg", "apt-get"), release=os_release(ID="ubuntu"))
@@ -205,6 +206,58 @@ class RiceCookerBackendTests(unittest.TestCase):
                                runner=runner)
         with self.assertRaises(ricecooker.RiceCookerError):
             ricecooker.install(["@pacman;linux;2;"], env=self.env, which=tools("pacman"), runner=runner)
+
+    STEAMOS = staticmethod(os_release(ID="steamos", ID_LIKE="arch", VERSION_ID="3.9.10"))
+
+    def test_steamos_uses_atomupd_never_pacman(self):
+        calls = []
+
+        def runner(cmd, **_k):
+            calls.append(cmd)
+            return cp(cmd, "Update available\nID: 20270105.1 - Variant: steamdeck - Version: 3.9.11\n")
+        found = pb.detect(tools("pacman", "atomupd-manager", "flatpak"), self.STEAMOS)
+        self.assertEqual([b.name for b in found], ["steamos", "flatpak"])
+        ups = self.check(tools("pacman", "atomupd-manager"), runner, self.STEAMOS)
+        self.assertEqual(calls, [["atomupd-manager", "check"]])
+        self.assertEqual([(u.name, u.version, u.arch, u.backend) for u in ups],
+                         [("SteamOS", "3.9.11", "20270105.1", "steamos")])
+        status = ricecooker.status(which=tools("pacman", "atomupd-manager"), release=self.STEAMOS)
+        self.assertIsNone(status["reason"])
+        self.assertIsNone(status["aur_helper"])
+
+    def test_steamos_up_to_date_and_failures(self):
+        which = tools("pacman", "atomupd-manager")
+        self.assertEqual(self.check(which, lambda c, **k: cp(c, "No update available\n"), self.STEAMOS), [])
+        with self.assertRaises(ricecooker.RiceCookerError):
+            self.check(which, lambda c, **k: cp(c, "", 1, "Failed to connect"), self.STEAMOS)
+        with self.assertRaises(ricecooker.RiceCookerError) as ctx:
+            self.check(tools("pacman"), mock.Mock(), self.STEAMOS)
+        self.assertIn("atomupd-manager", str(ctx.exception))
+        self.assertNotIn("pacman-contrib", str(ctx.exception))
+
+    def test_steamos_install_and_reboot(self):
+        calls = []
+
+        def runner(cmd, **_k):
+            calls.append(cmd)
+            if cmd[1] == "get-update-status":
+                return cp(cmd, "successful\n")
+            return cp(cmd, "No update available\n" if cmd[1] == "check" else "")
+        result = ricecooker.install(["@steamos;20270105.1;3.9.11;steamos"], env=self.env,
+                                    which=tools("atomupd-manager"), runner=runner, release=self.STEAMOS)
+        self.assertEqual(calls[0], ["atomupd-manager", "update", "20270105.1"])
+        self.assertTrue(all(c[0] != "pkexec" for c in calls))
+        self.assertTrue(result["reboot"])
+        for bad in ("@steamos;--evil;1;steamos", "@steamos;;1;steamos"):
+            with self.assertRaises(ricecooker.RiceCookerError):
+                ricecooker.install([bad], env=self.env, which=tools("atomupd-manager"),
+                                   runner=runner, release=self.STEAMOS)
+
+    def test_parse_atomupd_check(self):
+        self.assertIsNone(pb.parse_atomupd_check("No update available"))
+        self.assertEqual(pb.parse_atomupd_check("ID: 20270105.1"), ("20270105.1", "20270105.1"))
+        with self.assertRaises(ValueError):
+            pb.parse_atomupd_check("something else")
 
 
 class UninstallBackendTests(unittest.TestCase):

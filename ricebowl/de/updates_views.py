@@ -37,6 +37,7 @@ _BACKEND_LABELS = {
     "apk": "APK",
     "xbps": "XBPS",
     "apt": "APT",
+    "steamos": "SteamOS",
 }
 
 
