@@ -80,29 +80,34 @@ control="$project_root/packaging/wayland/native-control.in"
 # package must carry the copyright notice and the licence text (OFL condition 2).
 copyright_file="$project_root/packaging/wayland/native-copyright"
 font_licence="$project_root/assets/fonts/LiberationSans-LICENSE.txt"
+touchpad_rule="$project_root/packaging/wayland/70-ricebowl-touchpad.rules"
 if command -v git >/dev/null 2>&1 && \
    git -C "$project_root" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     command -v tar >/dev/null 2>&1 || { echo "tar is required" >&2; exit 1; }
     git -C "$project_root" archive -o "$stage/control.tar" HEAD -- \
         packaging/wayland/native-control.in packaging/wayland/native-copyright \
+        packaging/wayland/70-ricebowl-touchpad.rules \
         assets/fonts/LiberationSans-LICENSE.txt
     mkdir -p -- "$stage/source"
     tar -xf "$stage/control.tar" -C "$stage/source"
     control="$stage/source/packaging/wayland/native-control.in"
     copyright_file="$stage/source/packaging/wayland/native-copyright"
     font_licence="$stage/source/assets/fonts/LiberationSans-LICENSE.txt"
+    touchpad_rule="$stage/source/packaging/wayland/70-ricebowl-touchpad.rules"
 fi
 if [ ! -f "$control" ] || [ -L "$control" ]; then
     echo "Native control source is missing or a symlink" >&2; exit 1
 fi
-for notice in "$copyright_file" "$font_licence"; do
+for notice in "$copyright_file" "$font_licence" "$touchpad_rule"; do
     if [ ! -f "$notice" ] || [ -L "$notice" ]; then
-        echo "Native licence notice is missing or a symlink: $notice" >&2; exit 1
+        echo "Native package file is missing or a symlink: $notice" >&2; exit 1
     fi
 done
 doc_dir="$package_root/usr/share/doc/ricebowl-riceplate-native"
 install -D -m 0644 "$copyright_file" "$doc_dir/copyright"
 install -D -m 0644 "$font_licence" "$doc_dir/LiberationSans-LICENSE.txt"
+install -D -m 0644 "$touchpad_rule" \
+    "$package_root/usr/lib/udev/rules.d/70-ricebowl-touchpad.rules"
 awk -v depends="$dependencies" \
     '/^Description:/ {print "Depends: " depends} {print}' \
     "$control" > "$package_root/DEBIAN/control"

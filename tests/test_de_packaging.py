@@ -138,6 +138,9 @@ class SessionPackageTests(unittest.TestCase):
                                check=True, timeout=10)
                 self.assertEqual((Path(extracted) / "usr/bin/riceplate-native").read_bytes(),
                                  source.read_bytes())
+                rule = "70-ricebowl-touchpad.rules"
+                self.assertEqual((Path(extracted) / "usr/lib/udev/rules.d" / rule).read_bytes(),
+                                 (project_root() / "packaging/wayland" / rule).read_bytes())
                 # The binary embeds Liberation Sans (SIL OFL 1.1): notice + licence must ship (RF08).
                 docs = Path(extracted) / "usr/share/doc/ricebowl-riceplate-native"
                 self.assertEqual((docs / "LiberationSans-LICENSE.txt").read_bytes(),

@@ -170,7 +170,11 @@ class WaylandBundleTests(unittest.TestCase):
             shutil.copy2(ROOT / "packaging/wayland/native-copyright", doc / "copyright")
             shutil.copy2(ROOT / "assets/fonts/LiberationSans-LICENSE.txt",
                          doc / "LiberationSans-LICENSE.txt")
-            for copied in (doc / "copyright", doc / "LiberationSans-LICENSE.txt"):
+            rules = fixture / "usr/lib/udev/rules.d"
+            rules.mkdir(parents=True)
+            shutil.copy2(ROOT / "packaging/wayland/70-ricebowl-touchpad.rules", rules)
+            for copied in (doc / "copyright", doc / "LiberationSans-LICENSE.txt",
+                           rules / "70-ricebowl-touchpad.rules"):
                 copied.chmod(0o644)  # copy2 keeps the checkout's umask-dependent mode
             native_digest = hashlib.sha256(
                 (fixture / "usr/bin/riceplate-native").read_bytes()).hexdigest()

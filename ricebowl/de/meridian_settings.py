@@ -74,23 +74,24 @@ PAGE_ALIASES: dict[str, str] = {
 _SEARCH_KEYWORDS: dict[str, tuple[str, ...]] = {
     "wifi": ("wlan", "wireless", "ssid", "internet"),
     "bluetooth": ("headset", "audio", "wireless", "pair"),
-    "network": ("ethernet", "vpn", "ip", "connection"),
+    "network": ("ethernet", "vpn", "ip", "connection", "firewall", "ufw"),
     "notifications": ("alerts", "banners", "mako", "inbox"),
     "sound": ("audio", "volume", "speakers", "microphone", "mute"),
     "focus": ("dnd", "do not disturb", "quiet", "silence", "nicht stören"),
-    "displays": ("monitor", "resolution", "scale", "hidpi", "screen"),
+    "displays": ("monitor", "resolution", "scale", "hidpi", "screen", "mirror", "projector",
+                 "beamer", "spiegeln"),
     "wallpaper": ("background", "dark mode", "light mode", "appearance", "theme", "rice",
                   "desktop icons", "symbole", "papierkorb", "trash", "downloads",
                   "window buttons", "titlebar", "traffic lights", "fensterknöpfe", "titelleiste"),
     "widgets": ("widget", "clock", "calendar", "weather", "vitals", "media", "wetter", "uhr", "kalender",
                 "storage", "disk", "network", "notes", "sticky", "timer", "pomodoro", "updates",
                 "speicher", "notizen", "fokus"),
-    "battery": ("power", "suspend", "sleep", "energy", "akku"),
+    "battery": ("power", "suspend", "sleep", "energy", "akku", "game mode", "gaming", "spielemodus"),
     "lockscreen": ("lock", "password", "swaylock", "timeout", "sperrbildschirm"),
     "keyboard": ("shortcuts", "layout", "repeat", "typing", "tastatur"),
     "accessibility": ("cursor", "text size", "contrast", "orca", "screen reader", "zoom",
                       "bedienungshilfen", "barrierefreiheit"),
-    "trackpad": ("touchpad", "mouse", "pointer", "scroll", "tap"),
+    "trackpad": ("touchpad", "mouse", "pointer", "scroll", "tap", "gestures", "swipe", "gesten", "wischen"),
     "printers": ("print", "printer", "cups", "queue", "scanner", "drucker"),
     "timezone": ("clock", "time", "date", "ntp", "uhrzeit"),
     "dock": ("menubar", "menu bar", "magnification", "autohide", "hot corners", "leiste"),
@@ -141,6 +142,7 @@ window.ricespice-meridian .meridian-toolbar button {
 }
 window.ricespice-meridian .meridian-toolbar button:hover { background-color: rgba(128,128,140,0.18); }
 window.ricespice-meridian .meridian-toolbar button:disabled { opacity: 0.35; }
+window.ricespice-meridian button:disabled { opacity: 0.45; }
 window.ricespice-meridian .meridian-toolbar-title { font-size: 13px; font-weight: 700; }
 window.ricespice-meridian .meridian-pane-header { padding: 4px 0 6px 0; margin-bottom: 6px; }
 window.ricespice-meridian .meridian-pane-title { font-size: 20px; font-weight: 700; }

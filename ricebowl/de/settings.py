@@ -22,11 +22,12 @@ from . import media
 
 from . import settings_instance
 from . import controller_settings, touch_settings
-from . import audio_devices, clip, night_shift, rice_sounds, system_sounds, daily_settings, default_apps, keyboard_layout, language_prefs, shell_keys, display_power, display_presets, energy_policy, display_restore, network_details, network_enrollment, ricepop_i18n
+from . import audio_devices, clip, night_shift, rice_sounds, system_sounds, daily_settings, default_apps, keyboard_layout, language_prefs, shell_keys, display_power, display_presets, energy_policy, display_mirror, display_restore, network_details, network_enrollment, ricepop_i18n
 from . import notifications, preferences, recipes, luna_hotkeys, luna_panel_settings, luna_taskbar_settings
 from . import settings_backend as backend, wayland_displays, wallpaper_prefs, live, daily_tools
 from . import bluetooth_pairing, input_method, lock, lock_scene, login_items, meridian_appearance, profile_picture, meridian_settings, ten_settings, ten_settings_view, phantom_settings_view, ui_catalog, desktop_shortcuts, renderer_prefs, rice_switcher, luna_quick_launch, wallpaper_gallery_view, screen_wallpapers
 from . import luna_control_panel as cpl
+from . import system_switches_view as switches
 from .ui_catalog import translate as _
 
 
@@ -275,17 +276,17 @@ def luna_category_pages(category: str) -> tuple[str, ...]:
 # Search only real destinations, but index the controls that users naturally
 # look for instead of relying on long page names. Purely local, no I/O.
 LUNA_SEARCH_HINTS = {
-    "network": "wifi wlan ethernet vpn connections",
+    "network": "wifi wlan ethernet vpn connections firewall ufw security",
     "audio": "volume speaker microphone recording playback sounds speech",
-    "displays": "monitor resolution scale scaling screen",
-    "input": "mouse keyboard touchpad pointer hardware devices",
+    "displays": "monitor resolution scale scaling screen mirror projector beamer spiegeln",
+    "input": "mouse keyboard touchpad pointer hardware devices gestures swipe gesten wischen",
     "taskbar": "clock clock format time format 12h 24h 12-hour 24-hour tray start",
-    "power": "battery suspend energy profile lock performance maintenance",
+    "power": "battery suspend energy profile lock performance maintenance game gaming spielemodus",
     "timezone": "clock synchronization ntp time zone",
     "notifications": "alerts banners do not disturb",
     "region": "language locale keyboard layout regional",
     "users": "account password user name login",
-    "updates": "apt upgrade software packages",
+    "updates": "apt upgrade software packages firmware bios",
     "printers": "printer print cups fax default",
     "defaults": "default programs standardprogramme browser mail e-mail file manager terminal mimeapps "
                 "startup autostart login",
@@ -3426,7 +3427,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                      sheet="above")
 
         def present(results):
-            snapshot, profiles, wired = results
+            snapshot, profiles, wired, guard = results
             if isinstance(snapshot, Exception):
                 self._text("Wi-Fi radio/scan unavailable: " + str(snapshot),
                            css="ricespice-note")
@@ -3668,7 +3669,9 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             else:
                 for profile in profiles:
                     profile_row(profile)
-            if self.luna:
+            if self.page != "wifi":
+                switches.firewall_section(self, guard)
+            if self.luna or self.page != "wifi":
                 self._text("Advanced network tools", css="ricespice-section")
             if backend.external_tool("connections") is not None:
                 self._button("Advanced certificate/VPN settings (NetworkManager)…",
@@ -3690,7 +3693,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
 
             return (safe(lambda: backend.wifi_snapshot(rescan=rescan)),
                     safe(backend.connection_profiles),
-                    safe(network_details.wired_devices))
+                    safe(network_details.wired_devices), switches.read_firewall())
 
         self._background(collect, present)
 
@@ -5779,6 +5782,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         if page == "input":
             self._touch_section()
             self._controller_section()
+            switches.gestures_section(self)
         combos = {}
         section_flag = "input_enabled" if page == "input" else "accessibility_enabled"
         for key, description, choices in options:
@@ -6005,10 +6009,12 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                     cr.show_text(f"{lw}×{lh} ({sc:g}×{rot_note})")
                 return False
 
-            preview.connect("draw", _draw_preview)
-            self.content.pack_start(preview, False, False, 4)
+            mirrored = display_mirror.find(outputs, display_power.primary())
+            if not mirrored:
+                preview.connect("draw", _draw_preview)
+                self.content.pack_start(preview, False, False, 4)
 
-            if len(outputs) >= 2:
+            if len(outputs) >= 2 and not mirrored:
                 arrange = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
 
                 def _arrange(horizontal: bool):
@@ -6041,6 +6047,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                 self.content.pack_start(arrange, False, False, 2)
 
             if len(connectors) >= 2:
+                self._monitor_mirror(outputs, mirrored)
                 self._monitor_use(connectors)
 
             rot_labels = (
@@ -6050,7 +6057,8 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                 ("270", _("Rotated 270°")),
             )
 
-            for output in outputs:
+            # A copy takes its size from the original: nothing to choose there.
+            for output in () if mirrored else outputs:
                 self._text(output.name, css="ricespice-section")
                 density = wayland_displays.ppi(output)
                 eff = wayland_displays.logical_size(output.current_mode, output.scale, output.transform)
@@ -6386,6 +6394,29 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
 
         self._background(load, present)
 
+    def _monitor_mirror(self, outputs, mirrored):
+        """Show the same picture on every monitor, or give each its own again."""
+        self._text("Mirror screens", css="ricespice-section")
+        active = {out.name for out in outputs}
+
+        def attempt(source):
+            self._background(lambda: display_power.begin(active, source),
+                             self._display_confirmation)
+
+        if mirrored:
+            self._text(_("{} repeats the picture of {}. Size and position are chosen "
+                         "automatically; end the mirroring to change them yourself.").format(
+                             ", ".join(mirrored[1]), mirrored[0]), css="ricespice-note")
+            self._button("Stop mirroring", lambda: attempt(""))
+        elif len(outputs) < 2:
+            self._text("Turn on a second monitor first.", css="ricespice-note")
+        else:
+            source = display_mirror.original(outputs, display_power.primary())
+            self._text(_("Every monitor shows what {} shows, for example on a projector. "
+                         "Black bars appear where the shapes differ.").format(source),
+                       css="ricespice-note")
+            self._button("Show the same picture on all monitors", lambda: attempt(source))
+
     def _monitor_use(self, connectors):
         """Which connected monitors are on, and which one carries the panel."""
         active = {item.name for item in connectors if item.enabled}
@@ -6670,6 +6701,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
 
         self._background(backend.power_snapshot, present)
         self._energy_policy()
+        switches.game_mode_section(self)
         if self.luna:
             self._text("Lock or stand by now", css="ricespice-section")
         self._text("Lock the current desktop or request a system suspend.",
@@ -6779,6 +6811,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         self._background(backend.power_snapshot, present)
         self._meridian_renderer_card()
         self._energy_policy()
+        switches.game_mode_section(self)
         actions = self._meridian_card("Lock or stand by now")
         lock_btn = self.Gtk.Button(label=_("Lock Screen"))
         lock_btn.connect("clicked", lambda _b: self._background(

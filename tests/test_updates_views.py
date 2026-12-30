@@ -209,6 +209,7 @@ def test_meridian_shows_the_pending_updates_and_the_empty_state(monkeypatch):
 
     pending = [ricecooker.Update("htop;3;amd64;main", "htop", "3", "amd64", "main", "normal", "")]
     for updates, expected in ((pending, "htop"), ([], "Your software is up to date")):
+        monkeypatch.setattr(updates_views, "firmware_section", lambda _win: None)
         monkeypatch.setattr(ricecooker, "check", lambda refresh=True, _u=updates, **_k: _u)
         win = Window()
         updates_views._render_meridian(win, {"distro": {"pretty_name": "Test"}, "backends": []})

@@ -25,7 +25,7 @@ if not __package__:  # Independent worker launched from an installed checkout.
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from ricebowl import display_guard as guard
-from ricebowl.de import display_presets, preferences, wayland_displays
+from ricebowl.de import display_mirror, display_presets, preferences, wayland_displays
 
 
 _OFF_FILE = "ricespice-displays-off.json"
@@ -112,6 +112,56 @@ def _switch(wanted: set[str], environ=None) -> None:
         raise RuntimeError("Monitor change could not be verified")
 
 
+def _arrange(wanted: set[str], mirror: str | None) -> None:
+    found = display_mirror.find(wayland_displays.inventory(), primary())
+    # A copy left alone would keep the odd place and scale of a copy.
+    if mirror is not None or (found and found[0] not in wanted):
+        _extend()
+    _switch(wanted)
+    if mirror:
+        _mirror(mirror, wanted)
+
+
+def _repeat(name: str, mode: str, scale: float, position: tuple[int, int],
+            environ=None) -> None:
+    """Switch a monitor off and on again, now on the place of another one."""
+    if name in _enabled(environ):
+        _disable(name, environ)
+    wayland_displays._run(("--output", name, "--on", "--mode", mode, "--scale", str(scale),
+                           "--pos", f"{position[0]},{position[1]}", "--transform", "normal"),
+                          environ)
+
+
+def _mirror(source: str, wanted: set[str], environ=None) -> None:
+    """Let every other wanted monitor show what ``source`` shows."""
+    for name in sorted(wanted - {source}):
+        outputs = {out.name: out for out in wayland_displays.inventory(environ)}
+        mode, scale, position = display_mirror.place(outputs[source], outputs[name])
+        _repeat(name, mode, scale, position, environ)
+        shown = {out.name: out for out in wayland_displays.inventory(environ)}
+        if name not in shown or not wayland_displays._matches(
+                name, mode, scale, position, "normal"):
+            raise RuntimeError("Mirroring could not be verified")
+
+
+def _extend(environ=None) -> None:
+    """Give every repeating monitor its own place again, to the right."""
+    found = display_mirror.find(wayland_displays.inventory(environ), primary())
+    for name in found[1] if found else ():
+        rest = [entry for entry in _layout(environ) if entry["name"] != name]
+        mode = next(entry["mode"] for entry in _layout(environ) if entry["name"] == name)
+        wayland_displays._set(name, mode, 1.0, (_right_edge(rest), 0), environ)
+
+
+def settle_mirrors(environ=None) -> None:
+    """After a layout was put back in any order: the original comes first."""
+    outputs = wayland_displays.inventory(environ)
+    found = display_mirror.find(outputs, primary())
+    for out in outputs:
+        if found and out.name in found[1]:
+            _repeat(out.name, out.current_mode, out.scale, out.position, environ)
+
+
 def _restore(baseline: list[dict]) -> None:
     before = {entry["name"] for entry in baseline}
     known = {item.name: item.enabled for item in connectors()}
@@ -127,10 +177,14 @@ def _restore(baseline: list[dict]) -> None:
         for name in known.keys() - before:
             if known[name]:
                 _disable(name)
+    settle_mirrors()
 
 
-def begin(wanted: set[str]) -> guard.DisplayChange:
-    """Try the given set of active monitors; never commits by itself."""
+def begin(wanted: set[str], mirror: str | None = None) -> guard.DisplayChange:
+    """Try the given set of active monitors; never commits by itself.
+
+    ``mirror`` names the monitor all others repeat; "" ends the mirroring.
+    """
     wanted = {_name(name) for name in wanted}
     current = connectors()
     known = {item.name for item in current}
@@ -138,11 +192,13 @@ def begin(wanted: set[str]) -> guard.DisplayChange:
         raise ValueError("At least one monitor must stay on")
     if not wanted <= known:
         raise ValueError("Monitor is no longer connected")
-    if wanted == {item.name for item in current if item.enabled}:
+    if mirror and (_name(mirror) not in wanted or len(wanted) < 2):
+        raise ValueError("Mirroring needs two monitors")
+    if mirror is None and wanted == {item.name for item in current if item.enabled}:
         raise ValueError("Monitor settings are already selected")
     change = guard.DisplayChange(secrets.token_hex(16), wayland_displays.runtime_root())
     guard._write_new(guard._request_path(change), {
-        "version": 1, "baseline": _layout(), "wanted": sorted(wanted)})
+        "version": 1, "baseline": _layout(), "wanted": sorted(wanted), "mirror": mirror})
     try:
         subprocess.Popen((sys.executable, str(Path(__file__).resolve()), "--worker",
                           str(change.root), change.token), stdin=subprocess.DEVNULL,
@@ -154,13 +210,13 @@ def begin(wanted: set[str]) -> guard.DisplayChange:
     return change
 
 
-def _request(change: guard.DisplayChange) -> tuple[list[dict], set[str]]:
+def _request(change: guard.DisplayChange) -> tuple[list[dict], set[str], str | None]:
     path = guard._request_path(change)
     if path.is_symlink() or path.stat().st_size > 4096:
         raise ValueError("Unsafe monitor request")
     record = json.loads(path.read_text(encoding="utf-8"),
                         object_pairs_hook=guard._unique_record)
-    if (type(record) is not dict or set(record) != {"version", "baseline", "wanted"}
+    if (type(record) is not dict or set(record) - {"mirror"} != {"version", "baseline", "wanted"}
             or type(record["version"]) is not int or record["version"] != 1
             or type(record["baseline"]) is not list or type(record["wanted"]) is not list):
         raise ValueError("Unsupported monitor request")
@@ -174,13 +230,14 @@ def _request(change: guard.DisplayChange) -> tuple[list[dict], set[str]]:
         plain = {key: value for key, value in entry.items() if key != "transform"}
         baseline.append({**display_presets._validated([plain])[0], "transform": transform})
     wanted = {_name(name) for name in record["wanted"]}
-    if not baseline or not wanted:
+    mirror = record.get("mirror")
+    if not baseline or not wanted or (mirror and _name(mirror) not in wanted):
         raise ValueError("Invalid monitor request")
-    return baseline, wanted
+    return baseline, wanted, mirror
 
 
 def run_worker(change: guard.DisplayChange) -> int:
-    baseline, wanted = _request(change)
+    baseline, wanted, mirror = _request(change)
     lock_fd = os.open(change.root / "change.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
     with os.fdopen(lock_fd, "rb") as lock:
         try:
@@ -202,7 +259,7 @@ def run_worker(change: guard.DisplayChange) -> int:
         kept = False
         try:
             guard._write_state(change, "starting", "Trying new monitor settings")
-            _switch(wanted)
+            _arrange(wanted, mirror)
             guard._write_state(change, "pending", "Confirm within 18 seconds or rollback")
             deadline = time.monotonic() + guard.TIMEOUT_SECONDS
             while time.monotonic() < deadline and not stopped[0]:

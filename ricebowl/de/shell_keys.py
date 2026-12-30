@@ -19,6 +19,8 @@ from . import energy_policy, luna_hotkeys, meridian_settings
 # Same keys and shell commands as Luna's function row: one source, one behaviour.
 FN_ROW = tuple((key, "riceplate-native --desktop-command " + request)
                for key, request in luna_hotkeys._SHORTCUTS if key.startswith("XF86"))
+# riceplate-native presses these for a swipe with three fingers; no keyboard has them.
+SWIPES = (("XF86Launch8", "left"), ("XF86Launch9", "right"))
 # Alt+arrows is Back/Forward in browsers and file managers; Alt+F3 starts a tool that
 # RiceBowl does not ship.
 MASKED = ("A-F3", "A-Left", "A-Right", "A-Up", "A-Down")
@@ -54,10 +56,18 @@ def _shared(cli: str) -> list[ET.Element]:
     power = energy_policy.power_key_command(energy_policy.load()[0])
     if power:
         rows.append(_execute(POWER_KEY, power.replace("ricebowl de", f"{cli} de", 1)))
+    rows += [_swipe(key, to) for key, to in SWIPES]
     return rows + [_mask(key) for key in MASKED]
 
 
-_SHARED_KEYS = {key for key, _command in FN_ROW} | {"XF86Tools", "XF86Display", "W-v", POWER_KEY, *MASKED}
+def _swipe(key: str, to: str) -> ET.Element:
+    binding = ET.Element("keybind", key=key)
+    ET.SubElement(binding, "action", name="GoToDesktop", to=to, wrap="no")
+    return binding
+
+
+_SHARED_KEYS = {key for key, _command in FN_ROW} | {"XF86Tools", "XF86Display", "W-v", POWER_KEY,
+                *(key for key, _to in SWIPES), *MASKED}
 
 
 def _is_ours(binding: ET.Element, rice: str) -> bool:

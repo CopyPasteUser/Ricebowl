@@ -16,17 +16,26 @@ import stat
 import subprocess
 import sys
 import time
+from dataclasses import replace
 from pathlib import Path
 
 if not __package__:  # Independent worker launched from an installed checkout.
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from ricebowl import display_guard as guard
-from ricebowl.de import display_power, display_presets, wayland_displays
+from ricebowl.de import display_mirror, display_power, display_presets, wayland_displays
 
 
 def _by_name(entries: list[dict]) -> dict[str, dict]:
     return {entry["name"]: entry for entry in entries}
+
+
+def _copies(target: list[dict], current: dict[str, wayland_displays.Output]) -> tuple[str, ...]:
+    """The monitors that only repeat another one in the wanted layout."""
+    wanted = [replace(current[entry["name"]], current_mode=entry["mode"], scale=entry["scale"],
+                      position=(entry["x"], entry["y"])) for entry in target]
+    found = display_mirror.find(wanted, display_power.primary())
+    return found[1] if found else ()
 
 
 def plan(saved: list[dict], outputs: tuple[wayland_displays.Output, ...]
@@ -38,8 +47,11 @@ def plan(saved: list[dict], outputs: tuple[wayland_displays.Output, ...]
             or _by_name(target).keys() != _by_name(baseline).keys()):
         raise ValueError("Saved layout does not match the connected enabled monitors")
     current = {output.name: output for output in outputs}
+    copies = _copies(target, current)
     for entry in target:
         actual = current[entry["name"]]
+        if entry["name"] in copies and entry["mode"] in actual.modes:
+            continue  # its scale follows from the monitor it repeats
         # Reuse the same advertised-mode / supported-scale checks as a single
         # guarded output trial. Never enable a disconnected monitor.
         wayland_displays._validated(entry["name"], entry["mode"], entry["scale"], outputs)
@@ -101,6 +113,8 @@ def apply_at_login(environ=None) -> LoginResult:
             touched.append(name)
             wayland_displays._set(name, wanted["mode"], wanted["scale"],
                                   (wanted["x"], wanted["y"]), environ)
+        if touched:
+            display_power.settle_mirrors(environ)
         if _by_name(display_presets.from_outputs(wayland_displays.inventory(environ))) != target:
             raise RuntimeError("the compositor did not report the saved layout")
     except (OSError, RuntimeError, ValueError) as exc:
@@ -207,6 +221,7 @@ def run_worker(change: guard.DisplayChange) -> int:
                 if not wayland_displays._matches(
                         name, wanted["mode"], wanted["scale"], (wanted["x"], wanted["y"])):
                     raise RuntimeError("Monitor restore could not be verified")
+            display_power.settle_mirrors()
             if not _is_layout(target, wayland_displays.inventory()):
                 raise RuntimeError("Full monitor layout does not match the preset")
             guard._write_state(change, "pending", "Confirm the entire layout within 18 seconds")
@@ -245,6 +260,7 @@ def run_worker(change: guard.DisplayChange) -> int:
                     except (OSError, RuntimeError, ValueError) as exc:
                         errors.append(f"{name}: {exc}")
                 try:
+                    display_power.settle_mirrors()
                     if not _is_layout(baseline, wayland_displays.inventory()):
                         errors.append("Original full monitor layout could not be verified")
                 except (OSError, RuntimeError, ValueError) as exc:

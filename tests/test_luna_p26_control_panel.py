@@ -135,10 +135,11 @@ def test_gtk_power_page_is_a_property_sheet_with_ac_and_battery_columns(monkeypa
     try:
         _pump(GLib)
         sheet = window._luna_sheet
-        assert sheet is not None and sheet["notebook"].get_n_pages() == 2
+        assert sheet is not None and sheet["notebook"].get_n_pages() == 3
         labels = [sheet["notebook"].get_tab_label_text(sheet["notebook"].get_nth_page(i))
-                  for i in range(2)]
-        assert [text.replace("_", "") for text in labels] == ["Energieschemas", "Erweitert"]
+                  for i in range(3)]
+        assert [text.replace("_", "") for text in labels] == [
+            "Energieschemas", "Spielemodus", "Erweitert"]
         texts = []
 
         def walk(widget):

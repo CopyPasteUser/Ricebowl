@@ -47,6 +47,7 @@ PROPERTY_SHEETS: dict[str, dict] = {
                  ("keyboard", "Keyboard"), ("controller", "Controller")),
         "sections": {
             "Game controller": "controller",
+            "Touchpad gestures": "devices",
             "Mouse pointer speed": "pointer",
             "Touchpad pointer speed": "devices",
             "TrackPoint pointer speed": "devices",
@@ -56,9 +57,10 @@ PROPERTY_SHEETS: dict[str, dict] = {
     },
     "power": {
         "title": "Power Options Properties",
-        "tabs": (("schemes", "Power Schemes"), ("advanced", "Advanced")),
+        "tabs": (("schemes", "Power Schemes"), ("game", "Game mode"), ("advanced", "Advanced")),
         "sections": {
             "Energy profile": "schemes",
+            "Game mode": "game",
             "Settings for this power scheme": "schemes",
             "When the computer is idle": "advanced",
             "When the lid or power button is used": "advanced",
@@ -107,8 +109,9 @@ PROPERTY_SHEETS: dict[str, dict] = {
     "network": {
         "title": "Network Connections",
         "tabs": (("wifi", "Wireless"), ("profiles", "Connections"), ("vpn", "VPN"),
-                 ("advanced", "Advanced")),
+                 ("firewall", "Firewall"), ("advanced", "Advanced")),
         "sections": {
+            "Firewall": "firewall",
             "Wi-Fi radio": "wifi",
             "Visible networks": "wifi",
             "VPN": "vpn",
@@ -145,9 +148,10 @@ PROPERTY_SHEETS: dict[str, dict] = {
     },
     "updates": {
         "title": "Automatic Updates Properties",
-        "tabs": (("pending", "Updates"), ("install", "Automatic Updates"), ("software", "Software")),
+        "tabs": (("pending", "Updates"), ("firmware", "Firmware"), ("install", "Automatic Updates"), ("software", "Software")),
         "sections": {
             "System updates": "pending",
+            "Firmware": "firmware",
             "Automatic Updates": "install",
             "Install software": "software",
             "Update history": "software",

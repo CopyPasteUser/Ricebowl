@@ -82,7 +82,7 @@ class DisplayRestoreTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as runtime:
             change = self._change(runtime)
-            with mock.patch.object(wayland_displays, "inventory", side_effect=lambda: layout(state)), \
+            with mock.patch.object(wayland_displays, "inventory", side_effect=lambda *_env: layout(state)), \
                  mock.patch.object(wayland_displays, "_set", side_effect=set_output), \
                  mock.patch.object(wayland_displays.time, "monotonic", side_effect=(0, 19)):
                 self.assertEqual(display_restore.run_worker(change), 1)
@@ -104,7 +104,7 @@ class DisplayRestoreTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as runtime:
             change = self._change(runtime)
-            with mock.patch.object(wayland_displays, "inventory", side_effect=lambda: layout(state)), \
+            with mock.patch.object(wayland_displays, "inventory", side_effect=lambda *_env: layout(state)), \
                  mock.patch.object(wayland_displays, "_set", side_effect=set_output):
                 self.assertEqual(display_restore.run_worker(change), 1)
             self.assertEqual(state, self.original)
@@ -120,7 +120,7 @@ class DisplayRestoreTests(unittest.TestCase):
                 if state == self.target:
                     display_guard._write_new(display_guard._keep_path(change), {"keep": True})
 
-            with mock.patch.object(wayland_displays, "inventory", side_effect=lambda: layout(state)), \
+            with mock.patch.object(wayland_displays, "inventory", side_effect=lambda *_env: layout(state)), \
                  mock.patch.object(wayland_displays, "_set", side_effect=set_output), \
                  mock.patch.dict("os.environ", {"RICEBOWL_DE_LIVE": "1"}), \
                  mock.patch("ricebowl.de.live.request", return_value={"ok": True}) as refreshed:
@@ -155,7 +155,7 @@ class DisplayRestoreTests(unittest.TestCase):
                             display_guard._write_new(
                                 display_guard._keep_path(change), {"keep": True})
                     with mock.patch.object(wayland_displays, "inventory",
-                                           side_effect=lambda: layout(state)), \
+                                           side_effect=lambda *_env: layout(state)), \
                          mock.patch.object(wayland_displays, "_set",
                                            side_effect=apply), \
                          mock.patch.dict("os.environ", {"RICEBOWL_DE_LIVE": "1"}), \
@@ -176,7 +176,7 @@ class DisplayRestoreTests(unittest.TestCase):
         state["HDMI-A-1"] = (ALT, 1.0, (1920, 0))
         with tempfile.TemporaryDirectory() as runtime:
             change = self._change(runtime)
-            with mock.patch.object(wayland_displays, "inventory", side_effect=lambda: layout(state)), \
+            with mock.patch.object(wayland_displays, "inventory", side_effect=lambda *_env: layout(state)), \
                  mock.patch.object(wayland_displays, "_set") as setter:
                 self.assertEqual(display_restore.run_worker(change), 1)
             setter.assert_not_called()

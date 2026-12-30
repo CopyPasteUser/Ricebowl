@@ -61,7 +61,6 @@ impl<H: Clone + PartialEq> ShowDesktop<H> {
         self.active = false;
     }
 
-    #[cfg(test)]
     pub(crate) fn active(&self) -> bool {
         self.active
     }

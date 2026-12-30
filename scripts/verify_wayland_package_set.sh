@@ -103,6 +103,8 @@ for i in "${!files[@]}"; do
             1:usr/share/xdg-desktop-portal/ricebowl-portals.conf|\
             1:usr/lib/systemd/user/ricebowl-session.target|\
             2:usr|2:usr/bin|2:usr/bin/riceplate-native|\
+            2:usr/lib|2:usr/lib/udev|2:usr/lib/udev/rules.d|\
+            2:usr/lib/udev/rules.d/70-ricebowl-touchpad.rules|\
             2:usr/share|2:usr/share/doc|2:usr/share/doc/ricebowl-riceplate-native|\
             2:usr/share/doc/ricebowl-riceplate-native/copyright|\
             2:usr/share/doc/ricebowl-riceplate-native/LiberationSans-LICENSE.txt) ;;
@@ -220,6 +222,7 @@ for required in \
     "$work/package-0/usr/lib/ricebowl-wayland/ricebowl/de/session.py" \
     "$work/package-1/usr/share/wayland-sessions/ricebowl.desktop" \
     "$work/package-2/usr/bin/riceplate-native" \
+    "$work/package-2/usr/lib/udev/rules.d/70-ricebowl-touchpad.rules" \
     "$work/package-2/usr/share/doc/ricebowl-riceplate-native/copyright" \
     "$work/package-2/usr/share/doc/ricebowl-riceplate-native/LiberationSans-LICENSE.txt"; do
     if [[ ! -f "$required" ]]; then

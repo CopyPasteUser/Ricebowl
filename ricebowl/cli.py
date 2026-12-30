@@ -34,7 +34,7 @@ def parser() -> argparse.ArgumentParser:
         "audio-devices", "audio-default",
         "recipes", "recipe-init", "recipe-import", "recipe-export", "recipe-current",
         "recipe-select", "recipe-restore", "taskotto-export",
-        "luna-sounds", "luna-sounds-on", "luna-sounds-off", "sound", "night-shift", "night-shift-toggle", "win10-chrome", "power",
+        "luna-sounds", "luna-sounds-on", "luna-sounds-off", "sound", "night-shift", "night-shift-toggle", "game-mode", "game-mode-on", "game-mode-off", "win10-chrome", "power",
         "support-bundle", "energy", "battery-watch", "screenshot", "screenshot-preview", "screenshot-annotate", "drive-watch", "drive-eject", "desktop-icon", "app-uninstall", "weather-refresh", "terminal", "fetch", "ricecooker-check", "ricecooker-install", "ricecooker-login", "ricecooker-rollback", "ricecooker-search", "ricecooker-install-pkg", "active-theme", "browser-theme", "welcome", "qa-rice", "clock", "color-picker", "font-viewer", "computer", "keyboard", "helper", "supervisor-helper"))
     de.add_argument("--resolutions", metavar="WXH,...",
                     help="de qa-rice: comma-separated resolutions (default 1024x768,1366x768,1920x1080)")
@@ -989,6 +989,19 @@ def main(argv: list[str] | None = None) -> int:
                 from .de import daily_tools
                 print(f"Night Shift: {'on' if night_shift.active() else 'off'}; "
                       f"saved schedule: {saved['mode']}; backend: {daily_tools.night_light_backend() or 'none'}")
+                return 0
+            if args.action in ("game-mode", "game-mode-on", "game-mode-off"):
+                if args.nested or args.recipe or args.panel != "waybar" or args.json:
+                    raise ValueError("de game-mode takes no other options")
+                from .de import game_mode
+                try:
+                    if args.action != "game-mode":
+                        for problem in game_mode.switch(args.action == "game-mode-on"):
+                            print(f"RiceBowl: Game mode: {problem}", file=sys.stderr)
+                except (game_mode.GameModeError, OSError) as exc:
+                    print(f"RiceBowl: Game mode: {exc}", file=sys.stderr)
+                    return 2
+                print(f"Game mode: {'on' if game_mode.active() else 'off'}")
                 return 0
             if args.action == "win10-chrome":
                 from .de import ten_chrome

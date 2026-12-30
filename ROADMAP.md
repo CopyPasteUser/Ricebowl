@@ -38,6 +38,8 @@ Nothing below is inferred from CI when it needs a real device.
 - [ ] Monitor and HDMI hot-plug, suspend/resume.
 - [ ] A real game controller (USB and Bluetooth), also next to a running game and Steam;
   a live wallpaper over a full day on battery.
+- [ ] Mirroring on a real projector, swipes on a real touchpad, a real firmware update,
+  and the firewall switch with the real password prompt.
 - [ ] Live checks of the 19 Dec batch: Cobalt Task View, Meridian lock screen,
   Print key → area capture, VPN section, Cobalt shut down/restart, desktop
   item menus and "Change icon…", Meridian widgets, RiceCooker install with the
@@ -114,8 +116,7 @@ Nothing below is inferred from CI when it needs a real device.
   Composer templates (`scripts/smoke_sg4_imported_rices_labwc.sh`).
 - [x] Settings that were missing for 1.0, done 22 December 2026 (tested with
   virtual screens and simulated services; device checks open under §1):
-  - monitor on/off, external only and primary monitor (mirroring is not
-    possible with labwc alone);
+  - monitor on/off, external only and primary monitor;
   - forget a Wi-Fi network, join a hidden one;
   - IP, DNS and Ethernet details;
   - Bluetooth pairing with a PIN or confirmation;

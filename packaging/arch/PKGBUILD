@@ -39,6 +39,8 @@ optdepends=(
   'swaybg: wallpaper backend'
   'ffmpeg: live wallpapers (video and GIF)'
   'brightnessctl: brightness keys'
+  'fwupd: firmware updates in Settings'
+  'ufw: firewall switch in Settings'
   'wlr-randr: display configuration'
   'blueman: Bluetooth management UI'
   'network-manager-applet: network tray icon and Wi-Fi passwords'
@@ -97,6 +99,8 @@ package() {
   done
   install -Dm755 components/riceplate-wayland/target/release/riceplate-native \
     "$pkgdir/usr/bin/riceplate-native"
+  install -Dm644 packaging/wayland/70-ricebowl-touchpad.rules \
+    "$pkgdir/usr/lib/udev/rules.d/70-ricebowl-touchpad.rules"
 
   # Login session, recovery session, portal selection, systemd user target
   install -Dm644 packaging/wayland/ricebowl.desktop \
