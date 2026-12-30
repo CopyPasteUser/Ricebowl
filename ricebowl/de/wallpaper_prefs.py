@@ -4,6 +4,8 @@ Stores an optional user-selected wallpaper path and swaybg scaling mode under
 RiceBowl's private configuration directory (never touches XFCE or ~/.config).
 Every rice keeps its own picture, so a live switch brings back the one last
 used there. Version 1 of the file held one picture for all rices.
+The choice can also be a video or GIF, see ``live_wallpaper``; ``resolve`` and
+``for_recipe`` then return its still picture and ``video_for`` the video.
 """
 
 from __future__ import annotations
@@ -15,7 +17,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from . import preferences
+from . import live_wallpaper, preferences
 
 if TYPE_CHECKING:
     from .recipes import PanelRecipe
@@ -23,6 +25,7 @@ if TYPE_CHECKING:
 _FILE = "ricespice-wallpaper.json"
 MODES = ("fill", "fit", "stretch", "center", "tile")
 _EXTENSIONS = frozenset((".jpg", ".jpeg", ".png", ".webp"))
+MEDIA_EXTENSIONS = _EXTENSIONS | live_wallpaper.EXTENSIONS
 _MAX_BYTES = 32 * 1024 * 1024
 BUNDLED_DIR = Path(__file__).resolve().parents[2] / "assets" / "wallpapers"
 
@@ -80,9 +83,13 @@ def _validate_image(path: str | Path) -> Path:
     if not raw.is_absolute():
         raise ValueError("Wallpaper path must be absolute")
     resolved = raw.resolve(strict=True)
-    if not resolved.is_file() or resolved.suffix.lower() not in _EXTENSIONS:
-        raise ValueError("Wallpaper must be a PNG, JPEG or WebP image file")
+    if not resolved.is_file() or resolved.suffix.lower() not in MEDIA_EXTENSIONS:
+        raise ValueError("Wallpaper must be a PNG, JPEG or WebP image, a video or a GIF")
     size = resolved.stat().st_size
+    if live_wallpaper.is_video(resolved):
+        if not 0 < size <= live_wallpaper.MAX_BYTES:
+            raise ValueError("Wallpaper video is empty or larger than 2 GB")
+        return resolved
     if size <= 0 or size > _MAX_BYTES:
         raise ValueError("Wallpaper file is empty or larger than 32 MB")
     return resolved
@@ -169,6 +176,9 @@ def save(path: str | Path | None, mode: str = "fill", *, dynamic: bool = False,
         raise ValueError("dynamic must be a boolean")
     entry = None if path is None else {
         "path": str(_validate_image(path)), "mode": mode, "dynamic": dynamic}
+    if entry is not None and live_wallpaper.is_video(entry["path"]):
+        # Tells now, not at the next login, that a file cannot be played.
+        live_wallpaper.poster(entry["path"])
     rice = rice or running_rice()
     _shared, rices = _read()
     rices = {name: value for name, value in rices.items() if name != rice}
@@ -184,6 +194,9 @@ def resolve(default_path: Path, *, dark: bool | None = None,
     override = load(rice)
     if override is not None:
         chosen = Path(override["path"])
+        if live_wallpaper.is_video(chosen):
+            still = live_wallpaper.still(chosen)
+            return (still, override["mode"]) if still is not None else (default_path, "fill")
         if override.get("dynamic") and dark is not None:
             pair = DYNAMIC_PAIRS.get(chosen.stem)
             if pair is not None:
@@ -195,6 +208,14 @@ def resolve(default_path: Path, *, dark: bool | None = None,
                         break
         return chosen, override["mode"]
     return default_path, "fill"
+
+
+def video_for(rice: str | None = None) -> Path | None:
+    """The video ``rice`` plays as its wallpaper, or None for a still picture."""
+    override = load(rice)
+    if override is None or not live_wallpaper.is_video(override["path"]):
+        return None
+    return Path(override["path"])
 
 
 def for_recipe(recipe: PanelRecipe, env: Mapping[str, str] | None = None) -> tuple[Path, str]:

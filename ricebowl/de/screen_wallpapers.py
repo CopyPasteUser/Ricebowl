@@ -8,6 +8,8 @@ import os
 import subprocess
 from pathlib import Path
 
+from . import live_wallpaper, wallpaper_prefs
+
 
 def config_path() -> Path:
     base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
@@ -39,7 +41,7 @@ def outputs() -> list:
     return [(o["name"], f"{o['name']}  ({o.get('model') or 'Display'})") for o in active]
 
 
-def build(Gtk, translate=lambda text: text):
+def build(Gtk, translate=lambda text: text, report=lambda text: None):
     """Rows for the wallpaper settings page, or None with fewer than two displays."""
     try:
         screens = outputs()
@@ -49,10 +51,10 @@ def build(Gtk, translate=lambda text: text):
         return None
     grid = Gtk.Grid(row_spacing=8, column_spacing=10)
     pictures = Gtk.FileFilter()
-    pictures.set_name(translate("Images (PNG, JPEG, WebP)"))
-    for pattern in ("*.png", "*.jpg", "*.jpeg", "*.webp"):
-        pictures.add_pattern(pattern)
-        pictures.add_pattern(pattern.upper())
+    pictures.set_name(translate("Images, videos and GIFs"))
+    for extension in sorted(wallpaper_prefs.MEDIA_EXTENSIONS):
+        pictures.add_pattern("*" + extension)
+        pictures.add_pattern("*" + extension.upper())
     choices = load()
     for row, (name, label) in enumerate(screens):
         chooser = Gtk.FileChooserButton(title=label, action=Gtk.FileChooserAction.OPEN)
@@ -65,9 +67,20 @@ def build(Gtk, translate=lambda text: text):
 
         def chosen(widget, key=name):
             path = widget.get_filename()
-            if path:
-                choices[key] = path
-                save(choices)
+            if not path:
+                return
+            if live_wallpaper.is_video(path):
+                try:
+                    live_wallpaper.poster(path)
+                except ValueError as error:
+                    report(str(error))
+                    if key in choices:
+                        widget.set_filename(choices[key])
+                    else:
+                        widget.unselect_all()
+                    return
+            choices[key] = path
+            save(choices)
 
         def reset(_widget, key=name, button=chooser):
             button.unselect_all()

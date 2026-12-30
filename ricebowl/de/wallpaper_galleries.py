@@ -100,7 +100,7 @@ def scan(folder: str) -> Gallery:
                 if entry.is_dir(follow_symlinks=False):
                     if depth + 1 < _MAX_DEPTH:
                         pending.append((entry.path, depth + 1))
-                elif (os.path.splitext(entry.name)[1].lower() in wallpaper_prefs._EXTENSIONS
+                elif (os.path.splitext(entry.name)[1].lower() in wallpaper_prefs.MEDIA_EXTENSIONS
                         and entry.is_file()):
                     pictures.append(entry.path)
             except OSError:

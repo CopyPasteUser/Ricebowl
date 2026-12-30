@@ -59,9 +59,12 @@ Optional apps that follow the active rice. They also work without RiceBowl.
 
 ## Limits
 
-- Used daily on one laptop only (ThinkPad X1 Yoga, Linux Mint 22), with builds before 1.0.
-- Multiple monitors, Bluetooth PINs, hidden networks and IP/DNS settings were tested in
-  simulation only.
+- Used daily on two computers only: a laptop (ThinkPad X1 Yoga, Linux Mint 22, with builds
+  before 1.0) and, for several days, a PC with several monitors (Intel i7 7770, Radeon
+  RX 560). The owner reports that the PC runs well, without crashes.
+- Plugging monitors in and out while running, Bluetooth PINs, hidden networks and IP/DNS
+  settings were tested in simulation only. Game controllers were tested with simulated
+  input, not yet with a real controller.
 - Screens cannot be mirrored, and apps that draw their own title bar keep it.
 
 Details: [what was tested](RELEASE_1_0_GATES.md).

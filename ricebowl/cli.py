@@ -35,7 +35,7 @@ def parser() -> argparse.ArgumentParser:
         "recipes", "recipe-init", "recipe-import", "recipe-export", "recipe-current",
         "recipe-select", "recipe-restore", "taskotto-export",
         "luna-sounds", "luna-sounds-on", "luna-sounds-off", "sound", "night-shift", "night-shift-toggle", "win10-chrome", "power",
-        "support-bundle", "energy", "battery-watch", "screenshot", "screenshot-preview", "screenshot-annotate", "drive-watch", "drive-eject", "desktop-icon", "app-uninstall", "weather-refresh", "terminal", "fetch", "ricecooker-check", "ricecooker-install", "ricecooker-login", "ricecooker-search", "ricecooker-install-pkg", "active-theme", "browser-theme", "welcome", "qa-rice", "clock", "color-picker", "font-viewer", "computer", "keyboard", "helper", "supervisor-helper"))
+        "support-bundle", "energy", "battery-watch", "screenshot", "screenshot-preview", "screenshot-annotate", "drive-watch", "drive-eject", "desktop-icon", "app-uninstall", "weather-refresh", "terminal", "fetch", "ricecooker-check", "ricecooker-install", "ricecooker-login", "ricecooker-rollback", "ricecooker-search", "ricecooker-install-pkg", "active-theme", "browser-theme", "welcome", "qa-rice", "clock", "color-picker", "font-viewer", "computer", "keyboard", "helper", "supervisor-helper"))
     de.add_argument("--resolutions", metavar="WXH,...",
                     help="de qa-rice: comma-separated resolutions (default 1024x768,1366x768,1920x1080)")
     de.add_argument("--browser-op", choices=("status", "apply", "restore", "chromium"), default="status",
@@ -1194,6 +1194,17 @@ def main(argv: list[str] | None = None) -> int:
             if args.action == "font-viewer":
                 from .de import font_viewer
                 return font_viewer.launch()
+            if args.action == "ricecooker-rollback":
+                from .de import self_update, ui_catalog
+                try:
+                    result = self_update.rollback()
+                except self_update.SelfUpdateError as exc:
+                    print(f"RiceCooker: {ui_catalog.translate(str(exc))}", file=sys.stderr)
+                    return 2
+                print(json.dumps(result) if args.json else
+                      ", ".join(f"{name} {version}" for name, version in result.items())
+                      + " installed again; sign out and back in after going back with RiceBowl")
+                return 0
             if args.action in ("ricecooker-check", "ricecooker-install", "ricecooker-login"):
                 from .de import ricecooker
                 if args.action == "ricecooker-login":
@@ -1209,7 +1220,9 @@ def main(argv: list[str] | None = None) -> int:
                         result = ricecooker.install([u.package_id for u in updates])
                         print(json.dumps(result) if args.json else
                               f"Installed {result['installed']} updates"
-                              + ("; restart required" if result["reboot"] else ""))
+                              + ("; restart required" if result["reboot"] else "")
+                              + ("; sign out and back in to use the new RiceBowl"
+                                 if result.get("relogin") else ""))
                         return 0
                 except ricecooker.RiceCookerError as exc:
                     from .de import ui_catalog

@@ -21,7 +21,7 @@ from ricebowl import display_guard
 from . import media
 
 from . import settings_instance
-from . import touch_settings
+from . import controller_settings, touch_settings
 from . import audio_devices, clip, night_shift, rice_sounds, system_sounds, daily_settings, default_apps, keyboard_layout, language_prefs, shell_keys, display_power, display_presets, energy_policy, display_restore, network_details, network_enrollment, ricepop_i18n
 from . import notifications, preferences, recipes, luna_hotkeys, luna_panel_settings, luna_taskbar_settings
 from . import settings_backend as backend, wayland_displays, wallpaper_prefs, live, daily_tools
@@ -229,6 +229,8 @@ LUNA_CONTROL_CATEGORIES = (
 
 
 WORKING_TEXT = "Working with system services…"
+LIVE_WALLPAPER_NOTE = ("A video or GIF plays as a live wallpaper in a loop, without sound. "
+                       "It pauses while the desktop is covered or the screen is off.")
 
 
 _PROFILE_KIND_WORDS = {
@@ -5705,6 +5707,42 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             rot_row.pack_start(btn0, False, False, 0)
             self.content.pack_start(rot_row, False, False, 2)
 
+    def _controller_section(self):
+        """Game controllers as mouse and keyboard, with what is really connected."""
+        self._text("Game controller", css="ricespice-section")
+        toggle = self.Gtk.CheckButton(label=_("Use a game controller as mouse and keyboard"))
+        toggle.get_accessible().set_name(_("Use a game controller as mouse and keyboard"))
+        toggle.set_active(controller_settings.load())
+        self.content.pack_start(toggle, False, False, 0)
+        if controller_settings.command() is None:
+            toggle.set_sensitive(False)
+            self._text("This needs riceplate-native, which is not installed.",
+                       css="ricespice-note")
+        pads = controller_settings.connected()
+        for pad in pads:
+            status = "Connected: {}" if pad.readable else "No permission to read {}"
+            self.content.pack_start(
+                self._label(_(status).format(pad.name), css="ricespice-note"), False, False, 0)
+        if not pads:
+            self._text("No game controller is connected.", css="ricespice-note")
+        self._text("Left stick: pointer. Right stick: scroll. Bottom button (A): click and drag. "
+                   "Left button (X): right click. Top button (Y): Enter. Right button (B): Escape.",
+                   css="ricespice-note")
+        self._text("D-pad: arrow keys. Shoulder buttons: previous and next field. Start: start menu. "
+                   "Select: last window. Triggers: slower and faster pointer.",
+                   css="ricespice-note")
+        self._text("While a game, Steam or a browser uses the controller, "
+                   "it does not move the desktop.", css="ricespice-note")
+
+        def changed(_widget):
+            enabled = toggle.get_active()
+            self._background(
+                lambda: controller_settings.apply(enabled),
+                lambda _value: self._state("Game controller switched on" if enabled
+                                           else "Game controller switched off"))
+
+        toggle.connect("toggled", changed)
+
     def _preferences(self, page: str):
         live = page == "input" and self._live_input()
         if live:
@@ -5740,6 +5778,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         )
         if page == "input":
             self._touch_section()
+            self._controller_section()
         combos = {}
         section_flag = "input_enabled" if page == "input" else "accessibility_enabled"
         for key, description, choices in options:
@@ -6164,6 +6203,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             self._text("Choose a bundled original wallpaper or your own image file. "
                        "Changes apply immediately to this RiceBowl session and are remembered "
                        "for future logins.", css="ricespice-note")
+            self._text(LIVE_WALLPAPER_NOTE, css="ricespice-note")
             wp_override = wallpaper_prefs.load()
             bundled = wallpaper_prefs.bundled_wallpapers()
             wp_state = {
@@ -6177,7 +6217,12 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                 else _("Rice default"),
                 css="ricespice-note")
 
-            def _update_wp_thumb(img_path: str):
+            def _update_wp_thumb(chosen: str):
+                # A slow video still must not replace a newer choice.
+                self._wallpaper_still(chosen, lambda still: _show_wp_thumb(still)
+                                      if chosen == wp_state["path"] else None)
+
+            def _show_wp_thumb(img_path: str):
                 if not img_path or not Path(img_path).is_file():
                     wp_thumb.clear()
                     return
@@ -6227,7 +6272,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
 
             def _browse_wallpaper():
                 dialog = self.Gtk.FileChooserDialog(
-                    title=_("Choose wallpaper image"),
+                    title=_("Choose wallpaper"),
                     transient_for=self.window,
                     action=self.Gtk.FileChooserAction.OPEN,
                 )
@@ -6235,11 +6280,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                     _("Cancel"), self.Gtk.ResponseType.CANCEL,
                     _("Open"), self.Gtk.ResponseType.OK,
                 )
-                flt = self.Gtk.FileFilter()
-                flt.set_name(_("Images (PNG, JPEG, WebP)"))
-                for pat in ("*.png", "*.jpg", "*.jpeg", "*.webp", "*.PNG", "*.JPG", "*.JPEG", "*.WEBP"):
-                    flt.add_pattern(pat)
-                dialog.add_filter(flt)
+                dialog.add_filter(self._wallpaper_filter())
                 chosen = dialog.get_filename() if dialog.run() == self.Gtk.ResponseType.OK else None
                 dialog.destroy()
                 if chosen:
@@ -6287,7 +6328,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             wp_actions.pack_start(apply_wp_btn, False, False, 0)
             wp_actions.pack_start(reset_wp_btn, False, False, 0)
             self.content.pack_start(wp_actions, False, False, 0)
-            per_screen = screen_wallpapers.build(self.Gtk, _)
+            per_screen = screen_wallpapers.build(self.Gtk, _, self._state)
             if per_screen is not None:
                 self._text("Wallpaper per screen", css="ricespice-section")
                 self.content.pack_start(per_screen, False, False, 0)
@@ -8559,11 +8600,18 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         def show(path: str) -> None:
             name_label.set_text(_(wallpaper_prefs.label_for(path)) if path
                                 else _("Rice default"))
-            try:
-                preview.set_from_pixbuf(
-                    GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 320, 180, True))
-            except Exception:  # noqa: BLE001 - unreadable image: show nothing, not a fake
-                preview.clear()
+
+            def draw(still: str) -> None:
+                # A slow video still must not replace a newer choice.
+                if path != state["path"]:
+                    return
+                try:
+                    preview.set_from_pixbuf(
+                        GdkPixbuf.Pixbuf.new_from_file_at_scale(still, 320, 180, True))
+                except Exception:  # noqa: BLE001 - unreadable image: show nothing, not a fake
+                    preview.clear()
+
+            self._wallpaper_still(path, draw)
 
         def apply(reset: bool = False) -> None:
             path = None if reset else (state["path"] or None)
@@ -8585,6 +8633,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
 
         card.pack_start(preview, False, False, 6)
         card.pack_start(name_label, False, False, 0)
+        card.pack_start(self._label(_(LIVE_WALLPAPER_NOTE), css="ricespice-note"), False, False, 0)
         dyn_check = self.Gtk.CheckButton(label=_("Automatic light/dark wallpaper"))
         dyn_check.set_active(bool((wallpaper_prefs.load() or {}).get("dynamic", False)))
         dyn_check.connect("toggled", lambda _w: apply(False))
@@ -8600,10 +8649,15 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         def add_thumb(path: str, label: str) -> None:
             box = self.Gtk.Box(orientation=self.Gtk.Orientation.VERTICAL, spacing=2)
             image = self.Gtk.Image()
-            try:
-                image.set_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 112, 63, True))
-            except Exception:  # noqa: BLE001
-                image.set_from_icon_name("image-missing", self.Gtk.IconSize.DIALOG)
+
+            def draw(still: str) -> None:
+                try:
+                    image.set_from_pixbuf(
+                        GdkPixbuf.Pixbuf.new_from_file_at_scale(still, 112, 63, True))
+                except Exception:  # noqa: BLE001
+                    image.set_from_icon_name("image-missing", self.Gtk.IconSize.DIALOG)
+
+            self._wallpaper_still(path, draw)
             box.pack_start(image, False, False, 0)
             caption = self.Gtk.Label(label=label)
             caption.set_max_width_chars(14)
@@ -8654,16 +8708,11 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
 
         def browse() -> None:
             dialog = self.Gtk.FileChooserDialog(
-                title=_("Choose wallpaper image"), transient_for=self.window,
+                title=_("Choose wallpaper"), transient_for=self.window,
                 action=self.Gtk.FileChooserAction.OPEN)
             dialog.add_buttons(_("Cancel"), self.Gtk.ResponseType.CANCEL,
                                _("Open"), self.Gtk.ResponseType.OK)
-            flt = self.Gtk.FileFilter()
-            flt.set_name(_("Images (PNG, JPEG, WebP)"))
-            for pattern in ("*.png", "*.jpg", "*.jpeg", "*.webp"):
-                flt.add_pattern(pattern)
-                flt.add_pattern(pattern.upper())
-            dialog.add_filter(flt)
+            dialog.add_filter(self._wallpaper_filter())
             picked = dialog.get_filename() if dialog.run() == self.Gtk.ResponseType.OK else None
             dialog.destroy()
             if picked:
@@ -8688,7 +8737,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             show(path)
             apply()
 
-        per_screen = screen_wallpapers.build(self.Gtk, _)
+        per_screen = screen_wallpapers.build(self.Gtk, _, self._state)
         if per_screen is not None:
             self._meridian_card("Wallpaper per screen").pack_start(per_screen, False, False, 4)
 

@@ -171,3 +171,45 @@ def test_luna_updates_sheet_mnemonics_and_german():
         letters = [t.split("_", 1)[1][0].lower() for t in marked if "_" in t]
         assert len(letters) == len(labels)
         assert len(set(letters)) == len(letters), (lang, marked)
+
+
+def test_meridian_shows_the_pending_updates_and_the_empty_state(monkeypatch):
+    """The list card stayed hidden: show_all() skips a no_show_all widget."""
+    import pytest
+    try:
+        import gi
+        gi.require_version("Gtk", "3.0")
+        from gi.repository import GLib, Gtk
+    except (ImportError, ValueError) as exc:
+        pytest.skip(f"GTK unavailable: {exc}")
+    if not Gtk.init_check([])[0]:
+        pytest.skip("GTK cannot open a display")
+    from ricebowl.de.settings import RiceSpiceWindow
+
+    class Window:
+        _meridian_card = RiceSpiceWindow._meridian_card
+        _meridian_row = RiceSpiceWindow._meridian_row
+
+        def __init__(self):
+            self.Gtk, self.GLib = Gtk, GLib
+            self.content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+
+        def _text(self, *_a, **_k): pass
+        def _state(self, *_a, **_k): pass
+        def _show_content(self): self.content.show_all()
+        def _background(self, work, done): done(work())
+
+    def visible_labels(widget):
+        if not widget.get_visible():
+            return []
+        if isinstance(widget, Gtk.Label):
+            return [widget.get_text()]
+        children = widget.get_children() if isinstance(widget, Gtk.Container) else []
+        return [text for child in children for text in visible_labels(child)]
+
+    pending = [ricecooker.Update("htop;3;amd64;main", "htop", "3", "amd64", "main", "normal", "")]
+    for updates, expected in ((pending, "htop"), ([], "Your software is up to date")):
+        monkeypatch.setattr(ricecooker, "check", lambda refresh=True, _u=updates, **_k: _u)
+        win = Window()
+        updates_views._render_meridian(win, {"distro": {"pretty_name": "Test"}, "backends": []})
+        assert expected in visible_labels(win.content)

@@ -22,6 +22,12 @@ os.chmod(_runtime, 0o700)
 os.environ["XDG_RUNTIME_DIR"] = _runtime
 # Nor may a test write the developer's state, such as the time of the last update check.
 os.environ["XDG_STATE_HOME"] = os.path.join(_runtime, "state")
+# Nor the settings: a test that activated Luna once switched the look of the running desktop.
+os.environ["HOME"] = os.path.join(_runtime, "home")
+os.mkdir(os.environ["HOME"], 0o700)
+os.mkdir(os.path.join(os.environ["HOME"], ".config"), 0o700)
+for _name in ("XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME"):
+    os.environ.pop(_name, None)
 # No test may become root: recipe switches would rebuild the real boot splash.
 _bin = os.path.join(_runtime, "bin")
 os.mkdir(_bin)

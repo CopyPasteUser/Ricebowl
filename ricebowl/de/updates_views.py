@@ -38,6 +38,7 @@ _BACKEND_LABELS = {
     "xbps": "XBPS",
     "apt": "APT",
     "steamos": "SteamOS",
+    "riceware": "Riceware",
 }
 
 
@@ -95,6 +96,7 @@ def status_state(
     error: str | None = None,
     checking: bool = False,
     reboot_needed: bool = False,
+    relogin_needed: bool = False,
 ) -> dict[str, Any]:
     """Classify the updater state into a rice-neutral semantic record."""
     if error:
@@ -103,6 +105,8 @@ def status_state(
         return {"kind": "checking", "count": 0, "security_count": 0}
     if reboot_needed:
         return {"kind": "reboot", "count": len(updates or ()), "security_count": 0}
+    if relogin_needed:  # drawn like a pending restart, worded as signing out
+        return {"kind": "reboot", "relogin": True, "count": len(updates or ()), "security_count": 0}
     items = list(updates or ())
     sec = sum(1 for u in items if getattr(u, "kind", "normal") == "security")
     if sec:
@@ -158,7 +162,7 @@ def phantom_banner_texts(
         headline = "SIGNAL LOST // ERROR"
         accent = True
     elif kind == "reboot":
-        headline = "REBOOT REQUIRED"
+        headline = "RE-ENTRY REQUIRED // SIGN OUT" if state.get("relogin") else "REBOOT REQUIRED"
         accent = True
     elif kind == "security":
         headline = f"SECURITY ALERT // {sec} PATCHES"
@@ -187,7 +191,7 @@ def _headline_for_state(state: dict[str, Any]) -> str:
     if kind == "error":
         return _("Check failed: {}")
     if kind == "reboot":
-        return _("Restart required")
+        return _("Sign out and back in to use the new RiceBowl") if state.get("relogin") else _("Restart required")
     if kind == "security":
         if count == 1:
             return _("1 security update available")
@@ -784,7 +788,7 @@ def _render_win10(win, rc_status: dict[str, Any]) -> None:
             return False
         GLib.idle_add(update_ui)
 
-    def show_updates(updates, reboot_needed: bool = False) -> None:
+    def show_updates(updates, reboot_needed: bool = False, relogin_needed: bool = False) -> None:
         bar.hide()
         for box in (listing, actions):
             for child in box.get_children():
@@ -796,7 +800,7 @@ def _render_win10(win, rc_status: dict[str, Any]) -> None:
             updates_list: list = []
         else:
             updates_list = list(updates)
-            st = status_state(updates_list, reboot_needed=reboot_needed)
+            st = status_state(updates_list, reboot_needed=reboot_needed, relogin_needed=relogin_needed)
             icon_state["kind"] = st["kind"]
             icon.queue_draw()
             headline.set_text(_headline_for_state(st))
@@ -873,7 +877,8 @@ def _render_win10(win, rc_status: dict[str, Any]) -> None:
             return
         win._background(
             lambda: _safe_run(lambda: ricecooker.check(refresh=False)),
-            lambda ups: show_updates(ups, reboot_needed=bool(result.get("reboot"))),
+            lambda ups: show_updates(ups, reboot_needed=bool(result.get("reboot")),
+                                     relogin_needed=bool(result.get("relogin"))),
         )
 
     win._text("Automatic checks", css="ricespice-section")
@@ -1077,6 +1082,8 @@ def _render_luna(win, rc_status: dict[str, Any]) -> None:
         message = _("{} updates installed.").format(result["installed"])
         if result["reboot"]:
             message += " " + _("Restart the computer to finish.")
+        elif result.get("relogin"):
+            message += " " + _("Sign out and back in to use the new RiceBowl") + "."
         win._background(lambda: _safe_run(lambda: ricecooker.check(refresh=False)),
                         lambda ups: (show_updates(ups), status.set_text(message)))
 
@@ -1187,7 +1194,7 @@ def _render_meridian(win, rc_status: dict[str, Any]) -> None:
             return False
         GLib.idle_add(update_ui)
 
-    def show_updates(updates, reboot_needed: bool = False) -> None:
+    def show_updates(updates, reboot_needed: bool = False, relogin_needed: bool = False) -> None:
         bar.hide()
         for box in (listing, action_box):
             for child in box.get_children():
@@ -1199,19 +1206,21 @@ def _render_meridian(win, rc_status: dict[str, Any]) -> None:
             updates_list: list = []
         else:
             updates_list = list(updates)
-            st = status_state(updates_list, reboot_needed=reboot_needed)
+            st = status_state(updates_list, reboot_needed=reboot_needed, relogin_needed=relogin_needed)
             emblem_state["kind"] = st["kind"]
             emblem.queue_draw()
             headline.set_text(_headline_for_state(st))
             checked_lbl.set_text(format_checked_time(ricecooker.load_state()["checked"]))
+        # show_all() does nothing on a widget that is still marked no_show_all.
+        updates_card.set_no_show_all(False)
+        updates_card.show_all()
         if not updates_list:
-            updates_card.hide()
-            none_lbl = Gtk.Label(xalign=0, label=_("Your software is up to date"))
-            none_lbl.get_style_context().add_class("ricespice-note")
-            listing.pack_start(none_lbl, False, False, 4)
+            if not isinstance(updates, Exception):
+                none_lbl = Gtk.Label(xalign=0, label=_("Your software is up to date"))
+                none_lbl.get_style_context().add_class("ricespice-note")
+                listing.pack_start(none_lbl, False, False, 4)
             listing_scroll.set_min_content_height(32)
         else:
-            updates_card.show_all()
             listing_scroll.set_min_content_height(min(215, max(120, len(updates_list) * 34)))
             for u in updates_list[:100]:
                 row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
@@ -1271,7 +1280,8 @@ def _render_meridian(win, rc_status: dict[str, Any]) -> None:
             return
         win._background(
             lambda: _safe_run(lambda: ricecooker.check(refresh=False)),
-            lambda ups: show_updates(ups, reboot_needed=bool(result.get("reboot"))),
+            lambda ups: show_updates(ups, reboot_needed=bool(result.get("reboot")),
+                                     relogin_needed=bool(result.get("relogin"))),
         )
 
     auto_card = win._meridian_card("Automatic checks")
@@ -1383,7 +1393,7 @@ def _render_phantom(win, rc_status: dict[str, Any]) -> None:
             return False
         GLib.idle_add(update_ui)
 
-    def show_updates(updates, reboot_needed: bool = False) -> None:
+    def show_updates(updates, reboot_needed: bool = False, relogin_needed: bool = False) -> None:
         bar.hide()
         for box in (listing, actions):
             for child in box.get_children():
@@ -1394,7 +1404,7 @@ def _render_phantom(win, rc_status: dict[str, Any]) -> None:
             updates_list: list = []
         else:
             updates_list = list(updates)
-            st = status_state(updates_list, reboot_needed=reboot_needed)
+            st = status_state(updates_list, reboot_needed=reboot_needed, relogin_needed=relogin_needed)
             set_banner(st)
             status.set_text(_headline_for_state(st))
             checked_lbl.set_text(format_checked_time(ricecooker.load_state()["checked"]))
@@ -1460,7 +1470,8 @@ def _render_phantom(win, rc_status: dict[str, Any]) -> None:
             return
         win._background(
             lambda: _safe_run(lambda: ricecooker.check(refresh=False)),
-            lambda ups: show_updates(ups, reboot_needed=bool(result.get("reboot"))),
+            lambda ups: show_updates(ups, reboot_needed=bool(result.get("reboot")),
+                                     relogin_needed=bool(result.get("relogin"))),
         )
 
     win._text("Install software", css="ricespice-section")

@@ -1256,13 +1256,16 @@ class _LiveSwitch:
             if not wallpaper_binary:
                 raise LiveError("Wallpaper component (swaybg) is unavailable",
                                 code="component_unavailable")
-            from . import wallpaper_prefs
-            chosen_wp, wp_mode = wallpaper_prefs.for_recipe(recipes.load(self.active), self.env)
+            from . import live_wallpaper, wallpaper_prefs
+            shown = recipes.load(self.active)
+            chosen_wp, wp_mode = wallpaper_prefs.for_recipe(shown, self.env)
             if not chosen_wp.is_file():
                 raise LiveError("Selected wallpaper image is missing", code="component_unavailable")
             try:
                 new_wp = self.spawn(
-                    [wallpaper_binary, "--image", str(chosen_wp), "--mode", wp_mode],
+                    live_wallpaper.command(
+                        [wallpaper_binary, "--image", str(chosen_wp), "--mode", wp_mode],
+                        wallpaper_prefs.video_for(shown.recipe_id), self.which, self.env),
                     env=wallpaper_env(self.env))
             except OSError as exc:
                 raise LiveError("Could not start wallpaper renderer",
@@ -1293,7 +1296,7 @@ class _LiveSwitch:
             if token == self.active:
                 return {**self.status(), "changed": False}
             # Preflight *every* component before mutating the active compositor.
-            from . import wallpaper_prefs
+            from . import live_wallpaper, wallpaper_prefs
             if not self.nested:
                 wallpaper_prefs.adopt(self.active)
             wallpaper_path, wallpaper_mode = wallpaper_prefs.for_recipe(recipe, self.env)
@@ -1357,9 +1360,10 @@ class _LiveSwitch:
         try:
             if not self.nested:
                 pending_recovery = live_recovery.begin(token, digest, selection_before)
-            new_wallpaper = self.spawn([wallpaper_binary, "--image", str(wallpaper_path),
-                                        "--mode", wallpaper_mode], env=wallpaper_env(self.env),
-                                       stdin=subprocess.DEVNULL)
+            new_wallpaper = self.spawn(live_wallpaper.command(
+                [wallpaper_binary, "--image", str(wallpaper_path), "--mode", wallpaper_mode],
+                wallpaper_prefs.video_for(recipe.recipe_id), self.which, self.env),
+                env=wallpaper_env(self.env), stdin=subprocess.DEVNULL)
             new_panel = self._start_panel(token, recipe)
             self._await_panel_frame(new_panel)
             if new_wallpaper.poll() is not None:
@@ -1629,13 +1633,16 @@ def shell(
                             _await_accessibility_registry(env, which)
 
             swaybg = which("swaybg")
-            from . import wallpaper_prefs
+            from . import live_wallpaper, wallpaper_prefs
             from .recipes import load
-            wallpaper, wallpaper_mode = wallpaper_prefs.for_recipe(load(selected or "classic"), env)
+            shown = load(selected or "classic")
+            wallpaper, wallpaper_mode = wallpaper_prefs.for_recipe(shown, env)
             if swaybg and wallpaper.is_file():
                 wallpaper_tint.publish(wallpaper, env)
                 wallpaper_process = _spawn_optional_process(
-                    "wallpaper", [swaybg, "--image", str(wallpaper), "--mode", wallpaper_mode],
+                    "wallpaper", live_wallpaper.command(
+                        [swaybg, "--image", str(wallpaper), "--mode", wallpaper_mode],
+                        wallpaper_prefs.video_for(shown.recipe_id), which, env),
                     env=wallpaper_env(env), spawn=spawn, background=background)
             elif not swaybg:
                 # The wallpaper is drawn by swaybg, not by RicePlate. Never leave

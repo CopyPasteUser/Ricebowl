@@ -181,6 +181,18 @@ ROMANIAN: dict[str, str] = {
         "{package} face parte din sistem sau din RiceBowl și nu poate fi dezinstalat de aici.",
     "Removing it would also remove system packages: {list}.":
         "Eliminarea ar șterge și pachete de sistem: {list}.",
+    "The Riceware release pages could not be reached.":
+        "Paginile cu versiuni Riceware nu au putut fi accesate.",
+    "A Riceware release is incomplete or damaged; nothing was installed.":
+        "O versiune Riceware este incompletă sau deteriorată; nu s-a instalat nimic.",
+    "The Riceware update failed; the previous version was restored.":
+        "Actualizarea Riceware a eșuat; versiunea anterioară a fost restaurată.",
+    "The Riceware update failed.":
+        "Actualizarea Riceware a eșuat.",
+    "No earlier Riceware version is stored for going back.":
+        "Nu este salvată nicio versiune Riceware anterioară pentru revenire.",
+    "Sign out and back in to use the new RiceBowl":
+        "Deconectați-vă și conectați-vă din nou pentru a folosi noul RiceBowl",
     "Authorisation was refused or cancelled": "Autorizarea a fost refuzată sau anulată",
     "Another package manager is running; try again when it has finished":
         "Rulează alt manager de pachete; încercați din nou după ce termină",
@@ -717,6 +729,33 @@ ROMANIAN: dict[str, str] = {
         "Setările regionale sunt preluate din systemd-localed. Schimbarea limbii interfeței "
         "necesită pachete de limbă instalate și nu se face aici.",
     "Keyboard layout": "Aranjament tastatură",
+    "Game controller": "Controler de joc",
+    "Controller": "Controler",
+    "Use a game controller as mouse and keyboard":
+        "Folosește un controler de joc ca mouse și tastatură",
+    "This needs riceplate-native, which is not installed.":
+        "Pentru aceasta este nevoie de riceplate-native, care nu este instalat.",
+    "Connected: {}": "Conectat: {}",
+    "No permission to read {}": "Fără permisiune de a citi {}",
+    "No game controller is connected.": "Niciun controler de joc conectat.",
+    "Left stick: pointer. Right stick: scroll. Bottom button (A): click and drag. Left button (X): right click. Top button (Y): Enter. Right button (B): Escape.":
+        "Maneta stângă: cursor. Maneta dreaptă: derulare. Butonul de jos (A): clic și tragere. Butonul din stânga (X): clic dreapta. Butonul de sus (Y): Enter. Butonul din dreapta (B): Escape.",
+    "D-pad: arrow keys. Shoulder buttons: previous and next field. Start: start menu. Select: last window. Triggers: slower and faster pointer.":
+        "D-pad: taste săgeți. Butoanele de sus: câmpul anterior și următor. Start: meniul Start. Select: ultima fereastră. Declanșatoare: cursor mai lent și mai rapid.",
+    "While a game, Steam or a browser uses the controller, it does not move the desktop.":
+        "Cât timp un joc, Steam sau un browser folosește controlerul, acesta nu comandă desktopul.",
+    "Game controller switched on": "Controlerul de joc a fost activat",
+    "Game controller switched off": "Controlerul de joc a fost dezactivat",
+    "Startup apps": "Aplicații la pornire",
+    "Wallpaper per screen": "Imagine de fundal pe ecran",
+    "Refresh Focus assist state": "Reîmprospătează starea asistentului de concentrare",
+    "Night light unavailable": "Lumina de noapte nu este disponibilă",
+    "Night light schedule": "Programul luminii de noapte",
+    "Device specifications": "Specificațiile dispozitivului",
+    "Back": "Înapoi",
+    "Your computer is up to date": "Computerul este la zi",
+    "Shell menus, the Dock, Launchpad, RiceBowl window fades and GTK app animations change at once instead of animating. Third-party window movement remains owned by the compositor.":
+        "Meniurile, Dock-ul, Launchpad-ul, estomparea ferestrelor RiceBowl și animațiile aplicațiilor GTK se schimbă imediat, fără animație. Mișcarea ferestrelor altor programe rămâne controlată de compozitor.",
     "Touch and rotation": "Atingere și rotire",
     "Touch: tap clicks, holding for half a second right-clicks.":
         "Atingere: o atingere face clic, menținerea jumătate de secundă face clic dreapta.",
@@ -1139,8 +1178,14 @@ ROMANIAN: dict[str, str] = {
     "Stretch": "Întinde",
     "Center": "Centrat",
     "Tile": "Mozaic",
-    "Choose wallpaper image": "Alegeți imaginea de fundal",
+    "Choose wallpaper": "Alegeți fundalul",
     "Images (PNG, JPEG, WebP)": "Imagini (PNG, JPEG, WebP)",
+    "Images, videos and GIFs": "Imagini, videoclipuri și GIF-uri",
+    "A video or GIF plays as a live wallpaper in a loop, without sound. It pauses while the desktop is covered or the screen is off.":
+        "Un videoclip sau GIF rulează în buclă ca fundal animat, fără sunet. Se oprește cât timp desktopul este acoperit sau ecranul este stins.",
+    "Video wallpapers need ffmpeg. Install the ffmpeg package.":
+        "Fundalurile video au nevoie de ffmpeg. Instalați pachetul ffmpeg.",
+    "ffmpeg cannot play this video": "ffmpeg nu poate reda acest videoclip",
     "Browse image…": "Răsfoiește…",
     "Apply wallpaper now": "Aplică fundalul acum",
     "Use rice default": "Implicit din rice",
