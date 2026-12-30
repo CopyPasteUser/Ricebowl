@@ -9,7 +9,9 @@ and otherwise only when the owner opens the Updates page.
 
 Backends (see package_backends.py): apt through PackageKit (preferred there),
 pacman (``checkupdates``; never ``pacman -Sy``), dnf (``dnf check-update``) and
-Flatpak (user + system). A missing tool is reported with its reason, never as
+Flatpak (user + system). On SteamOS the whole read-only system image is
+checked and installed through Valve's ``atomupd-manager`` (polkit allows the
+active user, like the Steam client), never through pacman. A missing tool is reported with its reason, never as
 "no updates". Installing on pacman is always a full ``pacman -Syu`` (partial
 upgrades are unsupported on Arch).
 """
@@ -268,6 +270,23 @@ def _check_pacman(which, runner) -> list[Update]:
             for n, v in pb.parse_checkupdates(result.stdout)]
 
 
+def _check_steamos(which, runner) -> list[Update]:
+    if (failure := _tool_failure("atomupd-manager", which)):
+        raise failure
+    result = pb.run(["atomupd-manager", "check"], runner, 300)
+    if result.returncode != 0:
+        raise RiceCookerError(pb.first_line(result, "atomupd-manager check failed"))
+    try:
+        found = pb.parse_atomupd_check(result.stdout)
+    except ValueError as exc:
+        raise RiceCookerError(pb.first_line(result, str(exc))) from exc
+    if found is None:
+        return []
+    build, version = found
+    return [Update(f"@steamos;{build};{version};steamos", "SteamOS", version, build,
+                   "steamos", "important", f"SteamOS {version} (build {build})", "steamos")]
+
+
 def _check_dnf(which, runner) -> list[Update]:
     result = pb.run(["dnf", "check-update", "-q"], runner, 300)
     if result.returncode == 0:
@@ -364,6 +383,8 @@ def check(*, refresh: bool = True, progress: Callable[[int, str], None] | None =
                 updates += _check_xbps(which, runner)
             elif item.name == "flatpak":
                 updates += _check_flatpak(which, runner)
+            elif item.name == "steamos":
+                updates += _check_steamos(which, runner)
         except (OSError, subprocess.SubprocessError) as exc:
             problems.append(f"{item.display}: {exc}")
         except RiceCookerError as exc:
@@ -442,7 +463,8 @@ def install(package_ids: list[str], *, progress: Callable[[int, str], None] | No
     groups: dict[str, list[str]] = {}
     for package_id in package_ids:
         groups.setdefault(_id_backend(package_id), []).append(package_id)
-    if not set(groups) <= {"packagekit", "pacman", "dnf", "zypper", "apk", "xbps", "aur", "flatpak"}:
+    if not set(groups) <= {"packagekit", "pacman", "dnf", "zypper", "apk", "xbps", "aur", "flatpak",
+                           "steamos"}:
         raise RiceCookerError("Nothing valid to install")
     name_ok = lambda n: bool(n) and not n.startswith("-") and all(  # noqa: E731
         c.isalnum() or c in "._+-:@" for c in n)
@@ -477,6 +499,21 @@ def install(package_ids: list[str], *, progress: Callable[[int, str], None] | No
         result = pb.run([helper, "-Sua", "--noconfirm"], runner, 3600)
         if result.returncode != 0:
             raise RiceCookerError(pb.first_line(result, f"{helper} -Sua failed"))
+    if "steamos" in groups:
+        builds = {p.split(";")[1] for p in groups["steamos"]}
+        build = builds.pop() if len(builds) == 1 else ""
+        if not build or not all(c.isdigit() or c == "." for c in build):
+            raise RiceCookerError("Nothing valid to install")
+        if (failure := _tool_failure("atomupd-manager", which)):
+            raise failure
+        if progress:
+            progress(-1, "atomupd-manager update")
+        try:  # atomupd-daemon downloads and writes the inactive A/B slot; polkit allows the active user
+            result = pb.run(["atomupd-manager", "update", build], runner, 3600)
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise RiceCookerError(str(exc)) from exc
+        if result.returncode != 0:
+            raise RiceCookerError(pb.first_line(result, "atomupd-manager update failed"))
     if "flatpak" in groups:
         if (failure := _tool_failure("flatpak", which)):
             raise failure
@@ -497,7 +534,7 @@ def install(package_ids: list[str], *, progress: Callable[[int, str], None] | No
         remaining = check(refresh=False, env=env, which=which, runner=runner, release=release)
     except RiceCookerError:
         remaining = []
-    system = pb.system_backend(which, release)
+    system = "steamos" if pb.is_steamos(release) else pb.system_backend(which, release)
     return {"installed": len(package_ids), "remaining": len(remaining),
             "reboot": REBOOT_FLAG.exists() if system in (None, "apt")
             else pb.reboot_required(system, which=which, runner=runner)}

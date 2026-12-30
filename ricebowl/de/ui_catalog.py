@@ -203,6 +203,7 @@ GERMAN: dict[str, str] = {
     "dpkg is missing.": "dpkg fehlt.",
     "apt-get is missing.": "apt-get fehlt.",
     "Flatpak is not installed.": "Flatpak ist nicht installiert.",
+    "atomupd-manager (the SteamOS updater) is missing.": "atomupd-manager (der SteamOS-Updater) fehlt.",
     "pkexec (polkit) is missing, so administrator rights cannot be requested.":
         "pkexec (polkit) fehlt, daher können keine Administratorrechte angefordert werden.",
     "Last checked: {}": "Zuletzt geprüft: {}",

@@ -7,6 +7,8 @@ and callers must show it instead of reporting "no updates".
 
 System backends: ``apt`` (preferably driven through PackageKit by the callers),
 ``pacman`` and ``dnf``. ``flatpak`` is an additional, independent backend.
+On SteamOS the read-only system image is updated as a whole by Valve's
+``atomupd-manager`` (backend ``steamos``); pacman is never used there.
 """
 from __future__ import annotations
 
@@ -40,6 +42,7 @@ DISPLAY = {
     "xbps": "xbps",
     "aur": "AUR",
     "flatpak": "Flatpak",
+    "steamos": "SteamOS",
 }
 REQUIRED_TOOLS = {
     "apt": ("dpkg", "apt-get"),
@@ -49,6 +52,7 @@ REQUIRED_TOOLS = {
     "apk": ("apk",),
     "xbps": ("xbps-install", "xbps-query", "xbps-remove"),
     "flatpak": ("flatpak",),
+    "steamos": ("atomupd-manager",),
 }
 
 NO_BACKEND = ("No supported package manager (apt, pacman, dnf, zypper, apk, xbps) was found on this system.")
@@ -66,6 +70,7 @@ MISSING_REASONS = {
     "dpkg": "dpkg is missing.",
     "apt-get": "apt-get is missing.",
     "flatpak": "Flatpak is not installed.",
+    "atomupd-manager": "atomupd-manager (the SteamOS updater) is missing.",
     "pkexec": "pkexec (polkit) is missing, so administrator rights cannot be requested.",
 }
 
@@ -160,10 +165,15 @@ def backend(name: str, which=shutil.which) -> Backend:
                    if missing else "")
 
 
+def is_steamos(reader=None) -> bool:
+    """SteamOS: an immutable A/B image; pacman changes would be lost on update."""
+    return distro_info(reader)["id"] == "steamos"
+
+
 def detect(which=shutil.which, release=None) -> list[Backend]:
     """Every backend this system could use: the system manager (if any) plus Flatpak."""
     found = []
-    system = system_backend(which, release)
+    system = "steamos" if is_steamos(release) else system_backend(which, release)
     if system:
         found.append(backend(system, which))
     flat = backend("flatpak", which)
@@ -274,6 +284,23 @@ def parse_aur_updates(text: str) -> list[tuple[str, str]]:
 
 # ---------------------------------------------------------------- reboot checks
 
+STEAMOS_NO_UPDATE = "No update available"
+_STEAMOS_ID = re.compile(r"\bID:\s*([0-9][0-9.]*)")
+_STEAMOS_VERSION = re.compile(r"\bVersion:\s*([0-9][0-9A-Za-z.+_-]*)")
+
+
+def parse_atomupd_check(text: str) -> tuple[str, str] | None:
+    """``(buildid, version)`` from ``atomupd-manager check``; None when up to date."""
+    if STEAMOS_NO_UPDATE.lower() in text.lower():
+        return None
+    match = _STEAMOS_ID.search(text)
+    if not match:
+        raise ValueError("unrecognised atomupd-manager output")
+    build = match.group(1).rstrip(".")
+    version = _STEAMOS_VERSION.search(text)
+    return build, (version.group(1) if version else build)
+
+
 def kernel_modules_missing(uname=os.uname, exists=os.path.isdir) -> bool:
     """Arch: the running kernel's modules vanish when linux is upgraded; then reboot."""
     return not exists(f"/usr/lib/modules/{uname().release}")
@@ -283,6 +310,12 @@ def reboot_required(system: str | None, *, which=shutil.which, runner=subprocess
                     exists=os.path.exists, uname=os.uname, isdir=os.path.isdir) -> bool:
     if system == "apt":
         return bool(exists("/var/run/reboot-required"))
+    if system == "steamos" and which("atomupd-manager"):
+        try:
+            result = run(["atomupd-manager", "get-update-status"], runner, 60)
+        except (OSError, subprocess.SubprocessError):
+            return False
+        return result.returncode == 0 and result.stdout.strip() == "successful"
     if system in ("pacman", "apk", "xbps"):
         return kernel_modules_missing(uname, isdir)
     if system == "dnf" and which("dnf"):
