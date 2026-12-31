@@ -54,11 +54,27 @@ pub const PAGES: &[(&str, &str, &str)] = &[
     ("bluetooth", "Bluetooth & other devices", "bt headset"),
     ("printers", "Printers & scanners", "cups print drucker"),
     (
-        "trackpad",
-        "Mouse & touchpad",
-        "touchpad pointer scrolling maus",
+        "keyboard",
+        "Keyboard",
+        "input layout key repeat eingabe tastatur",
     ),
-    ("keyboard", "Keyboard", "shortcuts layout repeat tastatur"),
+    ("mouse", "Mouse", "pointer scrolling maus zeiger"),
+    ("touchpad", "Touchpad", "trackpad tap gestures gesten"),
+    (
+        "controller",
+        "Controller",
+        "gamecontroller gamepad joystick xbox playstation nintendo",
+    ),
+    (
+        "touch",
+        "Touchscreen",
+        "touch rotation stylus beruehrung drehung stift",
+    ),
+    (
+        "keybinds",
+        "Keyboard shortcuts",
+        "hotkeys tastenkombinationen kuerzel",
+    ),
     (
         "network",
         "Status",

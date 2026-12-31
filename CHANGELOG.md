@@ -1,5 +1,18 @@
 # RiceBowl changelog
 
+## Unreleased
+
+- **One place for input** in the settings of every rice: keyboard, mouse, touchpad,
+  controller, touchscreen and keyboard shortcuts, each drawn the way the rice works.
+  Meridian has a segmented control with sliders and switches, Cobalt a category "Input" with
+  one page per device, Phantom slanted numbered tabs, Luna the property sheet "Input" with
+  tabs (its shortcuts keep their own sheet). Search in the settings, in Spotlight and in the
+  Cobalt search finds each of them and opens the right place.
+- `ricebowl de settings --page` also accepts `mouse`, `touchpad`, `controller` and `touch`; the old
+  names still work.
+- Meridian's sliders have a round knob, and empty check boxes in Meridian and Luna are no
+  longer drawn as dark squares when the system theme is dark.
+
 ## 1.1.1 — windows in the corners (31 December 2026)
 
 - **Tile into corners** in Meridian, Phantom, Cobalt and Luna: Super+Up puts a window into

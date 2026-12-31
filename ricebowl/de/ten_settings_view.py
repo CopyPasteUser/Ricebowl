@@ -218,8 +218,7 @@ class Win10SettingsView:
         {"wallpaper": self._win10_background,
          "colors": self._win10_colors,
          "desktopicons": self._win10_desktop_icons,
-         "taskbar": self._win10_taskbar,
-         "keyboard": self._win10_keyboard}[name]()
+         "taskbar": self._win10_taskbar}[name]()
 
     def _win10_save(self, patch: dict[str, Any]) -> bool:
         try:
@@ -382,13 +381,7 @@ class Win10SettingsView:
         self._text("Right-click a taskbar button to pin an app to the taskbar or unpin it.",
                    css="ricespice-note")
 
-    def _win10_keyboard(self) -> None:
-        links = self._meridian_card()
-        button = self.Gtk.Button(label=_("Layout and key repeat"))
-        button.get_style_context().add_class("win10-link")
-        button.set_halign(self.Gtk.Align.START)
-        button.connect("clicked", lambda _b: self.show_page("trackpad"))
-        links.pack_start(button, False, False, 0)
+    def _win10_shortcuts(self) -> None:
         card = self._meridian_card("Shortcuts of this rice")
         for label, keys in ten_hotkeys.shortcut_list():
             value = self.Gtk.Label(label=keys)

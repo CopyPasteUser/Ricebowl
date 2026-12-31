@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from typing import Iterable, Sequence
 
-from . import ricepop_i18n
+from . import input_tabs, ricepop_i18n
 
 # Property sheets: page -> (accessible sheet title, tabs, section -> tab).
 # Sections are the msgids the page passes to ``_text(..., css="ricespice-section")``.
@@ -42,15 +42,16 @@ PROPERTY_SHEETS: dict[str, dict] = {
         },
     },
     "input": {
-        "title": "Mouse Properties",
-        "tabs": (("pointer", "Pointer Options"), ("devices", "Device Settings"),
-                 ("keyboard", "Keyboard"), ("controller", "Controller")),
+        "title": "Input Properties",
+        # The shortcuts have a sheet of their own ("keybinds").
+        "tabs": tuple(tab for tab in input_tabs.TABS if tab[0] != "shortcuts"),
         "sections": {
             "Game controller": "controller",
-            "Touchpad gestures": "devices",
-            "Mouse pointer speed": "pointer",
-            "Touchpad pointer speed": "devices",
-            "TrackPoint pointer speed": "devices",
+            "Touch and rotation": "touch",
+            "Touchpad gestures": "touchpad",
+            "Mouse pointer speed": "mouse",
+            "Touchpad pointer speed": "touchpad",
+            "TrackPoint pointer speed": "mouse",
             "Keyboard repeats per second": "keyboard",
             "Keyboard repeat delay (ms)": "keyboard",
         },

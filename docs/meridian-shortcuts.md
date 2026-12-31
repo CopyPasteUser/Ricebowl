@@ -52,6 +52,6 @@ Bluetooth work as labelled. `Alt` with the arrow keys belongs to the programs
   displays clean app-grouped window cards with app icons, window titles, and
   state indicators.
 - **Touchpad gestures:** labwc 0.7 has none of its own. `riceplate-native` reads
-  swipes with three or four fingers itself (Settings → Trackpad); they cannot follow the
+  swipes with three or four fingers itself (Settings → Input → Touchpad); they cannot follow the
   fingers step by step. `Ctrl+Up`, `Ctrl+Left`/`Right` do the same, as do optional Hot
   Corners (`~/.config/ricebowl/meridian-hot-corners.json`, off by default).

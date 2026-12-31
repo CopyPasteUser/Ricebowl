@@ -12,8 +12,8 @@ for tool in labwc grim wlr-randr python3; do
 done
 out=${1:-"$root/dist/riceplate-native-preview"}
 [ "$#" = 0 ] || shift
-pages=${*:-home displays sound notifications focus battery about bluetooth printers trackpad \
-    keyboard network wallpaper colors desktopicons lockscreen appearance taskbar defaults users fingerprint \
+pages=${*:-home displays sound notifications focus battery about bluetooth printers keyboard mouse \
+    touchpad controller touch keybinds network wallpaper colors desktopicons lockscreen appearance taskbar defaults users fingerprint \
     timezone region accessibility updates}
 mode=${MODE:-dark}
 mkdir -p "$out"

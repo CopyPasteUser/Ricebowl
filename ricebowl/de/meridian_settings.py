@@ -18,7 +18,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from . import ui_catalog
+from . import input_tabs, ui_catalog
 
 MERIDIAN_SECTIONS: tuple[tuple[str, str, str], ...] = (
     ("wifi", "Wi-Fi", "Wireless radio and nearby networks"),
@@ -34,10 +34,9 @@ MERIDIAN_SECTIONS: tuple[tuple[str, str, str], ...] = (
     ("lockscreen", "Lock Screen", "Screen lock timeout and lock security"),
     ("users", "Users & Groups", "Account details, groups and password"),
     ("fingerprint", "Fingerprint", "Fingerprints for unlocking, if your computer has a reader"),
-    ("keyboard", "Keyboard", "Key repeat, layouts, and Meridian shortcuts"),
+    (input_tabs.PAGE, input_tabs.TITLE, input_tabs.DESCRIPTION),
     ("accessibility", "Accessibility", "Cursor size, text scale, high contrast and screen reader"),
     ("printers", "Printers", "Print queues and the default printer"),
-    ("trackpad", "Trackpad", "Pointer speed, tap-to-click, and natural scrolling"),
     ("region", "Language & Region", "Display language, formats, time format and first weekday"),
     ("timezone", "Date & Time", "Clock, timezone, and automatic time sync"),
     ("dock", "Dock & Menu Bar", "Dock size, edge, magnification, auto-hide, and Hot Corners"),
@@ -55,7 +54,7 @@ SUBPAGE_PARENT: dict[str, str] = {"fingerprint": "lockscreen"}
 MERIDIAN_HOME_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Personal", ("wallpaper", "widgets", "dock", "notifications", "focus", "lockscreen", "region",
                   "accessibility")),
-    ("Hardware", ("displays", "sound", "battery", "keyboard", "trackpad", "printers", "bluetooth")),
+    ("Hardware", ("displays", "sound", "battery", "input", "printers", "bluetooth")),
     ("Internet & System", ("wifi", "network", "users", "defaults", "timezone", "about", "updates")),
 )
 
@@ -64,10 +63,8 @@ HOME_PAGE = "home"
 PAGE_ALIASES: dict[str, str] = {
     "audio": "sound",
     "power": "battery",
-    "input": "trackpad",
     "appearance": "wallpaper",
     "taskbar": "dock",
-    "keybinds": "keyboard",
     "help": "about",
 }
 
@@ -88,10 +85,9 @@ _SEARCH_KEYWORDS: dict[str, tuple[str, ...]] = {
                 "speicher", "notizen", "fokus"),
     "battery": ("power", "suspend", "sleep", "energy", "akku", "game mode", "gaming", "spielemodus"),
     "lockscreen": ("lock", "password", "swaylock", "timeout", "sperrbildschirm"),
-    "keyboard": ("shortcuts", "layout", "repeat", "typing", "tastatur"),
+    "input": (input_tabs.KEYWORDS,),
     "accessibility": ("cursor", "text size", "contrast", "orca", "screen reader", "zoom",
                       "bedienungshilfen", "barrierefreiheit"),
-    "trackpad": ("touchpad", "mouse", "pointer", "scroll", "tap", "gestures", "swipe", "gesten", "wischen"),
     "printers": ("print", "printer", "cups", "queue", "scanner", "drucker"),
     "timezone": ("clock", "time", "date", "ntp", "uhrzeit"),
     "dock": ("menubar", "menu bar", "magnification", "autohide", "hot corners", "leiste"),
@@ -120,8 +116,7 @@ MERIDIAN_SIDEBAR_BADGES: dict[str, tuple[str, str, bool]] = {
     "widgets": ("view-app-grid-symbolic", "meridian-badge-cyan", True),
     "battery": ("battery-full-symbolic", "meridian-badge-green", False),
     "lockscreen": ("system-lock-screen-symbolic", "meridian-badge-slate", True),
-    "keyboard": ("input-keyboard-symbolic", "meridian-badge-slate", False),
-    "trackpad": ("input-touchpad-symbolic", "meridian-badge-slate", False),
+    "input": ("input-keyboard-symbolic", "meridian-badge-slate", False),
     "accessibility": ("preferences-desktop-accessibility-symbolic", "meridian-badge-blue", False),
     "printers": ("printer-symbolic", "meridian-badge-slate", False),
     "users": ("system-users-symbolic", "meridian-badge-blue", False),
@@ -135,6 +130,15 @@ MERIDIAN_SIDEBAR_BADGES: dict[str, tuple[str, str, bool]] = {
 }
 
 _MERIDIAN_BADGE_CSS = """
+window.ricespice-meridian .meridian-segments {
+  background-color: rgba(128,128,140,0.18); border-radius: 8px; padding: 2px; margin: 0 0 10px 0;
+}
+window.ricespice-meridian .meridian-segments button {
+  background-image: none; background-color: transparent; border-color: transparent;
+  box-shadow: none; border-radius: 6px; padding: 3px 12px; min-height: 20px;
+  font-size: 12.5px; font-weight: 500;
+}
+window.ricespice-meridian .meridian-segments button:hover { background-color: rgba(128,128,140,0.14); }
 window.ricespice-meridian .meridian-toolbar { padding: 10px 14px 8px 14px; }
 window.ricespice-meridian .meridian-toolbar button {
   min-width: 26px; min-height: 22px; padding: 2px 8px; border-radius: 6px;
@@ -303,6 +307,22 @@ window.ricespice-meridian switch slider {
 window.ricespice-meridian .ricespice-state {
   background-color: #ececef; color: #1d1d1f; border-top: 1px solid rgba(0,0,0,0.09); padding: 9px 18px;
 }
+window.ricespice-meridian scale trough {
+  background-image: none; background-color: #d2d6de; border: none; border-radius: 2px; min-height: 4px;
+}
+window.ricespice-meridian scale highlight {
+  background-image: none; background-color: #2b6ef2; border: none; border-radius: 2px;
+}
+window.ricespice-meridian scale slider {
+  background-image: none; background-color: #ffffff; border: 1px solid rgba(0,0,0,0.16); border-radius: 9999px;
+  min-width: 18px; min-height: 18px; margin: -8px 0; box-shadow: 0 1px 3px rgba(0,0,0,0.28);
+}
+window.ricespice-meridian check:not(:checked):not(:indeterminate) {
+  background-image: none; background-color: #ffffff; border: 1px solid rgba(0,0,0,0.28); border-radius: 4px;
+}
+window.ricespice-meridian .meridian-segments button:checked {
+  background-color: #ffffff; color: #1d1d1f; box-shadow: 0 1px 2px rgba(0,0,0,0.25);
+}
 """ + _MERIDIAN_BADGE_CSS
 
 MERIDIAN_DARK_CSS = """
@@ -424,12 +444,29 @@ window.ricespice-meridian switch slider {
 window.ricespice-meridian .ricespice-state {
   background-color: #22262f; color: #eef1f6; border-top: 1px solid rgba(255,255,255,0.08); padding: 9px 18px;
 }
+window.ricespice-meridian scale trough {
+  background-image: none; background-color: #3d4555; border: none; border-radius: 2px; min-height: 4px;
+}
+window.ricespice-meridian scale highlight {
+  background-image: none; background-color: #2b6ef2; border: none; border-radius: 2px;
+}
+window.ricespice-meridian scale slider {
+  background-image: none; background-color: #ffffff; border: 1px solid rgba(0,0,0,0.16); border-radius: 9999px;
+  min-width: 18px; min-height: 18px; margin: -8px 0; box-shadow: 0 1px 3px rgba(0,0,0,0.28);
+}
+window.ricespice-meridian check:not(:checked):not(:indeterminate) {
+  background-image: none; background-color: #171a20; border: 1px solid rgba(255,255,255,0.32); border-radius: 4px;
+}
+window.ricespice-meridian .meridian-segments button:checked {
+  background-color: #636876; color: #ffffff; box-shadow: 0 1px 2px rgba(0,0,0,0.25);
+}
 """ + _MERIDIAN_BADGE_CSS
 
 
 def resolve_page(page: str) -> str:
     """Map any Meridian, Luna, or generic settings page key to a Meridian section key
     (or ``home``, the Show All grid)."""
+    page = input_tabs.resolve(page)
     valid = {item[0] for item in MERIDIAN_SECTIONS} | {HOME_PAGE}
     if page in valid:
         return page
