@@ -30,10 +30,10 @@ if [ -z "$mint_candidate" ] || [ "$mint_candidate" = '(none)' ]; then
 fi
 printf 'Mint Xia package source verified; mintsystem candidate: %s\n' "$mint_candidate"
 
-core=/packages/ricebowl-wayland-core_1.1.1_all.deb
-session=/packages/ricebowl-wayland-session_1.1.1_all.deb
-native=/packages/ricebowl-riceplate-native_1.1.1_amd64.deb
-desktop=/packages/ricebowl-wayland-desktop_1.1.1_amd64.deb
+core=/packages/ricebowl-wayland-core_1.1.2_all.deb
+session=/packages/ricebowl-wayland-session_1.1.2_all.deb
+native=/packages/ricebowl-riceplate-native_1.1.2_amd64.deb
+desktop=/packages/ricebowl-wayland-desktop_1.1.2_amd64.deb
 for archive in "$core" "$session" "$native" "$desktop"; do
     if [ ! -f "$archive" ] || [ -L "$archive" ]; then
         echo "Missing or symlinked tested artifact: $archive" >&2

@@ -5,7 +5,7 @@
 set -eu
 artifact="$PWD/dist/riceplate-native-preview"
 bash scripts/verify_wayland_package_set.sh \
-  "$artifact/ricebowl-wayland-core_1.1.1_all.deb" \
-  "$artifact/ricebowl-wayland-session_1.1.1_all.deb" \
-  "$artifact/ricebowl-riceplate-native_1.1.1_amd64.deb" \
-  "$artifact/ricebowl-wayland-desktop_1.1.1_amd64.deb"
+  "$artifact/ricebowl-wayland-core_1.1.2_all.deb" \
+  "$artifact/ricebowl-wayland-session_1.1.2_all.deb" \
+  "$artifact/ricebowl-riceplate-native_1.1.2_amd64.deb" \
+  "$artifact/ricebowl-wayland-desktop_1.1.2_amd64.deb"
