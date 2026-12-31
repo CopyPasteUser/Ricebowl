@@ -768,7 +768,7 @@ class SystemSwitchTests(_GuiCase):
 
     def test_swipes_and_game_mode_are_saved(self):
         apply = self.patch(switches.controller_settings, "apply")
-        self.flip("input", "Control the desktop with three fingers")
+        self.flip("touchpad", "Control the desktop with three fingers")
         apply.assert_called_once_with(gestures=False)
         self.patch(backend, "power_snapshot", return_value={
             "current": "balanced", "supported": ["balanced"], "battery": None})

@@ -21,7 +21,7 @@ from ricebowl import display_guard
 from . import media
 
 from . import settings_instance
-from . import controller_settings, touch_settings
+from . import controller_settings, input_tabs, input_view, touch_settings
 from . import audio_devices, clip, night_shift, rice_sounds, system_sounds, daily_settings, default_apps, keyboard_layout, language_prefs, shell_keys, display_power, display_presets, energy_policy, display_mirror, display_restore, network_details, network_enrollment, ricepop_i18n
 from . import notifications, preferences, recipes, luna_hotkeys, luna_panel_settings, luna_taskbar_settings, window_tiles
 from . import settings_backend as backend, wayland_displays, wallpaper_prefs, live, daily_tools
@@ -48,7 +48,7 @@ SECTIONS = (
     ("notifications", "Notifications", "RicePop alerts and Do Not Disturb"),
     ("bluetooth", "Bluetooth", "Adapter and paired devices"),
     ("displays", "Displays", "Monitors, scaling and arrangement"),
-    ("input", "Input", "Pointer and keyboard preferences"),
+    (input_tabs.PAGE, input_tabs.TITLE, "Keyboard, mouse, touchpad and controller"),
     ("keybinds", "Keyboard shortcuts", "View, customize or disable session keybinds"),
     ("accessibility", "Accessibility", "Assistive preferences"),
     ("timezone", "Date & time", "System clock and timezone preferences"),
@@ -71,8 +71,7 @@ PHANTOM_SECTIONS = (
     ("bluetooth", "Bluetooth", "Adapter and paired devices"),
     ("notifications", "Notifications", "RicePop alerts and Do Not Disturb"),
     ("audio", "Sound", "Audio devices, effects and media playback"),
-    ("input", "Input", "Pointer, touchpad and keyboard preferences"),
-    ("keybinds", "Keyboard shortcuts", "View, customize or disable session keybinds"),
+    (input_tabs.PAGE, input_tabs.TITLE, input_tabs.DESCRIPTION),
     ("accessibility", "Accessibility", "Assistive preferences"),
     ("printers", "Printers", "CUPS print queues and default printer"),
     ("power", "Power & lock", "Screen lock, standby and energy profile"),
@@ -88,14 +87,13 @@ PHANTOM_SECTIONS = (
 PHANTOM_GROUPS = (
     ("01 // LOOK", ("appearance", "wallpaper", "widgets", "displays")),
     ("02 // COMMS", ("network", "bluetooth", "notifications")),
-    ("03 // GEAR", ("audio", "input", "keybinds", "accessibility", "printers")),
+    ("03 // GEAR", ("input", "audio", "accessibility", "printers")),
     ("04 // CORE", ("power", "fingerprint", "users", "timezone", "region", "defaults", "updates", "about")),
 )
 
 # Pages of other rices whose settings Phantom keeps in one place only.
 PHANTOM_ALIASES = {"taskbar": "widgets", "lockscreen": "power", "battery": "power",
-                   "focus": "notifications", "home": "appearance",
-                   "keyboard": "input"}
+                   "focus": "notifications", "home": "appearance"}
 
 PHANTOM_PAGE_ICONS = {
     "appearance": "app_settings.png",
@@ -110,7 +108,6 @@ PHANTOM_PAGE_ICONS = {
     "notifications": "app_chat_messenger.png",
     "audio": "tray_volume.png",
     "input": "sys_input.png",
-    "keybinds": "app_terminal.png",
     "accessibility": "sys_access.png",
     "printers": "sys_printer.png",
     "power": "sys_power.png",
@@ -128,7 +125,7 @@ LUNA_SECTIONS = (
     ("network", "Network and Internet Connections", "Connect to Wi-Fi and manage saved networks"),
     ("audio", "Sounds and Audio Devices", "Change the volume and choose speakers or a microphone"),
     ("displays", "Display", "Change the screen resolution and size of items; a trial undoes itself unless you keep it"),
-    ("input", "Mouse and Keyboard", "Change how fast the pointer moves and how keys repeat"),
+    (input_tabs.PAGE, input_tabs.TITLE, "Set up the keyboard, mouse, touchpad and game controller"),
     ("keybinds", "Keyboard shortcuts", "View, customize or disable session keybinds"),
     ("bluetooth", "Bluetooth Devices", "Connect headsets, phones and other wireless devices"),
     ("power", "Power Options", "Choose when the screen turns off and when the computer stands by"),
@@ -200,7 +197,7 @@ LUNA_ICON_DIR = (Path(__file__).resolve().parents[2] /
 # Keep these keys stable: CLI deep links and backend dispatch depend on them.
 LUNA_GROUPS = (
     ("Appearance & desktop", ("appearance", "displays", "taskbar")),
-    ("Hardware & connectivity", ("network", "audio", "bluetooth", "input", "keybinds", "printers")),
+    ("Hardware & connectivity", ("input", "keybinds", "network", "audio", "bluetooth", "printers")),
     ("System & accessibility", ("power", "timezone", "region", "users",
                                 "notifications", "accessibility", "defaults")),
     # XP's "See Also" task box.
@@ -217,8 +214,8 @@ LUNA_CONTROL_CATEGORIES = (
      "Wi-Fi, saved connections and Bluetooth", ("network", "bluetooth")),
     ("sound", "Sounds, Speech, and Audio Devices", "audio",
      "Playback, recording and notifications", ("audio", "notifications")),
-    ("hardware", "Mouse, Keyboard and Other Hardware", "input",
-     "Pointer, keyboard, touchpad and printers", ("input", "keybinds", "printers")),
+    ("hardware", "Input and Other Hardware", "input",
+     "Keyboard, mouse, controller and printers", ("input", "keybinds", "printers")),
     ("maintenance", "Performance and Maintenance", "maintenance",
      "Power, date and time, language and updates",
      ("power", "timezone", "region", "updates", "defaults", "help")),
@@ -279,7 +276,7 @@ LUNA_SEARCH_HINTS = {
     "network": "wifi wlan ethernet vpn connections firewall ufw security",
     "audio": "volume speaker microphone recording playback sounds speech",
     "displays": "monitor resolution scale scaling screen mirror projector beamer spiegeln",
-    "input": "mouse keyboard touchpad pointer hardware devices gestures swipe gesten wischen",
+    "input": input_tabs.KEYWORDS,
     "taskbar": "clock clock format time format 12h 24h 12-hour 24-hour tray start",
     "power": "battery suspend energy profile lock performance maintenance game gaming spielemodus",
     "timezone": "clock synchronization ntp time zone",
@@ -537,6 +534,13 @@ messagedialog button:hover, messagedialog button:focus,
   background: none; border: none; box-shadow: none; outline: none;
   color: #ffffff; padding: 8px 22px 12px 20px; min-height: 18px;
 }
+.ricespice-phantom button.phantom-tab {
+  background: none; border: none; box-shadow: none; outline: none; color: #ffffff;
+  padding: 13px 20px 14px 17px; margin: 0 -5px 0 0; min-height: 16px;
+  font-family: "Anton", "Inter Display", "Inter", sans-serif; font-size: 14px;
+}
+.ricespice-phantom .phantom-tab-number { color: #d90416; font-size: 11px; }
+.ricespice-phantom button.phantom-tab:checked .phantom-tab-number { color: #ffffff; }
 .ricespice-phantom button.phantom-cut:disabled { background: none; color: #8a8a96; }
 .ricespice-phantom .rice-choice {
   background: #0a0a0c; border: 2px solid #5a5a64; box-shadow: none; padding: 8px;
@@ -778,6 +782,9 @@ LUNA_CSS = b"""
 .ricespice-luna button:focus {
   outline-style: solid; outline-color: #f0a23b; outline-width: 2px;
   outline-offset: -2px;
+}
+.ricespice-luna check:not(:checked):not(:indeterminate) {
+    background-image: none; background-color: #ffffff; border: 1px solid #1d5281; border-radius: 0;
 }
 .ricespice-luna .luna-divider {
   background: #ccd6e3; margin-top: 11px; margin-bottom: 3px;
@@ -1055,7 +1062,7 @@ class _PairingPrompt:
         return False
 
 
-class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_view.Win10SettingsView, rice_switcher.RiceSwitcherView,
+class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_view.Win10SettingsView, input_view.InputSettingsView, rice_switcher.RiceSwitcherView,
                       wallpaper_gallery_view.WallpaperGalleryView):
     @property
     def cards(self) -> bool:
@@ -1077,6 +1084,9 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             and (os.environ.get("RICEBOWL_DE_RECIPE") == "phantom"
                  or window_chrome.session_shows_phantom(os.environ))
         )
+        self._input_tab = input_tabs.TABS[0][0]
+        self._luna_sheet_tabs = {}
+        page = self._input_target(page)
         if meridian:
             self.sections = meridian_settings.MERIDIAN_SECTIONS
             page = meridian_settings.resolve_page(page)
@@ -1210,7 +1220,6 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         self._luna_sheet = None
         self._luna_sheet_marks = {}
         self._luna_sheet_sections = {}
-        self._luna_sheet_tabs = {}
         # Generation of the view an OK press is committing for; the commit's
         # own re-render then closes the sheet instead of redrawing it.
         self._luna_close_after = None
@@ -1456,6 +1465,8 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         Only allowlisted page IDs of this window's own flavour are shown. The
         window is raised either way so the caller always sees the one panel.
         """
+        if not self.closed:
+            name = self._input_target(name)
         if getattr(self, "meridian", False):
             name = meridian_settings.resolve_page(name)
         elif getattr(self, "win10", False):
@@ -2436,6 +2447,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         if not query:
             return
         matches = luna_search_matches(query)
+        self._input_tab_from_search(query)
         if matches:
             self.show_page(matches[0])
 
@@ -3069,6 +3081,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         self._luna_record_route("search", query)
         self._begin_view("search")
         matches = luna_search_matches(query)
+        self._input_tab_from_search(query)
         self._text("Search settings", css="ricespice-title")
         self._text(f"{len(matches)} matching settings for “{query}”",
                    css="ricespice-desc")
@@ -3083,6 +3096,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         self._show_content()
 
     def show_page(self, name: str, *, rescan: bool = False):
+        name = self._input_target(name)
         if self.phantom:
             name = PHANTOM_ALIASES.get(name, name)
         if name not in self.nav_buttons:
@@ -3123,6 +3137,8 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         self._luna_sheet_begin(name)
         if self.win10 and name in ten_settings.WIN10_OWN_PAGES:
             self._win10_own_page(name)
+        elif name == input_tabs.PAGE or (self.win10 and name in input_tabs.WIN10_PAGES):
+            self._input_page()
         elif name in ("network", "wifi"):
             self._network(rescan=rescan)
         elif name in ("audio", "sound"):
@@ -3149,10 +3165,6 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             self._meridian_dock_menubar()
         elif name == "about":
             self._meridian_about()
-        elif name == "keyboard":
-            self._meridian_keyboard()
-        elif name == "trackpad":
-            self._preferences("input")
         elif name == "timezone":
             self._timezone()
         elif name == "region":
@@ -3184,7 +3196,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             self._appearance()
         elif name == "taskbar":
             self._taskbar()
-        elif name in ("input", "accessibility"):
+        elif name == "accessibility":
             self._preferences(name)
         elif name == "displays":
             self._displays()
@@ -5766,12 +5778,12 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         devices = preferences.input_devices() if page == "input" else {}
         speeds = (-1.0, -0.5, 0.0, 0.5, 1.0)
         options = (
-            (("pointer_speed", "Mouse pointer speed", speeds),
-             ("touchpad_speed", "Touchpad pointer speed", speeds),
-             ("trackpoint_speed", "TrackPoint pointer speed", speeds),
-             ("natural_scroll", "Natural scrolling", (False, True)),
+            (("touchpad_speed", "Touchpad pointer speed", speeds),
              ("tap_to_click", "Touchpad tap to click", (False, True)),
              ("disable_while_typing", "Disable touchpad while typing", (False, True)),
+             ("pointer_speed", "Mouse pointer speed", speeds),
+             ("natural_scroll", "Natural scrolling (mouse and touchpad)", (False, True)),
+             ("trackpoint_speed", "TrackPoint pointer speed", speeds),
              ("repeat_rate", "Keyboard repeats per second", (15, 25, 35, 50)),
              ("repeat_delay", "Keyboard repeat delay (ms)", (300, 450, 600, 800, 1000)))
             if page == "input" else
@@ -5780,13 +5792,32 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
              ("high_contrast", "Request high-contrast GTK theme", (False, True)),
              ("screen_reader_enabled", "Start Orca on full RiceBowl login", (False, True)))
         )
-        if page == "input":
+        if page == "input" and self.luna:
             self._touch_section()
             self._controller_section()
             switches.gestures_section(self)
+        elif page == "input":
+            shown = input_tabs.OPTIONS[self._input_tab]
+            options = tuple(option for option in options if option[0] in shown)
+        def pointer_note():
+            found = ", ".join(devices.get("touchpads", ())) or "none detected"
+            self._text("Pointer settings depend on connected device support "
+                       f"(touchpad: {found}). Keyboard repeat uses labwc's "
+                       "compositor settings.", css="ricespice-note")
+
         combos = {}
+        dials = page == "input" and self.cards
+        if dials:
+            self._input_dials_begin()
         section_flag = "input_enabled" if page == "input" else "accessibility_enabled"
         for key, description, choices in options:
+            if dials:
+                combos[key] = (self._input_dial(
+                    key, description, choices, current[key],
+                    missing=key == "trackpoint_speed" and not devices.get("trackpoints")), choices)
+                continue
+            if self.luna and key == "repeat_rate":
+                pointer_note()  # still on the Mouse tab, before the Keyboard one
             if self.luna and key == "screen_reader_enabled":
                 # Tab "Screen reader": the text-scale note belongs to the tab before it.
                 self._text("Cursor themes can ignore requested sizes. Text scaling uses "
@@ -5829,16 +5860,19 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
                        "login session. Native RicePlate still needs an accessibility "
                        "bridge and physical AT testing.", css="ricespice-note")
         else:
-            found = ", ".join(devices.get("touchpads", ())) or "none detected"
-            self._text("Pointer settings depend on connected device support "
-                       f"(touchpad: {found}). Keyboard repeat uses labwc's "
-                       "compositor settings.", css="ricespice-note")
+            if not self.luna and self._input_tab != "keyboard":
+                pointer_note()
+            if current[section_flag]:
+                self._text("Restoring the inherited settings covers keyboard, mouse "
+                           "and touchpad together.", css="ricespice-note")
 
         def apply():
             requested = dict(current)
             requested[section_flag] = True
             for key, (combo, choices) in combos.items():
-                if isinstance(combo, self.Gtk.CheckButton):
+                if dials:
+                    requested[key] = combo.input_value()
+                elif isinstance(combo, self.Gtk.CheckButton):
                     requested[key] = combo.get_active()
                 else:
                     requested[key] = next((choice for choice in choices
@@ -7648,12 +7682,14 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
     def _meridian_search_changed(self, entry) -> None:
         text = entry.get_text().strip()
         if text:
+            self._input_tab_from_search(text)
             self._meridian_home(matches=meridian_settings.meridian_search_matches(text))
         elif self.page == "home":
             self._meridian_home()
 
     def _meridian_search_activate(self, entry) -> None:
         matches = meridian_settings.meridian_search_matches(entry.get_text())
+        self._input_tab_from_search(entry.get_text())
         if matches:
             self.show_page(matches[0])
 
@@ -7707,7 +7743,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
 
         def fixed(widget):
             return heading(widget) or any(has(widget, name) for name in (
-                "ricespice-card", "meridian-pane-header", "meridian-toolbar-row"))
+                "ricespice-card", "ricespice-tabs", "meridian-pane-header", "meridian-toolbar-row"))
 
         runs: list[list[Any]] = []
         run: list[Any] = []
@@ -8050,7 +8086,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
 
         self._background(notifications.dnd_status, present)
 
-    def _meridian_keyboard(self) -> None:
+    def _meridian_shortcuts(self) -> None:
         card = self.Gtk.Box(orientation=self.Gtk.Orientation.VERTICAL, spacing=10)
         card.get_style_context().add_class("ricespice-card")
         title_lbl = self.Gtk.Label(label=_("Meridian Shortcuts"))
@@ -8118,8 +8154,6 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         self.content.pack_start(card, False, False, 0)
         self._meridian_custom_shortcuts()
         self._meridian_clipboard_history()
-        self._meridian_modifier_keys()
-        self._preferences("input")
 
     def _meridian_clipboard_history(self) -> None:
         """Opt-in clipboard history (RAM only): switch, state and the way to open it."""
@@ -9037,18 +9071,21 @@ def launch(*, page: str = "network", luna: bool = False, meridian: bool = False,
     if sum((bool(luna), bool(meridian), bool(win10), bool(phantom))) > 1:
         raise backend.SettingsError("Choose either Luna, Meridian, Windows 10, or Phantom settings view")
     if meridian:
-        page = meridian_settings.resolve_page(page)
+        target = meridian_settings.resolve_page(page)
         valid_pages = {section[0] for section in meridian_settings.MERIDIAN_SECTIONS} | {"home"}
     elif win10:
-        page = ten_settings.resolve_page(page)
+        target = ten_settings.resolve_page(page)
         valid_pages = {section[0] for section in ten_settings.WIN10_SECTIONS} | {"home"}
     else:
-        page = PHANTOM_ALIASES.get(page, page) if phantom else page
+        if phantom:
+            target = PHANTOM_ALIASES.get(page, input_tabs.resolve(page))
+        else:
+            target = page if page == "keybinds" else input_tabs.resolve(page)
         valid_pages = {section[0] for section in (
             LUNA_SECTIONS if luna else PHANTOM_SECTIONS if phantom else SECTIONS)}
         if luna:
             valid_pages.add("home")
-    if page not in valid_pages:
+    if target not in valid_pages:
         raise backend.SettingsError("This settings page is unavailable")
     # One Control Panel per session: a second request re-points the open window.
     guard = settings_instance.acquire()

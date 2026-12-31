@@ -27,6 +27,7 @@ from ricebowl.de import settings  # noqa: E402
 
 FRAMES = (
     ("power", 0), ("power", 1), ("input", 0), ("input", 1), ("input", 2),
+    ("input", 3), ("input", 4),
     ("displays", 0), ("audio", 0), ("audio", 1), ("timezone", 0),
     ("region", 0), ("appearance", 0),
 )

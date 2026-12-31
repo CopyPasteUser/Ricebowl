@@ -23,7 +23,7 @@ import re
 from collections.abc import Mapping
 
 _SAME = frozenset({
-    "Controller", "Firewall", "Firmware", "Riceware", "SteamOS",
+    "Controller", "Touchpad", "Touchscreen", "Firewall", "Firmware", "Riceware", "SteamOS",
     "Apps", "Magenta", "Gold", "Widgets", "Software",
     "Downloads",
     "Bluetooth", "Finder", "Internet", "Terminal", "Status", "OK", "Monospace", "Sans", "Serif",
@@ -40,6 +40,57 @@ _SAME = frozenset({
 })
 
 GERMAN: dict[str, str] = {
+    # The Input page and its tabs.
+    "Key repeat and layout":
+        "Tastenwiederholung und Layout",
+    "Pointer speed and scrolling":
+        "Zeigergeschwindigkeit und Scrollen",
+    "Speed, tapping and gestures":
+        "Geschwindigkeit, Tippen und Gesten",
+    "Game controller as mouse and keyboard":
+        "Gamecontroller als Maus und Tastatur",
+    "Screen rotation and on-screen keyboard":
+        "Bildschirmdrehung und Bildschirmtastatur",
+    "Shortcuts of this rice and your own":
+        "Kürzel dieses Rice und eigene",
+    "Slow":
+        "Langsam",
+    "Fast":
+        "Schnell",
+    "Long":
+        "Lang",
+    "Short":
+        "Kurz",
+    "Related settings":
+        "Verwandte Einstellungen",
+    "Mouse":
+        "Maus",
+    "Touchpad":
+        "Touchpad",
+    "Touchscreen":
+        "Touchscreen",
+    "Keyboard, mouse, touchpad, controller and shortcuts":
+        "Tastatur, Maus, Touchpad, Controller und Tastenkombinationen",
+    "Keyboard, mouse, touchpad and controller":
+        "Tastatur, Maus, Touchpad und Controller",
+    "Set up the keyboard, mouse, touchpad and game controller":
+        "Tastatur, Maus, Touchpad und Gamecontroller einrichten",
+    "Input and Other Hardware":
+        "Eingabe und andere Hardware",
+    "Keyboard, mouse, controller and printers":
+        "Tastatur, Maus, Controller und Drucker",
+    "Keyboard, mouse, controller":
+        "Tastatur, Maus, Controller",
+    "Bluetooth and printers":
+        "Bluetooth und Drucker",
+    "Input Properties":
+        "Eigenschaften von Eingabe",
+    "Change the keyboard layout…":
+        "Tastaturlayout ändern…",
+    "Natural scrolling (mouse and touchpad)":
+        "Natürliches Scrollen (Maus und Touchpad)",
+    "Restoring the inherited settings covers keyboard, mouse and touchpad together.":
+        "Das Wiederherstellen der übernommenen Einstellungen gilt für Tastatur, Maus und Touchpad zusammen.",
     # Phantom settings pages.
     "Theme, desktop icons and terminal style": "Design, Desktopsymbole und Terminalstil",
     "Desktop background and daily image": "Desktophintergrund und Bild des Tages",
@@ -50,7 +101,6 @@ GERMAN: dict[str, str] = {
     "Focus & DND": "Fokus & Nicht stören",
     "Silence interruptions and alert rules": "Unterbrechungen stummschalten und Hinweisregeln",
     "Audio devices, effects and media playback": "Audiogeräte, Effekte und Medienwiedergabe",
-    "Pointer, touchpad and keyboard preferences": "Einstellungen für Zeiger, Touchpad und Tastatur",
     "Biometric unlock sensor enrollment": "Fingerabdruck zum Entsperren einrichten",
     "Current user, avatar and password": "Aktueller Benutzer, Profilbild und Kennwort",
     "About system": "Systeminformationen",
@@ -75,7 +125,6 @@ GERMAN: dict[str, str] = {
     "or pick a Control Panel icon": "oder wählen Sie ein Systemsteuerungssymbol",
     "Display Properties": "Eigenschaften von Anzeige",
     "Sounds and Audio Devices Properties": "Eigenschaften von Sounds und Audiogeräte",
-    "Mouse Properties": "Eigenschaften von Maus",
     "Power Options Properties": "Eigenschaften von Energieoptionen",
     "Settings": "Einstellungen",
     "Dark mode": "Dunkelmodus",
@@ -110,10 +159,6 @@ GERMAN: dict[str, str] = {
         "Drucker und Scanner",
     "Print queues and default printer":
         "Druckerwarteschlangen und Standarddrucker",
-    "Mouse & touchpad":
-        "Maus und Touchpad",
-    "Layout, repeat and shortcuts":
-        "Layout, Wiederholung und Tastenkürzel",
     "NetworkManager connections and VPN":
         "NetworkManager-Verbindungen und VPN",
     "Background":
@@ -148,8 +193,6 @@ GERMAN: dict[str, str] = {
         "Systemupdates",
     "Display, sound, notifications, power":
         "Anzeige, Sound, Benachrichtigungen, Stromversorgung",
-    "Bluetooth, printers, mouse":
-        "Bluetooth, Drucker, Maus",
     "Network & Internet":
         "Netzwerk und Internet",
     "Wi-Fi, VPN":
@@ -509,8 +552,6 @@ GERMAN: dict[str, str] = {
         "Tastenkürzel dieses Rice",
     "These shortcuts belong to the rice and cannot be changed here.":
         "Diese Kürzel gehören zum Rice und lassen sich hier nicht ändern.",
-    "Layout and key repeat":
-        "Layout und Tastenwiederholung",
     "Open Start":
         "Startmenü öffnen",
     "Search apps and files":
@@ -562,8 +603,6 @@ GERMAN: dict[str, str] = {
     "Saved layout": "Gespeicherte Anordnung",
     "Volume": "Lautstärke",
     "Media": "Medien",
-    "Pointer Options": "Zeigeroptionen",
-    "Device Settings": "Geräteeinstellungen",
     "Keyboard": "Tastatur",
     "Power Schemes": "Energieschemas",
     "Advanced": "Erweitert",
@@ -578,8 +617,6 @@ GERMAN: dict[str, str] = {
     "Change the screen resolution and size of items; a trial undoes itself unless you keep it":
         "Bildschirmauflösung und Größe der Elemente ändern; ein Test wird rückgängig gemacht, "
         "wenn Sie ihn nicht beibehalten",
-    "Change how fast the pointer moves and how keys repeat":
-        "Ändern, wie schnell sich der Mauszeiger bewegt und wie Tasten wiederholt werden",
     "Connect headsets, phones and other wireless devices":
         "Headsets, Telefone und andere Funkgeräte verbinden",
     "Choose when the screen turns off and when the computer stands by":
@@ -676,7 +713,6 @@ GERMAN: dict[str, str] = {
     "Displays": "Bildschirme",
     "Monitors, scaling and arrangement": "Bildschirme, Skalierung und Anordnung",
     "Input": "Eingabe",
-    "Pointer and keyboard preferences": "Zeiger- und Tastatureinstellungen",
     "Accessibility": "Eingabehilfen",
     "Assistive preferences": "Einstellungen für Eingabehilfen",
     "Cursor size, text scale, high contrast and screen reader": "Zeigergröße, Textskalierung, hoher Kontrast und Screenreader",
@@ -707,7 +743,6 @@ GERMAN: dict[str, str] = {
     "Display": "Anzeige",
     "Wayland displays, scaling and safe rollback":
         "Wayland-Bildschirme, Skalierung und sichere Rücknahme",
-    "Mouse and Keyboard": "Maus und Tastatur",
     "Pointer, touchpad, TrackPoint and keyboard repeat":
         "Zeiger, Touchpad, TrackPoint und Tastaturwiederholung",
     "Bluetooth Devices": "Bluetooth-Geräte",
@@ -736,8 +771,6 @@ GERMAN: dict[str, str] = {
     "Wi-Fi, saved connections and Bluetooth": "WLAN, gespeicherte Verbindungen und Bluetooth",
     "Sounds, Speech, and Audio Devices": "Sounds, Sprachein-/ausgabe und Audiogeräte",
     "Playback, recording and notifications": "Wiedergabe, Aufnahme und Benachrichtigungen",
-    "Mouse, Keyboard and Other Hardware": "Maus, Tastatur und andere Hardware",
-    "Pointer, keyboard, touchpad and printers": "Zeiger, Tastatur, Touchpad und Drucker",
     "Power, date and time, language and updates": "Energie, Datum und Uhrzeit, Sprache und Updates",
     "Make the desktop easier to use": "Den Desktop leichter bedienbar machen",
     # Common controls.
@@ -1211,7 +1244,6 @@ GERMAN: dict[str, str] = {
         "Derzeit ist kein TrackPoint angeschlossen; diese Geschwindigkeit kann nicht angewendet werden.",
     "Touchpad tap to click": "Touchpad: Tippen zum Klicken",
     "Disable touchpad while typing": "Touchpad beim Tippen deaktivieren",
-    "Natural scrolling": "Natürliches Scrollen",
     "Keyboard repeat delay (ms)": "Verzögerung der Tastaturwiederholung (ms)",
     "Keyboard repeats per second": "Tastaturwiederholungen pro Sekunde",
     "Cursor size (theme dependent)": "Zeigergröße (abhängig vom Design)",
@@ -2134,9 +2166,7 @@ GERMAN: dict[str, str] = {
     "Power mode, lid behavior, and display sleep": "Energiemodus, Deckelverhalten und Bildschirmruhe",
     "Screen lock timeout and lock security": "Sperrzeit und Sperrsicherheit",
     "Keyboard": "Tastatur",
-    "Key repeat, layouts, and Meridian shortcuts": "Tastenwiederholung, Belegungen und Meridian-Kürzel",
     "Trackpad": "Trackpad",
-    "Pointer speed, tap-to-click, and natural scrolling": "Zeigergeschwindigkeit, Tippen und natürliches Scrollen",
     "Date & Time": "Datum & Uhrzeit",
     "Clock, timezone, and automatic time sync": "Uhr, Zeitzone und automatische Zeitsynchronisierung",
     "Dock & Menu Bar": "Dock & Menüleiste",
@@ -2378,6 +2408,12 @@ GERMAN.update({
 })
 
 FRENCH: dict[str, str] = {
+    "Input": "Périphériques d'entrée",
+    "Mouse": "Souris",
+    "Touchpad": "Pavé tactile",
+    "Controller": "Controller",
+    "Touchscreen": "Écran tactile",
+    "Shortcuts": "Raccourcis",
     "Refresh": "Actualiser",
     "Apply": "Appliquer",
     "Cancel": "Annuler",
@@ -2453,6 +2489,12 @@ FRENCH: dict[str, str] = {
 }
 
 SPANISH: dict[str, str] = {
+    "Input": "Entrada",
+    "Mouse": "Ratón",
+    "Touchpad": "Panel táctil",
+    "Controller": "Controller",
+    "Touchscreen": "Pantalla táctil",
+    "Shortcuts": "Atajos",
     "Refresh": "Actualizar",
     "Apply": "Aplicar",
     "Cancel": "Cancelar",
@@ -2528,6 +2570,12 @@ SPANISH: dict[str, str] = {
 }
 
 ITALIAN: dict[str, str] = {
+    "Input": "Input",
+    "Mouse": "Mouse",
+    "Touchpad": "Touchpad",
+    "Controller": "Controller",
+    "Touchscreen": "Touchscreen",
+    "Shortcuts": "Scorciatoie",
     "Refresh": "Aggiorna",
     "Apply": "Applica",
     "Cancel": "Annulla",
@@ -2603,6 +2651,12 @@ ITALIAN: dict[str, str] = {
 }
 
 PORTUGUESE: dict[str, str] = {
+    "Input": "Entrada",
+    "Mouse": "Rato",
+    "Touchpad": "Touchpad",
+    "Controller": "Controller",
+    "Touchscreen": "Ecrã tátil",
+    "Shortcuts": "Atalhos",
     "Refresh": "Atualizar",
     "Apply": "Aplicar",
     "Cancel": "Cancelar",
@@ -2678,6 +2732,12 @@ PORTUGUESE: dict[str, str] = {
 }
 
 DUTCH: dict[str, str] = {
+    "Input": "Invoer",
+    "Mouse": "Muis",
+    "Touchpad": "Touchpad",
+    "Controller": "Controller",
+    "Touchscreen": "Touchscreen",
+    "Shortcuts": "Sneltoetsen",
     "Refresh": "Vernieuwen",
     "Apply": "Toepassen",
     "Cancel": "Annuleren",
@@ -2753,6 +2813,12 @@ DUTCH: dict[str, str] = {
 }
 
 POLISH: dict[str, str] = {
+    "Input": "Urządzenia wejściowe",
+    "Mouse": "Mysz",
+    "Touchpad": "Gładzik",
+    "Controller": "Controller",
+    "Touchscreen": "Ekran dotykowy",
+    "Shortcuts": "Skróty",
     "Refresh": "Odśwież",
     "Apply": "Zastosuj",
     "Cancel": "Anuluj",

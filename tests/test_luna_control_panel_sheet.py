@@ -259,7 +259,7 @@ def test_dropdowns_keep_natural_width_and_stacked_commands_sit_side_by_side(
     try:
         window.window.resize(960, 738)
         _pump(GLib, 300)
-        tab_width = window._luna_sheet["tabs"]["pointer"].get_allocated_width()
+        tab_width = window._luna_sheet["tabs"]["keyboard"].get_allocated_width()
         combos = [w for w in _walk(window.content, Gtk) if isinstance(w, Gtk.ComboBox)]
         assert combos
         for combo in combos:

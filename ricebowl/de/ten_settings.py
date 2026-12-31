@@ -9,7 +9,7 @@ from pathlib import Path
 import re
 from typing import Any, Mapping
 
-from . import ui_catalog
+from . import input_tabs, ui_catalog
 
 # One template for both modes. ACCENT is replaced in win10_css(); the other words
 # come from _PALETTES. Square corners and flat fills throughout; only the toggle
@@ -284,7 +284,7 @@ def win10_css(prefs: Mapping[str, Any] | None = None) -> str:
 
 
 # Page ids are shared with the Meridian view where both show the same real
-# backend page; "colors", "desktopicons", "taskbar" and "keyboard" are drawn by ten_settings_view.
+# backend page; "colors", "desktopicons", and "taskbar" are drawn by ten_settings_view.
 WIN10_SECTIONS = (
     ("displays", "Display", "Displays, scaling, night light and arrangement"),
     ("sound", "Sound", "Output, input and volume"),
@@ -294,8 +294,7 @@ WIN10_SECTIONS = (
     ("about", "About", "Device and system information"),
     ("bluetooth", "Bluetooth & other devices", "Adapter and paired devices"),
     ("printers", "Printers & scanners", "Print queues and default printer"),
-    ("trackpad", "Mouse & touchpad", "Pointer and keyboard preferences"),
-    ("keyboard", "Keyboard", "Layout, repeat and shortcuts"),
+    *input_tabs.WIN10_SECTIONS,
     ("network", "Status", "NetworkManager connections and VPN"),
     ("wallpaper", "Background", "Desktop picture and desktop icons"),
     ("colors", "Colors", "Dark mode and accent color"),
@@ -314,15 +313,18 @@ WIN10_SECTIONS = (
 )
 
 # Pages without a counterpart in the shared settings code.
-WIN10_OWN_PAGES = ("wallpaper", "colors", "desktopicons", "taskbar", "keyboard")
+WIN10_OWN_PAGES = ("wallpaper", "colors", "desktopicons", "taskbar")
 
 PAGE_ICONS = {
     "displays": "video-display-symbolic", "sound": "audio-volume-high-symbolic",
     "notifications": "preferences-system-notifications-symbolic",
     "focus": "weather-clear-night-symbolic", "battery": "battery-good-symbolic",
     "about": "dialog-information-symbolic", "bluetooth": "bluetooth-active-symbolic",
-    "printers": "printer-symbolic", "trackpad": "input-mouse-symbolic",
-    "keyboard": "input-keyboard-symbolic", "network": "network-wireless-symbolic",
+    "printers": "printer-symbolic", "keyboard": "input-keyboard-symbolic",
+    "mouse": "input-mouse-symbolic", "touchpad": "input-touchpad-symbolic",
+    "controller": "input-gaming-symbolic", "touch": "input-tablet-symbolic",
+    "keybinds": "preferences-desktop-keyboard-shortcuts-symbolic",
+    "network": "network-wireless-symbolic",
     "wallpaper": "image-x-generic-symbolic", "colors": "preferences-color-symbolic",
     "desktopicons": "user-desktop-symbolic",
     "widgets": "view-app-grid-symbolic",
@@ -336,8 +338,7 @@ PAGE_ICONS = {
 }
 
 PAGE_ALIASES = {
-    "audio": "sound", "power": "battery", "input": "trackpad", "keybinds": "keyboard",
-    "wifi": "network", "help": "about", "dock": "taskbar",
+    "audio": "sound", "power": "battery", "input": "keyboard", "trackpad": "touchpad", "wifi": "network", "help": "about", "dock": "taskbar",
 }
 
 _SEARCH_KEYWORDS = {
@@ -349,8 +350,7 @@ _SEARCH_KEYWORDS = {
     "about": "hardware cpu ram kernel version info",
     "bluetooth": "headset pair kopfhörer koppeln",
     "printers": "cups queue drucker",
-    "trackpad": "pointer scroll tap maus zeiger gestures swipe gesten wischen",
-    "keyboard": "shortcuts typing tastatur kürzel",
+    **input_tabs.WIN10_KEYWORDS,
     "network": "wi-fi wifi wlan internet ethernet vpn firewall",
     "wallpaper": "picture desktop icons hintergrundbild symbole",
     "colors": "dark mode light accent dunkel hell akzent farbe",
@@ -381,8 +381,10 @@ WIN10_CATEGORIES: tuple[Win10SettingsCategory, ...] = (
     Win10SettingsCategory("system", "System", "Display, sound, notifications, power",
                           "computer-symbolic",
                           ("displays", "sound", "notifications", "focus", "battery", "about")),
-    Win10SettingsCategory("devices", "Devices", "Bluetooth, printers, mouse",
-                          "input-mouse-symbolic", ("bluetooth", "printers", "trackpad", "keyboard")),
+    Win10SettingsCategory("devices", "Devices", "Bluetooth and printers",
+                          "printer-symbolic", ("bluetooth", "printers")),
+    Win10SettingsCategory("input", input_tabs.TITLE, "Keyboard, mouse, controller",
+                          "input-keyboard-symbolic", input_tabs.WIN10_PAGES),
     Win10SettingsCategory("network", "Network & Internet", "Wi-Fi, VPN",
                           "network-wireless-symbolic", ("network",)),
     Win10SettingsCategory("personalization", "Personalization", "Background, lock screen, colors",

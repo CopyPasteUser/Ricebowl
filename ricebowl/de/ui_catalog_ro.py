@@ -8,6 +8,57 @@ session.
 from __future__ import annotations
 
 ROMANIAN: dict[str, str] = {
+    # The Input page and its tabs.
+    "Key repeat and layout":
+        "Repetarea tastelor și aranjament",
+    "Pointer speed and scrolling":
+        "Viteza indicatorului și derularea",
+    "Speed, tapping and gestures":
+        "Viteză, atingeri și gesturi",
+    "Game controller as mouse and keyboard":
+        "Controler de jocuri ca mouse și tastatură",
+    "Screen rotation and on-screen keyboard":
+        "Rotirea ecranului și tastatura pe ecran",
+    "Shortcuts of this rice and your own":
+        "Comenzile rapide ale acestui rice și cele proprii",
+    "Slow":
+        "Lent",
+    "Fast":
+        "Rapid",
+    "Long":
+        "Lung",
+    "Short":
+        "Scurt",
+    "Related settings":
+        "Setări asociate",
+    "Mouse":
+        "Mouse",
+    "Touchpad":
+        "Touchpad",
+    "Touchscreen":
+        "Ecran tactil",
+    "Keyboard, mouse, touchpad, controller and shortcuts":
+        "Tastatură, mouse, touchpad, controler și comenzi rapide",
+    "Keyboard, mouse, touchpad and controller":
+        "Tastatură, mouse, touchpad și controler",
+    "Set up the keyboard, mouse, touchpad and game controller":
+        "Configurează tastatura, mouse-ul, touchpadul și controlerul de jocuri",
+    "Input and Other Hardware":
+        "Intrare și alt hardware",
+    "Keyboard, mouse, controller and printers":
+        "Tastatură, mouse, controler și imprimante",
+    "Keyboard, mouse, controller":
+        "Tastatură, mouse, controler",
+    "Bluetooth and printers":
+        "Bluetooth și imprimante",
+    "Input Properties":
+        "Proprietăți: Intrare",
+    "Change the keyboard layout…":
+        "Schimbă aranjamentul tastaturii…",
+    "Natural scrolling (mouse and touchpad)":
+        "Derulare naturală (mouse și touchpad)",
+    "Restoring the inherited settings covers keyboard, mouse and touchpad together.":
+        "Restaurarea setărilor moștenite se aplică împreună tastaturii, mouse-ului și touchpadului.",
     "Theme, desktop icons and terminal style": "Temă, pictograme pe birou și stilul terminalului",
     "Desktop background and daily image": "Fundalul biroului și imaginea zilei",
     "Show, hide and reset desktop widgets":
@@ -20,8 +71,6 @@ ROMANIAN: dict[str, str] = {
     "Silence interruptions and alert rules":
         "Opriți întreruperile și stabiliți regulile de alertare",
     "Audio devices, effects and media playback": "Dispozitive audio, efecte și redare media",
-    "Pointer, touchpad and keyboard preferences":
-        "Preferințe pentru indicator, touchpad și tastatură",
     "Biometric unlock sensor enrollment": "Înregistrarea amprentei pentru deblocare",
     "Current user, avatar and password": "Utilizatorul curent, avatarul și parola",
     "About system": "Despre sistem",
@@ -49,7 +98,6 @@ ROMANIAN: dict[str, str] = {
     "or pick a Control Panel icon": "sau alegeți o pictogramă din Panoul de control",
     "Display Properties": "Proprietăți: Ecran",
     "Sounds and Audio Devices Properties": "Proprietăți: Sunete și dispozitive audio",
-    "Mouse Properties": "Proprietăți: Mouse",
     "Power Options Properties": "Proprietăți: Opțiuni de alimentare",
     "Settings": "Setări",
     "Dark mode": "Mod întunecat",
@@ -73,8 +121,6 @@ ROMANIAN: dict[str, str] = {
     "Bluetooth & other devices": "Bluetooth și alte dispozitive",
     "Printers & scanners": "Imprimante și scanere",
     "Print queues and default printer": "Cozi de imprimare și imprimanta implicită",
-    "Mouse & touchpad": "Mouse și touchpad",
-    "Layout, repeat and shortcuts": "Aranjament, repetare și comenzi rapide",
     "NetworkManager connections and VPN": "Conexiuni NetworkManager și VPN",
     "Background": "Fundal",
     "Desktop picture and desktop icons": "Imaginea și pictogramele de pe birou",
@@ -92,7 +138,6 @@ ROMANIAN: dict[str, str] = {
     "Ease of Access": "Accesibilitate",
     "System updates": "Actualizări de sistem",
     "Display, sound, notifications, power": "Ecran, sunet, notificări, alimentare",
-    "Bluetooth, printers, mouse": "Bluetooth, imprimante, mouse",
     "Network & Internet": "Rețea și internet",
     "Wi-Fi, VPN": "Wi-Fi, VPN",
     "Personalization": "Personalizare",
@@ -314,7 +359,6 @@ ROMANIAN: dict[str, str] = {
     "Shortcuts of this rice": "Comenzile acestui rice",
     "These shortcuts belong to the rice and cannot be changed here.":
         "Aceste comenzi țin de rice și nu pot fi modificate aici.",
-    "Layout and key repeat": "Aranjament și repetarea tastelor",
     "Open Start": "Deschide meniul Start",
     "Search apps and files": "Căutare aplicații și fișiere",
     "Open the file manager": "Deschide managerul de fișiere",
@@ -347,8 +391,6 @@ ROMANIAN: dict[str, str] = {
     "Saved layout": "Aranjament salvat",
     "Volume": "Volum",
     "Media": "Media",
-    "Pointer Options": "Opțiuni indicator",
-    "Device Settings": "Setări dispozitiv",
     "Keyboard": "Tastatură",
     "Power Schemes": "Scheme de alimentare",
     "Advanced": "Avansat",
@@ -363,8 +405,6 @@ ROMANIAN: dict[str, str] = {
     "Change the screen resolution and size of items; a trial undoes itself unless you keep it":
         "Schimbați rezoluția ecranului și mărimea elementelor; un test se anulează singur dacă nu "
         "îl păstrați",
-    "Change how fast the pointer moves and how keys repeat":
-        "Schimbați viteza indicatorului și modul în care se repetă tastele",
     "Connect headsets, phones and other wireless devices":
         "Conectați căști, telefoane și alte dispozitive fără fir",
     "Choose when the screen turns off and when the computer stands by":
@@ -456,7 +496,6 @@ ROMANIAN: dict[str, str] = {
     "Displays": "Ecrane",
     "Monitors, scaling and arrangement": "Monitoare, scalare și aranjare",
     "Input": "Intrare",
-    "Pointer and keyboard preferences": "Preferințe pentru indicator și tastatură",
     "Accessibility": "Accesibilitate",
     "Assistive preferences": "Preferințe de asistare",
     "Cursor size, text scale, high contrast and screen reader":
@@ -488,7 +527,6 @@ ROMANIAN: dict[str, str] = {
     "Real output, input and player controls": "Controale reale pentru ieșire, intrare și redare",
     "Display": "Ecran",
     "Wayland displays, scaling and safe rollback": "Ecrane Wayland, scalare și revenire sigură",
-    "Mouse and Keyboard": "Mouse și tastatură",
     "Pointer, touchpad, TrackPoint and keyboard repeat":
         "Indicator, touchpad, TrackPoint și repetarea tastelor",
     "Bluetooth Devices": "Dispozitive Bluetooth",
@@ -519,8 +557,6 @@ ROMANIAN: dict[str, str] = {
     "Wi-Fi, saved connections and Bluetooth": "Wi-Fi, conexiuni salvate și Bluetooth",
     "Sounds, Speech, and Audio Devices": "Sunete, vorbire și dispozitive audio",
     "Playback, recording and notifications": "Redare, înregistrare și notificări",
-    "Mouse, Keyboard and Other Hardware": "Mouse, tastatură și alt hardware",
-    "Pointer, keyboard, touchpad and printers": "Indicator, tastatură, touchpad și imprimante",
     "Power, date and time, language and updates": "Alimentare, dată și oră, limbă și actualizări",
     "Make the desktop easier to use": "Faceți biroul mai ușor de folosit",
     "Apply": "Aplică",
@@ -1079,7 +1115,6 @@ ROMANIAN: dict[str, str] = {
         "Niciun TrackPoint nu este conectat acum; această viteză nu poate fi aplicată.",
     "Touchpad tap to click": "Atingere pentru clic pe touchpad",
     "Disable touchpad while typing": "Dezactivează touchpadul în timp ce tastez",
-    "Natural scrolling": "Derulare naturală",
     "Keyboard repeat delay (ms)": "Întârzierea repetării tastelor (ms)",
     "Keyboard repeats per second": "Repetări de taste pe secundă",
     "Cursor size (theme dependent)": "Dimensiunea cursorului (depinde de temă)",
@@ -2076,6 +2111,14 @@ ROMANIAN: dict[str, str] = {
     "have their own sound in this rice.":
         "Autentificarea, deconectarea, erorile, notificările, golirea coșului de gunoi și "
         "conectarea sau eliminarea unei unități au fiecare un sunet propriu în acest rice.",
+    "Login, logout, error, notification, emptying the Recycle Bin and plugging or removing a drive "
+    "each have their own sound in this rice.":
+        "Autentificarea, deconectarea, erorile, notificările, golirea coșului de reciclare și "
+        "conectarea sau eliminarea unei unități au fiecare un sunet propriu în acest rice.",
+    "Used by the menus, the taskbar and app shortcuts of this rice.":
+        "Folosit de meniurile, bara de activități și comenzile rapide ale aplicațiilor din acest rice.",
+    "atomupd-manager (the SteamOS updater) is missing.":
+        "atomupd-manager (programul de actualizare SteamOS) lipsește.",
     "Play system sounds": "Redă sunetele de sistem",
     "System sound volume": "Volumul sunetelor de sistem",
     "System sound volume: {}%": "Volumul sunetelor de sistem: {}%",
@@ -2137,11 +2180,7 @@ ROMANIAN: dict[str, str] = {
         "Mod de alimentare, comportamentul capacului și suspendarea ecranului",
     "Screen lock timeout and lock security":
         "Timp până la blocarea ecranului și securitatea blocării",
-    "Key repeat, layouts, and Meridian shortcuts":
-        "Repetarea tastelor, aranjamente și scurtături Meridian",
     "Trackpad": "Touchpad",
-    "Pointer speed, tap-to-click, and natural scrolling":
-        "Viteza indicatorului, atingere pentru clic și derulare naturală",
     "Clock, timezone, and automatic time sync": "Ceas, fus orar și sincronizare automată a orei",
     "Dock & Menu Bar": "Dock și bară de meniu",
     "Dock size, edge, magnification, auto-hide, and Hot Corners":
