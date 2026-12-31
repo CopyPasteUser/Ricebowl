@@ -580,7 +580,7 @@ pub enum MenuAction {
     CloseWindow,
     MinimizeWindow,
     ZoomWindow,
-    TileWindow(crate::window_tiling::Side),
+    TileWindow(crate::window_tiling::Tile),
     BringAllToFront,
     FocusWindow(usize),
     InfoOnly,
@@ -718,14 +718,14 @@ pub fn build_window_menu(ctx: &ActiveAppContext) -> Vec<DropdownRow> {
         DropdownRow::item(t("Zoom"), MenuAction::ZoomWindow, ctx.has_focused_window),
         DropdownRow::item(
             t("Tile Window to Left of Screen"),
-            MenuAction::TileWindow(crate::window_tiling::Side::Left),
+            MenuAction::TileWindow(crate::window_tiling::Tile::LEFT),
             ctx.has_focused_window && ctx.can_tile,
         )
         .with_sep()
         .with_shortcut(t("Super+Alt+Left")),
         DropdownRow::item(
             t("Tile Window to Right of Screen"),
-            MenuAction::TileWindow(crate::window_tiling::Side::Right),
+            MenuAction::TileWindow(crate::window_tiling::Tile::RIGHT),
             ctx.has_focused_window && ctx.can_tile,
         )
         .with_shortcut(t("Super+Alt+Right")),

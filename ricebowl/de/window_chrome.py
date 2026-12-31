@@ -425,6 +425,8 @@ def without_luna_rc(source: str) -> str:
                 or (child.tag == "core" and _is_owned(child, core))):
             root.remove(child)
             removed = True
+    from . import window_tiles
+    removed = window_tiles.remove(root) or removed
     return ET.tostring(root, encoding="unicode") if removed else source
 
 
@@ -498,7 +500,7 @@ def labwc_rc(base: str, recipe: PanelRecipe | None, *, dark: bool = False,
         ET.SubElement(core, "decoration").text = "server"
     else:
         return base
-    from . import shell_keys
+    from . import shell_keys, window_tiles
     root = _rc_root(base)
     for child in list(root):
         if child.tag in ("theme", "windowSwitcher", "core"):
@@ -559,6 +561,7 @@ def labwc_rc(base: str, recipe: PanelRecipe | None, *, dark: bool = False,
             keyboard = ET.SubElement(root, "keyboard")
         apply_rice_keybinds(keyboard, "phantom")
         shell_keys.apply(keyboard, "phantom")
+    window_tiles.apply(root)
     return ET.tostring(root, encoding="unicode")
 
 
@@ -593,7 +596,7 @@ def _phantom_file_manager() -> str:
 
 def phantom_keybinds() -> list[tuple[str, str, str, bool]]:
     """(key, labwc action, command or direction, only on release) of every Phantom shortcut."""
-    from . import luna_hotkeys
+    from . import luna_hotkeys, window_tiles
 
     cli = _ricebowl_cli()
     binds: list[tuple[str, str, str, bool]] = [
@@ -607,10 +610,7 @@ def phantom_keybinds() -> list[tuple[str, str, str, bool]]:
         ("W-Return", "Execute", f"{cli} de terminal --look phantom", False),
         ("A-Tab", "Execute", "riceplate-native --desktop-command app-switcher-alt", False),
         ("A-S-Tab", "Execute", "riceplate-native --desktop-command app-switcher-alt-back", False),
-        ("W-Left", "SnapToEdge", "left", False),
-        ("W-Right", "SnapToEdge", "right", False),
-        ("W-Up", "SnapToEdge", "up", False),
-        ("W-Down", "SnapToEdge", "down", False),
+        *((key, "Execute", window_tiles.COMMAND + to, False) for key, to in window_tiles.ARROWS),
         ("Print", "Execute", f"{cli} de screenshot --shot-ui", False),
         ("W-S-s", "Execute", f"{cli} de screenshot --shot-ui", False),
         ("W-v", "Execute", f"{cli} de clip --clip-op gui", False),
@@ -657,8 +657,6 @@ def _apply_phantom_keybinds(keyboard: ET.Element) -> None:
         action = ET.SubElement(kb, "action", name=action_name)
         if action_name == "Execute":
             ET.SubElement(action, "command").text = target
-        elif action_name == "SnapToEdge":
-            ET.SubElement(action, "direction").text = target
 
     _add_super_cancel(keyboard)
 
@@ -702,13 +700,9 @@ BARE_SUPER_KEYS = ("Super_L", "Super_R")
 BARE_MODIFIER_KEYS = ("Control_L", "Control_R", "Alt_L", "Alt_R", "Shift_L", "Shift_R")
 SUPER_TAP_COMMAND = "riceplate-native --desktop-command super-tap"
 SUPER_CANCEL_COMMAND = "riceplate-native --desktop-command super-cancel"
-# labwc's own Super defaults, re-bound with the cancel step while a bare Super is in use.
+# labwc's own Super default, re-bound with the cancel step while a bare Super is in use.
 SUPER_DEFAULT_ACTIONS: tuple[tuple[str, str, dict[str, str]], ...] = (
     ("W-a", "ToggleMaximize", {}),
-    ("W-Left", "SnapToEdge", {"direction": "left"}),
-    ("W-Right", "SnapToEdge", {"direction": "right"}),
-    ("W-Up", "SnapToEdge", {"direction": "up"}),
-    ("W-Down", "SnapToEdge", {"direction": "down"}),
 )
 
 MERIDIAN_LABWC_KEYBINDS: tuple[tuple[str, str, dict[str, str]], ...] = (
@@ -720,8 +714,6 @@ MERIDIAN_LABWC_KEYBINDS: tuple[tuple[str, str, dict[str, str]], ...] = (
     ("C-Right", "GoToDesktop", {"to": "right", "wrap": "no"}),
     ("C-S-Left", "SendToDesktop", {"to": "left", "follow": "yes", "wrap": "no"}),
     ("C-S-Right", "SendToDesktop", {"to": "right", "follow": "yes", "wrap": "no"}),
-    ("W-A-Left", "SnapToEdge", {"direction": "left"}),
-    ("W-A-Right", "SnapToEdge", {"direction": "right"}),
 )
 
 
@@ -822,13 +814,19 @@ def _add_super_cancel(keyboard: ET.Element) -> None:
 
 def _apply_meridian_keybinds(keyboard: ET.Element, env: Mapping[str, str] | None = None) -> None:
     """Insert or replace Meridian M5/M12 keybinds inside ``<keyboard>``."""
+    from . import window_tiles
+
     execute_binds = _meridian_execute_keybinds(env)
+    taken = {key for key, _ in execute_binds} | {key for key, _, _ in MERIDIAN_LABWC_KEYBINDS}
+    tiles = (*window_tiles.ARROWS, ("W-A-Left", "left"), ("W-A-Right", "right"))
+    execute_binds += [(key, window_tiles.COMMAND + to) for key, to in tiles if key not in taken]
     managed_cmds = {cmd for _, cmd in execute_binds} | {cmd for _, cmd in MERIDIAN_EXECUTE_KEYBINDS}
     owned_keys = (
         {k for k, _ in execute_binds}
         | {k for k, _ in MERIDIAN_EXECUTE_KEYBINDS}
         | {k for k, _, _ in MERIDIAN_LABWC_KEYBINDS}
         | {k for k, _, _ in SUPER_DEFAULT_ACTIONS}
+        | {k for k, _ in tiles}
     )
     for existing in list(keyboard):
         if existing.tag != "keybind":

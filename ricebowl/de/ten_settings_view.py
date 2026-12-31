@@ -394,6 +394,7 @@ class Win10SettingsView:
             value = self.Gtk.Label(label=keys)
             value.get_style_context().add_class("meridian-row-value")
             self._meridian_row(card, label, value)
+        self._text(ten_hotkeys.window_tiles.HINT, css="ricespice-note")
         self._text("These shortcuts belong to the rice and cannot be changed here.",
                    css="ricespice-note")
         self._custom_shortcuts(self._meridian_card("Custom Shortcuts"), "win10")

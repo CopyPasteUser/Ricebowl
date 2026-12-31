@@ -64,6 +64,11 @@ pub enum Request {
     /// Three fingers up or down on the touchpad; each rice has its own answer.
     SwipeUp,
     SwipeDown,
+    /// Super+arrow: halves and corners, see `window_tiling`.
+    TileLeft,
+    TileRight,
+    TileUp,
+    TileDown,
     /// The owner chose another main monitor in the settings.
     ReloadOutputs,
 }
@@ -108,6 +113,10 @@ impl Request {
             "super-cancel" => Some(Self::SuperCancel),
             "swipe-up" => Some(Self::SwipeUp),
             "swipe-down" => Some(Self::SwipeDown),
+            "tile-left" => Some(Self::TileLeft),
+            "tile-right" => Some(Self::TileRight),
+            "tile-up" => Some(Self::TileUp),
+            "tile-down" => Some(Self::TileDown),
             "reload-outputs" => Some(Self::ReloadOutputs),
             _ => None,
         }
@@ -151,6 +160,10 @@ impl Request {
             Self::SuperCancel => b"super-cancel",
             Self::SwipeUp => b"swipe-up",
             Self::SwipeDown => b"swipe-down",
+            Self::TileLeft => b"tile-left",
+            Self::TileRight => b"tile-right",
+            Self::TileUp => b"tile-up",
+            Self::TileDown => b"tile-down",
             Self::ReloadOutputs => b"reload-outputs",
         }
     }

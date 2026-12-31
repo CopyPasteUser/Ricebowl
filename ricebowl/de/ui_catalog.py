@@ -1733,6 +1733,9 @@ GERMAN: dict[str, str] = {
     "Screenshot (Window)": "Bildschirmfoto (Fenster)",
     "Switch Keyboard Layout": "Tastaturlayout wechseln",
     "Task Manager": "Task-Manager",
+    "Super + arrow puts a window into one half of the screen. A second arrow takes it into "
+    "the corner: first up, then left.":
+        "Super + Pfeil setzt ein Fenster in eine Hälfte des Bildschirms. Ein zweiter Pfeil bringt es in die Ecke: erst hoch, dann links.",
     "Snap Window to Left Half": "Fenster an die linke Hälfte andocken",
     "Snap Window to Right Half": "Fenster an die rechte Hälfte andocken",
     "Snap Window to Top Half": "Fenster an die obere Hälfte andocken",

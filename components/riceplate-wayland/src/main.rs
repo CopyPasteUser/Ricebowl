@@ -1152,10 +1152,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         .then(|| globals.bind(&qh, 1..=1, ()).ok())
         .flatten();
     let cursor_shape_manager: Option<WpCursorShapeManagerV1> = globals.bind(&qh, 1..=1, ()).ok();
-    let virtual_keyboards: Option<ZwpVirtualKeyboardManagerV1> = recipe
-        .has(Feature::MeridianMenubar)
-        .then(|| globals.bind(&qh, 1..=1, ()).ok())
-        .flatten();
+    let virtual_keyboards: Option<ZwpVirtualKeyboardManagerV1> =
+        globals.bind(&qh, 1..=1, ()).ok();
     // Core wl_data_device protocol: no clipboard helper process or data-control privilege.
     let clipboard_manager: Option<
         wayland_client::protocol::wl_data_device_manager::WlDataDeviceManager,
@@ -1739,6 +1737,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         primary_output_handoff: output_handoff::PrimaryOutputHandoff::default(),
         toplevel_manager,
         virtual_keyboards,
+        tile_settle: None,
         surface_scales: surface_scale::SurfaceScales::new(
             enable_hidpi,
             fractional_manager.clone(),
@@ -2971,6 +2970,8 @@ struct Task {
     ready: bool,
     /// Set by State, consumed by Done; metadata-only Done is not an ACK.
     state_seen: bool,
+    /// The half or corner Super+arrows put it into last.
+    tiling: window_tiling::Memory,
 }
 
 struct IconLayer {
@@ -3923,8 +3924,10 @@ struct RicePlate {
     primary_output_seen: bool,
     primary_output_handoff: output_handoff::PrimaryOutputHandoff,
     toplevel_manager: Option<ZwlrForeignToplevelManagerV1>,
-    /// Meridian: presses the tiling chord for the menu bar's window menu.
+    /// Presses the hidden keys for halves and corners, see `window_tiling`.
     virtual_keyboards: Option<ZwpVirtualKeyboardManagerV1>,
+    /// One-shot timer after a corner; no timer runs otherwise.
+    tile_settle: Option<RegistrationToken>,
     fractional_manager: Option<WpFractionalScaleManagerV1>,
     viewporter: Option<WpViewporter>,
     /// P0-1: per-surface preferred buffer scale for every other shell surface.
@@ -9176,22 +9179,16 @@ impl RicePlate {
                     }
                 }
             }
-            MenuAction::TileWindow(side) => {
+            MenuAction::TileWindow(tile) => {
                 let seat = self
                     .seat_assignments
                     .activation_seat_for(ActivationSource::Pointer);
-                if let (Some(seat), Some(manager), Some((_, task))) = (
-                    seat,
-                    self.virtual_keyboards.as_ref(),
-                    self.meridian_target_task(),
-                ) {
-                    // The closing menu had the keyboard: the chord acts on the
+                if let (Some(seat), Some((index, task))) = (seat, self.meridian_target_task()) {
+                    // The closing menu had the keyboard: the key acts on the
                     // focused window, so focus it first.
                     task.handle.activate(seat);
-                    if let Err(error) = window_tiling::press_chord(manager, seat, side, qh) {
-                        eprintln!("RicePlate: cannot tile the window: {error}");
-                        self.show_failure(osd::Failure::Command);
-                    }
+                    self.tasks[index].tiling.set(tile, Instant::now());
+                    self.press_tile(tile, qh);
                 }
             }
             MenuAction::BringAllToFront => {
@@ -12401,6 +12398,17 @@ impl RicePlate {
             self.swipe(request == luna_desktop_ipc::Request::SwipeUp, qh);
             return;
         }
+        let arrow = match request {
+            luna_desktop_ipc::Request::TileLeft => Some(window_tiling::Arrow::Left),
+            luna_desktop_ipc::Request::TileRight => Some(window_tiling::Arrow::Right),
+            luna_desktop_ipc::Request::TileUp => Some(window_tiling::Arrow::Up),
+            luna_desktop_ipc::Request::TileDown => Some(window_tiling::Arrow::Down),
+            _ => None,
+        };
+        if let Some(arrow) = arrow {
+            self.tile_focused_window(arrow, qh);
+            return;
+        }
         if request == luna_desktop_ipc::Request::ReloadOutputs {
             self.output_restart.request(Instant::now());
             return;
@@ -12631,6 +12639,10 @@ impl RicePlate {
             | Request::SuperCancel
             | Request::SwipeUp
             | Request::SwipeDown
+            | Request::TileLeft
+            | Request::TileRight
+            | Request::TileUp
+            | Request::TileDown
             | Request::ReloadOutputs => {}
             Request::Arrange => {
                 self.arrange_desktop_icons(desktop_context::ArrangeBy::Name, qh);
@@ -17448,6 +17460,80 @@ impl RicePlate {
             self.toggle_show_desktop(qh);
         } else if overview && up && self.mission_control.is_none() {
             self.toggle_mission_control(qh);
+        }
+    }
+
+    /// Super+arrow: the next half or corner for the window that has the focus.
+    fn tile_focused_window(&mut self, arrow: window_tiling::Arrow, qh: &QueueHandle<Self>) {
+        let maximizing = self.recipe.has(Feature::Win10Taskbar);
+        let Some(task) = self
+            .tasks
+            .iter_mut()
+            .find(|task| task.active && !task.minimized && !task.fullscreen)
+        else {
+            return;
+        };
+        match task
+            .tiling
+            .step(arrow, task.maximized, maximizing, Instant::now())
+        {
+            window_tiling::Step::Maximize => task.handle.set_maximized(),
+            window_tiling::Step::Restore => task.handle.unset_maximized(),
+            window_tiling::Step::Tile(tile, stopover) => {
+                let handle = task.handle.clone();
+                if let Some(corner) = stopover {
+                    self.press_tile(corner, qh);
+                }
+                self.press_tile(tile, qh);
+                if tile.is_corner() {
+                    self.settle_tile(handle, tile, qh);
+                }
+            }
+        }
+    }
+
+    /// Press the corner again once a slow program has taken its new size.
+    fn settle_tile(
+        &mut self,
+        handle: ZwlrForeignToplevelHandleV1,
+        tile: window_tiling::Tile,
+        qh: &QueueHandle<Self>,
+    ) {
+        if let Some(token) = self.tile_settle.take() {
+            self.loop_handle.remove(token);
+        }
+        let qh = qh.clone();
+        let timer = Timer::from_duration(window_tiling::SETTLE);
+        self.tile_settle = self
+            .loop_handle
+            .insert_source(timer, move |_, _, app: &mut RicePlate| {
+                app.tile_settle = None;
+                let still_there = app.tasks.iter().any(|task| {
+                    task.handle == handle
+                        && task.active
+                        && !task.minimized
+                        && !task.maximized
+                        && !task.fullscreen
+                        && task.tiling.is_at(tile)
+                });
+                if still_there {
+                    app.press_tile(tile, &qh);
+                }
+                TimeoutAction::Drop
+            })
+            .ok();
+    }
+
+    fn press_tile(&mut self, tile: window_tiling::Tile, qh: &QueueHandle<Self>) {
+        let seat = [ActivationSource::Keyboard, ActivationSource::Pointer]
+            .into_iter()
+            .find_map(|source| self.seat_assignments.activation_seat_for(source));
+        let (Some(seat), Some(manager)) = (seat, self.virtual_keyboards.as_ref()) else {
+            return;
+        };
+        if let Err(error) = window_tiling::press(manager, seat, tile, qh) {
+            eprintln!("RicePlate: cannot tile the window: {error}");
+            self.show_failure(osd::Failure::Command);
         }
     }
 
@@ -37959,6 +38045,7 @@ impl Dispatch<ZwlrForeignToplevelManagerV1, ()> for RicePlate {
                         used: 0,
                         ready: false,
                         state_seen: false,
+                        tiling: window_tiling::Memory::default(),
                     });
                 }
             }
@@ -38079,6 +38166,9 @@ impl Dispatch<ZwlrForeignToplevelHandleV1, ()> for RicePlate {
             let mut settles = false;
             match event {
                 zwlr_foreign_toplevel_handle_v1::Event::OutputEnter { output } => {
+                    if task.output.is_some() {
+                        task.tiling.moved(Instant::now());
+                    }
                     task.output = Some(output);
                 }
                 zwlr_foreign_toplevel_handle_v1::Event::Title { title } => {
@@ -38102,6 +38192,9 @@ impl Dispatch<ZwlrForeignToplevelHandleV1, ()> for RicePlate {
                     }
                     let was_minimized = task.minimized;
                     let was_ready = task.ready;
+                    if task.maximized != window_state.maximized {
+                        task.tiling.maximized(window_state.maximized);
+                    }
                     newly_activated = window_state.active && !task.active;
                     task.fullscreen = fullscreen;
                     task.active = window_state.active;
