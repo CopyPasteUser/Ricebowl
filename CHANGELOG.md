@@ -1,6 +1,6 @@
 # RiceBowl changelog
 
-## Unreleased
+## 1.1.2 — one place for input (31 December 2026)
 
 - **One place for input** in the settings of every rice: keyboard, mouse, touchpad,
   controller, touchscreen and keyboard shortcuts, each drawn the way the rice works.

@@ -17,10 +17,10 @@ import sys
 from pathlib import Path
 
 FILES = (
-    'ricebowl-wayland-core_1.1.1_all.deb',
-    'ricebowl-wayland-session_1.1.1_all.deb',
-    'ricebowl-riceplate-native_1.1.1_amd64.deb',
-    'ricebowl-wayland-desktop_1.1.1_amd64.deb',
+    'ricebowl-wayland-core_1.1.2_all.deb',
+    'ricebowl-wayland-session_1.1.2_all.deb',
+    'ricebowl-riceplate-native_1.1.2_amd64.deb',
+    'ricebowl-wayland-desktop_1.1.2_amd64.deb',
 )
 SHA = re.compile(r'[0-9a-f]{40}\Z')
 DIGEST = re.compile(r'[0-9a-f]{64}\Z')
