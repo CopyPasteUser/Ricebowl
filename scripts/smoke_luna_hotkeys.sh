@@ -179,8 +179,8 @@ dbus-run-session -- sh -eu -c '
     WAYLAND_DISPLAY=wayland-0 wtype -M alt -k F3 -m alt
     sleep 0.8
     test ! -e "$runtime/bemenu-run-args" || { echo "Alt+F3 still runs bemenu-run" >&2; exit 1; }
-    # Keyboard snapping (roadmap audit item 12): Super+arrows are labwc
-    # SnapToEdge binds, tried on a real magenta foot window; the Python half below checks
+    # Keyboard snapping (roadmap audit item 12): Super+arrows ask the panel
+    # for halves and corners, tried on a real magenta foot window; the Python half below checks
     # where its pixels ended up. Runs while Start is closed (an open Start
     # menu holds exclusive keyboard focus on labwc 0.7.2, so no window is
     # the active view then). No tool is mocked: labwc itself resizes it.
@@ -310,10 +310,11 @@ def magenta_box(image):
 
 
 snap = {name: magenta_box(shot(f"snap-{name}")) for name in ("Left", "Right", "Up", "Down")}
-assert snap["Left"][2] < 700, f"Ctrl+Alt+Left did not snap to the left half: {snap['Left']}"
-assert snap["Right"][0] > 660, f"Ctrl+Alt+Right did not snap to the right half: {snap['Right']}"
-assert snap["Up"][3] < 400, f"Ctrl+Alt+Up did not snap to the top half: {snap['Up']}"
-assert snap["Down"][1] > 340, f"Ctrl+Alt+Down did not snap to the bottom half: {snap['Down']}"
+assert snap["Left"][2] < 700, f"Super+Left did not snap to the left half: {snap['Left']}"
+assert snap["Right"][0] > 660, f"Super+Right did not snap to the right half: {snap['Right']}"
+# From the right half the other two lead into its corners.
+assert snap["Up"][0] > 660 and snap["Up"][3] < 400, f"Super+Up: not top right: {snap['Up']}"
+assert snap["Down"][0] > 660 and snap["Down"][1] > 340, f"Super+Down: not bottom right: {snap['Down']}"
 print(f"Keyboard snapping on real labwc: {snap}")
 p03_start, p03_typed = shot("p03-start"), shot("p03-typed")
 typed = differing(p03_start, p03_typed, menu_box)

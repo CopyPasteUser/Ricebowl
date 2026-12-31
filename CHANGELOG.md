@@ -1,5 +1,17 @@
 # RiceBowl changelog
 
+## 1.1.1 — windows in the corners (31 December 2026)
+
+- **Tile into corners** in Meridian, Phantom, Cobalt and Luna: Super+Up puts a window into
+  the top half, Left from there into the top left corner, Down into the bottom left one, and
+  so on. An arrow the corner already has opens it to the whole half; the same half again goes
+  to the next monitor, as before. In Cobalt Super+Up still maximizes, and Left or Right from
+  there leads into the top corner. Own shortcuts on these keys stay as they are.
+- A window that needs longer than labwc waits for a new size still reaches its corner.
+- Known limit: labwc does not tell where a window is. After moving a tiled window with the
+  mouse, the first arrow may still count from its old tile. Tested in a virtual session with
+  two screens under labwc 0.7.1 and 0.7.4, with simulated keys.
+
 ## 1.1.0 — mirroring, live wallpapers, controllers, self-update (30 December 2026)
 
 - **Mirror the screen:** the display settings of every rice can show the same picture on a

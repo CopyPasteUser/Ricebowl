@@ -23,7 +23,7 @@ from . import media
 from . import settings_instance
 from . import controller_settings, touch_settings
 from . import audio_devices, clip, night_shift, rice_sounds, system_sounds, daily_settings, default_apps, keyboard_layout, language_prefs, shell_keys, display_power, display_presets, energy_policy, display_mirror, display_restore, network_details, network_enrollment, ricepop_i18n
-from . import notifications, preferences, recipes, luna_hotkeys, luna_panel_settings, luna_taskbar_settings
+from . import notifications, preferences, recipes, luna_hotkeys, luna_panel_settings, luna_taskbar_settings, window_tiles
 from . import settings_backend as backend, wayland_displays, wallpaper_prefs, live, daily_tools
 from . import bluetooth_pairing, input_method, lock, lock_scene, login_items, meridian_appearance, profile_picture, meridian_settings, ten_settings, ten_settings_view, phantom_settings_view, ui_catalog, desktop_shortcuts, renderer_prefs, rice_switcher, luna_quick_launch, wallpaper_gallery_view, screen_wallpapers
 from . import luna_control_panel as cpl
@@ -4972,6 +4972,7 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
             "and applied live without touching ~/.config/labwc.",
             css="ricespice-note",
         )
+        self._text(window_tiles.HINT, css="ricespice-note")
         rows = luna_hotkeys.snapshot()
         if self.luna:
             self._text("Session shortcuts", css="ricespice-section")
@@ -8063,6 +8064,11 @@ class RiceSpiceWindow(phantom_settings_view.PhantomSettingsView, ten_settings_vi
         note_lbl.set_line_wrap(True)
         note_lbl.get_style_context().add_class("ricespice-note")
         card.pack_start(note_lbl, False, False, 0)
+        tiles_lbl = self.Gtk.Label(label=_(window_tiles.HINT))
+        tiles_lbl.set_xalign(0.0)
+        tiles_lbl.set_line_wrap(True)
+        tiles_lbl.get_style_context().add_class("ricespice-note")
+        card.pack_start(tiles_lbl, False, False, 0)
         current = meridian_settings.load_shortcuts()
         entries: dict[str, Any] = {}
         specs = (

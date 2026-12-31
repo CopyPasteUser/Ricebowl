@@ -75,7 +75,8 @@ class LunaHotkeyTests(unittest.TestCase):
                           "A-Tab", "A-S-Tab", "XF86PowerOff", "A-Print", "XF86AudioMicMute",
                           "XF86AudioPlay", "XF86AudioPause", "XF86AudioNext", "XF86AudioPrev",
                           "XF86AudioStop", "XF86Bluetooth", "XF86WLAN", "XF86RFKill",
-                          "XF86Display", "XF86Tools", "C-A-k"}
+                          "XF86Display", "XF86Tools", "C-A-k",
+                          "W-Left", "W-Right", "W-Up", "W-Down"}
                          | ({"C-S-Escape"} if luna_hotkeys.task_manager() else set()))
         self.assertEqual(luna_hotkeys.render(result, True), result)
         # XML serialization deliberately discards the original declaration
@@ -180,15 +181,16 @@ class LunaHotkeyTests(unittest.TestCase):
         # Idempotent.
         self.assertEqual(luna_hotkeys.render(compiled, True, which=defaults), compiled)
 
-    def test_keyboard_snapping_binds_snap_to_edge_and_rolls_back(self):
+    def test_keyboard_snapping_asks_the_panel_and_rolls_back(self):
         raw = (session.resources() / "labwc/rc.xml").read_text()
         compiled = luna_hotkeys.render(raw, True, which=self.NO_TOOLS)
         root = ET.fromstring(compiled)
         got = {}
         for node in root.find("keyboard").findall("keybind"):
             for action in node.findall("action"):
-                if action.get("name") == "SnapToEdge":
-                    got[node.get("key")] = action.get("direction")
+                command = action.get("command", "")
+                if "--desktop-command tile-" in command:
+                    got[node.get("key")] = command.rpartition("tile-")[2]
         self.assertEqual(got, {"W-Left": "left", "W-Right": "right",
                                "W-Up": "up", "W-Down": "down"})
         # No clash: unique keys, none shared with a baseline or other Luna bind.
@@ -219,11 +221,12 @@ class LunaHotkeyTests(unittest.TestCase):
         rc = luna_hotkeys.render(raw, True, which=self.NO_TOOLS,
                                  overrides={"snap-left": "C-A-h", "snap-up": ""})
         actions = luna_hotkeys.actions(rc)
-        self.assertEqual(actions["C-A-h"], ["SnapToEdge"])
+        self.assertEqual(luna_hotkeys.commands(rc)["C-A-h"],
+                         "riceplate-native --desktop-command tile-left")
         # A moved or disabled key is masked, or labwc's own default would snap.
         self.assertEqual(actions["W-Left"], ["None"])
         self.assertEqual(actions["W-Up"], ["None"])
-        self.assertEqual(actions["W-Right"], ["SnapToEdge"])
+        self.assertEqual(actions["W-Right"], ["Execute"])
         restored = luna_hotkeys.without_shortcuts(rc)
         self.assertNotIn("W-Up", luna_hotkeys.actions(restored))
         with tempfile.TemporaryDirectory() as td:

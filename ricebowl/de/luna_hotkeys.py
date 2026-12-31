@@ -33,9 +33,9 @@ LX8 adds, with labwc 0.7.1/0.7.2 actions or the existing private RicePlate IPC:
   read-back state; a missing playerctl/microphone/adapter is shown as such.
   XF86Tools opens the Control Panel. Volume and brightness keys keep the base
   rc bindings (their OSD comes from the sink and backlight events).
-* Keyboard window snapping: labwc ``SnapToEdge`` on Super+Left/Right/Up/Down
-  (half the output, labwc 0.7.1 action ``direction`` left/right/up/down), like
-  the other rices (owner decision, 2026-12-17: Ctrl+Alt+arrows are free). No
+* Keyboard window snapping: Super+Left/Right/Up/Down ask RicePlate for the next
+  half or corner (see ``window_tiles``), like the other rices (owner decision,
+  2026-12-17: Ctrl+Alt+arrows are free). No
   ``<snapping>`` rc section is written: its options only tune drag-to-edge
   snapping, which stays at labwc's default (range 1 px, i.e. effectively only
   a drag to the very output edge).
@@ -113,7 +113,7 @@ TASK_MANAGERS = ("taskotto", "gnome-system-monitor", "xfce4-taskmanager", "mate-
 # User-configurable session hotkeys: (id, label, default_key, kind, target)
 # kind is "ipc" (RicePlate --desktop-command), "exec" (command string),
 # "helper" (a ``helpers`` id: the validated terminal/launcher mapping),
-# "foreach" (labwc ForEach action), "snap" (labwc SnapToEdge direction) or
+# "foreach" (labwc ForEach action), "snap" (direction for RicePlate) or
 # "task-manager".
 CONFIGURABLE_HOTKEYS: tuple[tuple[str, str, str, str, str], ...] = (
     ("start-menu", "Open Start Menu", "C-Escape", "ipc", "start-menu"),
@@ -138,7 +138,7 @@ CONFIGURABLE_HOTKEYS: tuple[tuple[str, str, str, str, str], ...] = (
     ("snap-up", "Snap Window to Top Half", "W-Up", "snap", "up"),
     ("snap-down", "Snap Window to Bottom Half", "W-Down", "snap", "down"),
 )
-# labwc 0.7.1 SnapToEdge directions we bind (never an arbitrary string).
+# The directions we bind (never an arbitrary string).
 SNAP_DIRECTIONS = ("left", "right", "up", "down")
 _SNAP_KEYS = tuple(entry[2] for entry in CONFIGURABLE_HOTKEYS if entry[3] == "snap")
 _HOTKEY_IDS = {entry[0] for entry in CONFIGURABLE_HOTKEYS}
@@ -319,10 +319,8 @@ def _for_each(key: str, action: str) -> ET.Element:
 
 def _snap(key: str, direction: str) -> ET.Element:
     if direction not in SNAP_DIRECTIONS:
-        raise ValueError(f"Unsupported SnapToEdge direction: {direction!r}")
-    binding = ET.Element("keybind", key=key)
-    ET.SubElement(binding, "action", name="SnapToEdge", direction=direction)
-    return binding
+        raise ValueError(f"Unsupported snap direction: {direction!r}")
+    return _execute(key, _COMMAND_PREFIX + "tile-" + direction)
 
 
 def _none(key: str) -> ET.Element:

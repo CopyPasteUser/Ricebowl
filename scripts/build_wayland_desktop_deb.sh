@@ -4,7 +4,7 @@ set -eu
 # Package modes must not depend on the umask of whoever builds.
 umask 022
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)
-output=${1:-"$root/dist/ricebowl-wayland-desktop_1.1.0_amd64.deb"}
+output=${1:-"$root/dist/ricebowl-wayland-desktop_1.1.1_amd64.deb"}
 case "$output" in /*.deb) ;; *) echo "Output must be absolute .deb" >&2; exit 2;; esac
 if [ -e "$output" ] || [ -L "$output" ]; then
     echo "Refusing to overwrite existing package: $output" >&2; exit 1

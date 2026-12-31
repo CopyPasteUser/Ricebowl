@@ -1631,6 +1631,9 @@ ROMANIAN: dict[str, str] = {
     "Screenshot (Window)": "Captură de ecran (fereastră)",
     "Switch Keyboard Layout": "Schimbă aranjamentul tastaturii",
     "Task Manager": "Manager activități",
+    "Super + arrow puts a window into one half of the screen. A second arrow takes it into "
+    "the corner: first up, then left.":
+        "Super + săgeată așază o fereastră într-o jumătate a ecranului. A doua săgeată o duce în colț: întâi sus, apoi stânga.",
     "Snap Window to Left Half": "Fixează fereastra în stânga",
     "Snap Window to Right Half": "Fixează fereastra în dreapta",
     "Snap Window to Top Half": "Fixează fereastra sus",

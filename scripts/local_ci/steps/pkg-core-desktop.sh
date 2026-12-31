@@ -4,8 +4,8 @@
 # Environment (set by scripts/local_ci.py): RUNNER_TEMP, GITHUB_SHA, TMPDIR, LCI_* ; cwd = fresh clone.
 set -eu
 artifact="$PWD/dist/riceplate-native-preview"
-core="$artifact/ricebowl-wayland-core_1.1.0_all.deb"
-bundle="$artifact/ricebowl-wayland-desktop_1.1.0_amd64.deb"
+core="$artifact/ricebowl-wayland-core_1.1.1_all.deb"
+bundle="$artifact/ricebowl-wayland-desktop_1.1.1_amd64.deb"
 bash scripts/build_wayland_core_deb.sh "$core"
 bash scripts/build_wayland_core_deb.sh "$RUNNER_TEMP/ricebowl-core-rebuild.deb"
 cmp "$core" "$RUNNER_TEMP/ricebowl-core-rebuild.deb"

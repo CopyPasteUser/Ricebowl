@@ -4,6 +4,8 @@ from __future__ import annotations
 import os
 import xml.etree.ElementTree as ET
 
+from . import window_tiles
+
 WIN10_KEYBINDS: tuple[tuple[str, str, str, bool], ...] = (
     ("Super_L", "Execute", "riceplate-native --desktop-command start-menu", True),
     ("W-s", "Execute", "riceplate-native --desktop-command spotlight", False),
@@ -17,10 +19,8 @@ WIN10_KEYBINDS: tuple[tuple[str, str, str, bool], ...] = (
     ("W-Tab", "Execute", "riceplate-native --desktop-command mission-control", False),
     ("A-Tab", "Execute", "riceplate-native --desktop-command app-switcher-alt", False),
     ("A-S-Tab", "Execute", "riceplate-native --desktop-command app-switcher-alt-back", False),
-    ("W-Left", "SnapToEdge", "left", False),
-    ("W-Right", "SnapToEdge", "right", False),
-    ("W-Up", "ToggleMaximize", "", False),
-    ("W-Down", "Unmaximize", "", False),
+    # Up maximizes and Down restores; next to a side both lead into a corner.
+    *((key, "Execute", window_tiles.COMMAND + to, False) for key, to in window_tiles.ARROWS),
     ("W-C-Left", "GoToDesktop", "left", False),
     ("W-C-Right", "GoToDesktop", "right", False),
     ("Print", "Execute", "ricebowl de screenshot --shot-ui", False),
@@ -42,12 +42,10 @@ _LABELS = {
     "mission-control": "Open Task View",
     "app-switcher-alt": "Switch windows",
     "app-switcher-alt-back": "Switch windows backwards",
-    "left": "Snap the window left",
-    "right": "Snap the window right",
-    "up": "Snap the window up",
-    "down": "Snap the window down",
-    "maximize": "Maximize window",
-    "unmaximize": "Restore window",
+    "tile-left": "Snap the window left",
+    "tile-right": "Snap the window right",
+    "tile-up": "Snap the window up",
+    "tile-down": "Snap the window down",
     "desk-left": "Previous virtual desktop",
     "desk-right": "Next virtual desktop",
     "control-center": "Open quick settings",
@@ -68,10 +66,6 @@ _KEY_NAMES = {"W": "Win", "A": "Alt", "S": "Shift", "C": "Ctrl", "Super_L": "Win
 
 def label_of(command: str, action: str = "") -> str:
     """The name of what a shortcut does, from its action or command."""
-    if action == "ToggleMaximize":
-        return _LABELS["maximize"]
-    if action == "Unmaximize":
-        return _LABELS["unmaximize"]
     if action == "GoToDesktop":
         return _LABELS["desk-left" if command == "left" else "desk-right"]
     return _LABELS[os.path.basename(command.split()[-1])]
@@ -85,7 +79,8 @@ def readable_keys(key: str) -> str:
 
 def shortcut_list() -> list[tuple[str, str]]:
     """(label, readable keys) of every Windows 10 keybind, for the settings page."""
-    return [(label_of(command, action), readable_keys(key))
+    here = {"W-Up": "Maximize window", "W-Down": "Restore window"}
+    return [(here.get(key) or label_of(command, action), readable_keys(key))
             for key, action, command, _release in _keybinds()]
 
 
@@ -152,8 +147,6 @@ def apply_win10_keybinds(keyboard: ET.Element) -> None:
         action = ET.SubElement(kb, "action", name=action_name)
         if action_name == "Execute":
             ET.SubElement(action, "command").text = command
-        elif action_name == "SnapToEdge" and command:
-            ET.SubElement(action, "direction").text = command
         elif action_name == "GoToDesktop" and command:
             action.set("to", command)
     if not has_release:

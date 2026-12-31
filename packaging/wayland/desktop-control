@@ -1,10 +1,10 @@
 Package: ricebowl-wayland-desktop
-Version: 1.1.0
+Version: 1.1.1
 Section: x11
 Priority: optional
 Architecture: amd64
 Maintainer: CopyPasteUser
-Depends: ricebowl-wayland-core (= 1.1.0), ricebowl-wayland-session (>= 1.1.0), ricebowl-riceplate-native (>= 1.1.0)
+Depends: ricebowl-wayland-core (= 1.1.1), ricebowl-wayland-session (>= 1.1.1), ricebowl-riceplate-native (>= 1.1.1)
 Description: Optional complete RiceBowl labwc Wayland desktop
  Installs RiceBowl's standalone application, opt-in session entries and
  native Rust RicePlate through Debian dependencies. It does not change

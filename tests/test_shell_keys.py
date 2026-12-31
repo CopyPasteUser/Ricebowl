@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from ricebowl.de import energy_policy, luna_hotkeys, recipes, shell_keys, window_chrome
+from ricebowl.de import energy_policy, luna_hotkeys, recipes, shell_keys, window_chrome, window_tiles
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = (ROOT / "ricebowl/de/resources/labwc/rc.xml").read_text(encoding="utf-8")
@@ -50,6 +50,54 @@ def test_sideways_swipes_change_the_desktop(rice):
     # Luna has one desktop, as Windows XP had.
     expected = None if rice == "luna" else "GoToDesktop"
     assert [last_command(text, key) for key, _to in shell_keys.SWIPES] == [expected] * 2
+
+
+@pytest.mark.parametrize("rice", RICES)
+def test_super_arrows_reach_halves_and_corners(rice):
+    text = rc(rice)
+    for key, direction in window_tiles.ARROWS:
+        assert last_command(text, key) == window_tiles.COMMAND + direction
+    root = ET.fromstring(text)
+    regions = {region.get("name"): region for region in root.findall("./regions/region")}
+    assert len(root.findall("regions")) == 1 and len(regions) == 4
+    for key, direction in window_tiles.HALVES:
+        action = root.find(f"./keyboard/keybind[@key='{key}']/action")
+        assert (action.get("name"), action.findtext("direction")) == ("SnapToEdge", direction)
+    for key, name, x, y in window_tiles.CORNERS:
+        action = root.find(f"./keyboard/keybind[@key='{key}']/action")
+        assert (action.get("name"), action.findtext("region")) == ("SnapToRegion", name)
+        place = regions[name]
+        assert (place.get("x"), place.get("y")) == (x, y)
+        assert place.get("width") == place.get("height") == "50%"
+
+
+def test_tiles_leave_with_the_rice_and_keep_foreign_regions():
+    root = ET.fromstring(BASE)
+    ET.SubElement(ET.SubElement(root, "regions"), "region", name="mine", x="0%", y="0%",
+                  width="10%", height="10%")
+    before = ET.tostring(root)
+    for _again in range(2):
+        window_tiles.apply(root)
+    assert len(root.findall("./regions/region")) == 5
+    assert window_tiles.remove(root) and ET.tostring(root) == before
+    assert not window_tiles.remove(root)
+
+
+def test_the_panel_uses_the_same_hidden_keys():
+    source = (ROOT / "components/riceplate-wayland/src/window_tiling.rs").read_text()
+    assert "const FIRST_NAME: usize = 25;" in source
+    keys = [row[0] for row in (*window_tiles.HALVES, *window_tiles.CORNERS)]
+    assert keys == [f"F{number}" for number in range(25, 33)]
+
+
+def test_a_meridian_shortcut_on_an_arrow_goes_first(tmp_path):
+    from ricebowl.de import meridian_settings
+    (tmp_path / "ricebowl").mkdir(mode=0o700)
+    meridian_settings.save_shortcuts({**meridian_settings.load_shortcuts(),
+                                      "mission_control": "W-Up"})
+    text = rc("meridian")
+    assert last_command(text, "W-Up").endswith("mission-control")
+    assert last_command(text, "W-Down").endswith("tile-down")
 
 
 @pytest.mark.parametrize("rice", RICES)

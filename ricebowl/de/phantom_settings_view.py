@@ -120,7 +120,7 @@ class PhantomSettingsView:
 
     def _phantom_keybinds(self) -> None:
         """The keys of the running rice, then the user's own ones."""
-        from . import ten_hotkeys, window_chrome
+        from . import ten_hotkeys, window_chrome, window_tiles
         Gtk = self.Gtk
         self._text("Shortcuts of this rice", css="ricespice-section")
         grid = Gtk.Grid(column_spacing=26, row_spacing=6)
@@ -139,6 +139,7 @@ class PhantomSettingsView:
             line.pack_end(Gtk.Label(label=" / ".join(keys), xalign=1.0), False, False, 0)
             grid.attach(line, index % 2, index // 2, 1, 1)
         self.content.pack_start(grid, False, False, 0)
+        self._text(window_tiles.HINT, css="ricespice-note")
         self._text("Custom Shortcuts", css="ricespice-section")
         self._custom_shortcuts(self.content, "phantom")
 
